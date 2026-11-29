@@ -10,7 +10,7 @@ import { AXE, SOL, mesurerCadre } from './camera';
 import type { Cadre } from './camera';
 import { geomMuscle, geomOs } from './corps';
 import type { Corps, PieceMuscle } from './corps';
-import { Maillage, ajouterBoule, ajouterCylindre, ajouterFuseau, ajouterPave } from './maillage';
+import { Maillage, affiner, ajouterBoule, ajouterCylindre, ajouterFuseau, ajouterPave } from './maillage';
 import { coursesMateriel, etendue, reperesMateriel, volumesMateriel } from './materiel';
 import type { Piece } from './materiel';
 import { poseAu, resoudre } from './squelette';
@@ -146,7 +146,8 @@ export function construireScene(
   const finSol = mesh.ni;
   for (const os of corps.os) {
     const g = geomOs(os, F), ton = STYLE.corps;
-    ajouterFuseau(mesh, g, ton);
+    // Plus de points autour que pour un muscle : c'est la facette de l'os qui découpe le bord des muscles.
+    ajouterFuseau(mesh, g, ton, 1, 24);
     if (g.bouts !== null) {
       const premier = g.st[0]!, dernier = g.st[g.st.length - 1]!;
       ajouterBoule(mesh, V.add(V.add(g.O, V.mul(g.X, premier.cx)), V.mul(g.Z, premier.cz)), g.bouts[0], ton);
@@ -154,7 +155,9 @@ export function construireScene(
     }
   }
   for (const m of corps.muscles) {
-    ajouterFuseau(mesh, geomMuscle(m, F), tonMuscle(coefficientPiece(m, sujet.cote, coefficients)));
+    const g = geomMuscle(m, F), ton = tonMuscle(coefficientPiece(m, sujet.cote, coefficients));
+    if (m.large) ajouterFuseau(mesh, affiner(g), ton, 1, 18);
+    else ajouterFuseau(mesh, g, ton);
   }
   for (const v of volumesMateriel(sujet.materiel, F, t, reposMateriel(sujet))) {
     if (v.forme === 'cylindre') ajouterCylindre(mesh, v.p0, v.p1, v.r, STYLE[v.ton]);

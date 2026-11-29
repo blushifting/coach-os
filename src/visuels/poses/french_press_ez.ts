@@ -39,7 +39,7 @@ export const french_press_ez: PoseExercice = {
       cou: { flex: 9.6 },
       bras: {
         pronation: 80,
-        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [-0.9, 0.06, 0.43] },
+        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [0, 0.06, 0.43] },
       },
       jambe: { cible: { pos: [27, 8, 58.99], pole: [0.25, 1, 0.3], tour: 12, pointe: 0 } },
     }),
@@ -50,7 +50,7 @@ export const french_press_ez: PoseExercice = {
       cou: { flex: 9.6 },
       bras: {
         pronation: 80,
-        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [-0.45, 0.31, 0.84] },
+        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [0, 0.31, 0.84] },
       },
       jambe: { cible: { pos: [27, 8, 58.99], pole: [0.25, 1, 0.3], tour: 12, pointe: 0 } },
     }),
@@ -61,7 +61,7 @@ export const french_press_ez: PoseExercice = {
       cou: { flex: 9.6 },
       bras: {
         pronation: 80,
-        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [-0.27, 0.45, 0.85] },
+        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [0, 0.45, 0.85] },
       },
       jambe: { cible: { pos: [27, 8, 58.99], pole: [0.25, 1, 0.3], tour: 12, pointe: 0 } },
     }),
@@ -72,7 +72,7 @@ export const french_press_ez: PoseExercice = {
       cou: { flex: 9.6 },
       bras: {
         pronation: 80,
-        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [-0.2, 0.56, 0.8] },
+        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [0, 0.56, 0.8] },
       },
       jambe: { cible: { pos: [27, 8, 58.99], pole: [0.25, 1, 0.3], tour: 12, pointe: 0 } },
     }),
@@ -83,7 +83,7 @@ export const french_press_ez: PoseExercice = {
       cou: { flex: 9.6 },
       bras: {
         pronation: 80,
-        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [-0.16, 0.66, 0.74] },
+        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [0, 0.66, 0.74] },
       },
       jambe: { cible: { pos: [27, 8, 58.99], pole: [0.25, 1, 0.3], tour: 12, pointe: 0 } },
     }),
@@ -94,7 +94,7 @@ export const french_press_ez: PoseExercice = {
       cou: { flex: 9.6 },
       bras: {
         pronation: 80,
-        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [-0.13, 0.74, 0.66] },
+        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [0, 0.74, 0.66] },
       },
       jambe: { cible: { pos: [27, 8, 58.99], pole: [0.25, 1, 0.3], tour: 12, pointe: 0 } },
     }),
@@ -105,7 +105,7 @@ export const french_press_ez: PoseExercice = {
       cou: { flex: 9.6 },
       bras: {
         pronation: 80,
-        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [-0.11, 0.82, 0.57] },
+        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [0, 0.82, 0.57] },
       },
       jambe: { cible: { pos: [27, 8, 58.99], pole: [0.25, 1, 0.3], tour: 12, pointe: 0 } },
     }),
@@ -116,7 +116,7 @@ export const french_press_ez: PoseExercice = {
       cou: { flex: 9.6 },
       bras: {
         pronation: 80,
-        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [-0.1, 0.88, 0.47] },
+        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [0, 0.88, 0.47] },
       },
       jambe: { cible: { pos: [27, 8, 58.99], pole: [0.25, 1, 0.3], tour: 12, pointe: 0 } },
     }),
@@ -127,7 +127,7 @@ export const french_press_ez: PoseExercice = {
       cou: { flex: 9.6 },
       bras: {
         pronation: 80,
-        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [-0.09, 0.93, 0.36] },
+        cible: { repere: 'barre', pos: [15, 0, 0], axe: [1, 0, 0], pole: [0, 0.93, 0.36] },
       },
       jambe: { cible: { pos: [27, 8, 58.99], pole: [0.25, 1, 0.3], tour: 12, pointe: 0 } },
     }),

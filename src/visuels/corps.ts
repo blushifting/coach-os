@@ -31,6 +31,12 @@ export interface Section {
   readonly cx: number;
   readonly cz: number;
   readonly cr: number;
+  /**
+   * Largeur et épaisseur propres à cette section, quand l'axe du fuseau est courbe (un muscle
+   * qui contourne un os) ; absentes : celles du fuseau.
+   */
+  readonly X?: Vec3;
+  readonly Z?: Vec3;
 }
 
 /**
@@ -187,6 +193,17 @@ export interface SpecMuscle {
    */
   readonly autour?: readonly string[];
   /**
+   * Os de ses attaches qu'il ne contourne pas : il les rejoint, ou passe à côté. Le contourner
+   * le ferait passer d'un côté à l'autre de l'os quand l'articulation se plie.
+   */
+  readonly sans?: readonly string[];
+  /**
+   * À quel point (0 à 1) il se drape sur le tronc quand il se déplace dessus : ses sections
+   * s'inclinent et se courbent pour que chaque bord reste posé comme au repos. Un muscle large et
+   * plat qui garde sa forme enfonce un de ses bords (le flanc est bien plus bombé que le dos).
+   */
+  readonly epouse?: number;
+  /**
    * Combien il gonfle quand il raccourcit (1 par défaut). Le biceps raccourcit
    * peu entre ses attaches alors que son ventre se ramasse nettement : sans
    * renfort, on ne le verrait pas se contracter.
@@ -200,9 +217,9 @@ export interface SpecMuscle {
 const PAVE: Profil = [[0, 2.8, 1.2], [0.5, 3, 1.7], [1, 2.8, 1.2]];
 export const MUSCLES: readonly SpecMuscle[] = [
   // --- Tronc, devant ---
-  { id: 'pectoral', m: 'pectoraux', de: ['thorax', [0.9, 11.5, 11.5]], a: ['epaule', [0.8, -7.5, 3.2]], n: ['thorax', [0.4, 0, 1]], arc: 2.4, creux: 0.5, pointes: [0.06, 0.22],
+  { id: 'pectoral', m: 'pectoraux', de: ['thorax', [0.9, 11.5, 11.5]], a: ['epaule', [0.8, -7.5, 3.2]], n: ['thorax', [0.4, 0, 1]], arc: 2.4, creux: 0.5, pointes: [0.16, 0.22],
     profil: [[0, 7.2, 1.5], [0.3, 7.6, 2.4], [0.65, 6, 2.7], [1, 2.4, 2]] },
-  { id: 'pectoralHaut', m: 'pectoraux', de: ['thorax', [3.2, 20.4, 9.6]], a: ['epaule', [0.9, -5.5, 3.4]], n: ['thorax', [0.35, 0.3, 1]], arc: 1.6, pointes: [0.08, 0.2],
+  { id: 'pectoralHaut', m: 'pectoraux', de: ['thorax', [3.2, 20.4, 9.6]], a: ['epaule', [0.9, -5.5, 3.4]], n: ['thorax', [0.35, 0.3, 1]], arc: 1.6, pointes: [0.18, 0.2],
     profil: [[0, 2.6, 1.4], [0.4, 3.4, 2.2], [1, 2, 1.8]] },
   { id: 'abdo1', m: 'abdos', de: ['thorax', [3.2, 5.6, 11.1]], a: ['thorax', [3.2, 0.2, 10.7]], n: ['thorax', [0, 0, 1]], profil: PAVE, pointes: [0.3, 0.3] },
   // abdo2 part du thorax (juste sous abdo1) : quand le buste s'enroule, il se raccourcit au lieu
@@ -214,31 +231,36 @@ export const MUSCLES: readonly SpecMuscle[] = [
     profil: [[0, 2.9, 1.1], [0.4, 2.8, 1.6], [1, 1.2, 0.9]] },
   { id: 'dentele', m: 'obliques', de: ['thorax', [15, 11, 4.2]], a: ['thorax', [13.4, 1.5, 6.6]], n: ['thorax', [0.9, 0, 0.45]], creux: 0.6, pointes: [0.12, 0.12],
     profil: [[0, 3, 1.2], [0.5, 4.2, 1.7], [1, 3.2, 1.2]] },
-  { id: 'oblique', m: 'obliques', de: ['thorax', [12.4, 2.5, 6.6]], a: ['bassin', [13, 4, 4.6]], n: ['lombaires', [0.8, 0, 0.6]], arc: -0.6, creux: 1.2, pointes: [0.1, 0.1], autour: ['ventre'],
-    profil: [[0, 5, 1.2], [0.5, 6, 1.8], [1, 4.6, 1.2]] },
+  { id: 'oblique', m: 'obliques', de: ['thorax', [12.4, 2.5, 6.6]], a: ['bassin', [13, 4, 4.6]], n: ['lombaires', [0.8, 0, 0.6]], arc: -0.6, creux: 1.2, pointes: [0.16, 0.1], autour: ['ventre'], gonfle: 0.3,
+    // Son coin arrière, en haut, est rentré (largeur négative : vers l'avant) : le grand dorsal le recouvre. Il
+    // ressortait à travers lui quand le buste s'enroule ; il gonfle peu pour la même raison. Le bord avant ne bouge pas.
+    profil: [[0, 3.4, 1.1, -1.6], [0.5, 5.6, 1.7, -0.4], [1, 4.6, 1.2, 0]] },
   // --- Tronc, derrière ---
   // Une nappe mince couchée sur la pente cou-épaule (que porte le thorax), de
   // la nuque à l'épaule, un peu vers l'arrière. Peu d'épaisseur : un relief,
   // pas un boudin.
   { id: 'trapeze', m: 'trapezes_hauts', de: ['cou', [3.4, 5, -4.2]], a: ['omoplate', [16, 22.4, -2.6]], n: ['thorax', [0.45, 0.8, -0.4]], creux: 1.8, pointes: [0.14, 0.3],
     profil: [[0, 3.4, 1.2], [0.4, 5.2, 1.4], [1, 3, 1]] },
-  { id: 'hautDos', m: 'dos_epaisseur', de: ['thorax', [2.2, 15, -10.3]], a: ['omoplate', [13.5, 20.5, -5.6]], n: ['thorax', [0.3, 0, -1]], arc: 1.2, creux: 0.6, pointes: [0.07, 0.2],
-    profil: [[0, 9, 1.4], [0.5, 7.2, 2], [1, 3.4, 1.5]] },
-  { id: 'sousEpineux', m: 'dos_epaisseur', de: ['omoplate', [8.5, 12.5, -9.2]], a: ['epaule', [0.5, -4, -3.6]], n: ['thorax', [0.55, 0, -0.85]], arc: 1, creux: 0.6,
+  { id: 'hautDos', m: 'dos_epaisseur', de: ['thorax', [0.9, 14.8, -10.6]], a: ['omoplate', [13.5, 20.5, -5.6]], n: ['thorax', [0.3, 0, -1]], arc: 1.2, creux: 0.6, pointes: [0.14, 0.2],
+    profil: [[0, 7.8, 1.4], [0.25, 8.2, 1.8], [0.6, 6.8, 2], [1, 3.4, 1.5]] },
+  { id: 'sousEpineux', sans: ['bras'], m: 'dos_epaisseur', de: ['omoplate', [8.5, 12.5, -9.2]], a: ['epaule', [0.5, -4, -3.6]], n: ['thorax', [0.55, 0, -0.85]], arc: 1, creux: 0.6,
     profil: [[0, 4.5, 1.4], [0.5, 4.8, 2], [1, 2.2, 1.5]] },
-  { id: 'dorsal', m: 'dos_largeur', de: ['lombaires', [7, 5, -7.8]], a: ['epaule', [-2.6, -7.5, -1.2]], n: ['thorax', [0.72, 0, -0.7]], arc: 2.2, creux: 2.6, pointes: [0.12, 0.2], autour: ['thorax'],
+  { id: 'dorsal', m: 'dos_largeur', de: ['lombaires', [7, 5, -7.8]], a: ['epaule', [-2.6, -7.5, -1.2]], n: ['thorax', [0.72, 0, -0.7]], arc: 2.2, creux: 2.6, pointes: [0.12, 0.2], autour: ['thorax'], epouse: 1,
     // Décalé vers la colonne (largeur négative) : les deux dorsaux se rejoignent au milieu du dos.
     profil: [[0, 3.6, 1.2, 0], [0.25, 7.2, 1.8, -2], [0.55, 9.5, 2.4, -2.6], [0.8, 5.8, 2, -1.6], [1, 2.6, 1.5, 0]] },
   { id: 'lombaire', m: 'lombaires', de: ['bassin', [3.1, 5, -9.5]], a: ['thorax', [3.3, 2.5, -9.9]], n: ['lombaires', [0.1, 0, -1]], autour: ['ventre'],
     profil: [[0, 2.8, 1.4], [0.5, 3.4, 1.8], [1, 2.4, 1.2]] },
   // --- Épaule et bras ---
-  { id: 'deltoAnt', m: 'deltos_anterieurs', de: ['omoplate', [15, 23, 4.5]], a: ['epaule', [3.4, -14, 1.8]], n: ['delto', [0.45, 0.1, 1]], arc: 1.6, creux: 0.6,
-    profil: [[0, 3.6, 2], [0.4, 4.8, 3.2], [1, 1.8, 1.4]] },
-  { id: 'deltoLat', m: 'deltos_lateraux', de: ['omoplate', [20.4, 24.8, 0]], a: ['epaule', [4.6, -15, 0]], n: ['delto', [1, 0.25, 0]], arc: 1.8, creux: 0.8,
+  // Les trois deltoïdes coiffent l'épaule : leur départ suit la moitié du mouvement du bras (repère
+  // `coiffe`). Tendus depuis l'omoplate fixe, ils passaient par le centre de l'os du bras dès que
+  // celui-ci se levait devant, et glissaient d'un côté à l'autre. Idée d'Azur.
+  { id: 'deltoAnt', m: 'deltos_anterieurs', de: ['coiffe', [-2.6, 3.2, 4]], a: ['epaule', [3.4, -14, 1.8]], n: ['delto', [0.45, 0.1, 1]], arc: 1.6, creux: 0.6, gonfle: 0.4,
+    profil: [[0, 3.8, 2], [0.4, 5.6, 2.9], [1, 1.8, 1.4]] },
+  { id: 'deltoLat', m: 'deltos_lateraux', de: ['coiffe', [1.00, 3.80, 0.00]], a: ['epaule', [4.6, -15, 0]], n: ['delto', [1, 0.25, 0]], arc: 1.8, creux: 0.8, gonfle: 0.4,
     profil: [[0, 4, 2], [0.4, 5.2, 3.4], [1, 1.9, 1.5]] },
-  { id: 'deltoPost', m: 'deltos_posterieurs', de: ['omoplate', [15, 23, -5]], a: ['epaule', [3.2, -14, -2]], n: ['delto', [0.45, 0.1, -1]], arc: 1.6, creux: 0.6,
-    profil: [[0, 3.6, 2], [0.4, 4.8, 3.2], [1, 1.8, 1.4]] },
-  { id: 'biceps', m: 'biceps', de: ['epaule', [0.4, -5.5, 3.2]], a: ['cubitus', [-1.54, -3.5, 2.12]], n: ['epaule', [0, 0, 1]], creux: 0.6,
+  { id: 'deltoPost', m: 'deltos_posterieurs', de: ['coiffe', [-2.6, 3.2, -4]], a: ['epaule', [3.2, -14, -2]], n: ['delto', [0.45, 0.1, -1]], arc: 1.6, creux: 0.6, gonfle: 0.4,
+    profil: [[0, 3.8, 2], [0.4, 5.6, 2.9], [1, 1.8, 1.4]] },
+  { id: 'biceps', sans: ['avantBras'], m: 'biceps', de: ['epaule', [0.4, -5.5, 3.2]], a: ['cubitus', [-1.54, -3.5, 2.12]], n: ['epaule', [0, 0, 1]], creux: 0.6,
     // Un ventre bombé qui gonfle franchement quand le coude plie, fin et mince vers le
     // coude : bras plié, il passe sous les muscles de l'avant-bras sans dépasser.
     // Attaché au cubitus (le pli du coude ne tourne pas avec la main), à mi-chemin des prises
@@ -249,11 +271,12 @@ export const MUSCLES: readonly SpecMuscle[] = [
   // Les chefs du triceps se rejoignent en un seul tendon sur la pointe du coude : même
   // attache, bouts effilés. Avec deux attaches distinctes et des bouts larges, ils
   // s'écartaient de part et d'autre du coude dès qu'il pliait.
-  { id: 'tricepsLong', m: 'triceps', de: ['epaule', [-1.2, -5, -3.4]], a: ['cubitus', [0.2, 2.5, -3.2]], n: ['epaule', [-0.15, 0, -1]], creux: 0.5, pointes: [0.16, 0.28],
+  { id: 'tricepsLong', sans: ['avantBras'], m: 'triceps', de: ['epaule', [-1.2, -5, -3.4]], a: ['cubitus', [0.2, 2.5, -3.2]], n: ['epaule', [-0.15, 0, -1]], creux: 0.5, pointes: [0.16, 0.28],
     profil: [[0, 2.6, 1.8], [0.4, 3.8, 3.3], [0.8, 2.6, 2.3], [1, 1, 0.9]] },
-  { id: 'tricepsLat', m: 'triceps', de: ['epaule', [3, -8.5, -2.4]], a: ['cubitus', [0.2, 2.5, -3.2]], n: ['epaule', [0.35, 0, -1]], creux: 0.5, pointes: [0.16, 0.28],
+  { id: 'tricepsLat', sans: ['avantBras'], m: 'triceps', de: ['epaule', [3, -8.5, -2.4]], a: ['cubitus', [0.2, 2.5, -3.2]], n: ['epaule', [0.35, 0, -1]], creux: 0.5, pointes: [0.16, 0.28],
     profil: [[0, 2.4, 1.6], [0.4, 3.6, 3], [0.8, 2.4, 2.1], [1, 1, 0.9]] },
-  { id: 'brachioRadial', de: ['epaule', [3.4, -23, 1.2]], a: ['coude', [2.4, -21, 1.6]], n: ['coude', [1, 0, 0.5]],
+  { id: 'brachioRadial', de: ['epaule', [3.4, -23, 1.2]], a: ['cubitus', [2.4, -21, 1.6]], n: ['cubitus', [1, 0, 0.5]],
+    // Attaché au cubitus comme le biceps : avec l'avant-bras, il s'enroulait autour de l'os en pronation.
     profil: [[0, 1.4, 1.2], [0.4, 2.4, 2], [1, 1.2, 1]] },
   { id: 'avantBrasExt', de: ['coude', [2.2, -1.5, -0.6]], a: ['coude', [0.9, -24.5, -0.3]], n: ['coude', [1, 0, -0.25]], creux: 0.8,
     profil: [[0, 2.6, 2], [0.3, 4.2, 3.2], [0.75, 2.6, 2.1], [1, 1.6, 1.3]] },
@@ -269,16 +292,18 @@ export const MUSCLES: readonly SpecMuscle[] = [
   // boules pendues sous le bassin, qui restait à nu).
   // Une seule pièce par fesse : plusieurs pièces se chevauchaient et faisaient des bosses.
   // Mince en haut, où elle se fond dans le bas du dos, pleine en bas.
-  { id: 'fessier', m: 'fessiers', de: ['fessier', [-0.2, 11, -5.6]], a: ['fessier', [-0.2, -9.5, -4.2]], n: ['fessier', [0, 0, -1]], pointes: [0.36, 0.26],
-    profil: [[0, 6.4, 3.8], [0.35, 9.4, 6.4], [0.7, 9.8, 7.2], [1, 7.6, 5.6]] },
-  { id: 'droitFemoral', m: 'quadriceps', de: ['hanche', [-0.4, -2.5, 6.8]], a: ['rotule', [0, 3.6, 4.6]], n: ['hanche', [0, 0, 1]], arc: 1.2, creux: 0.8,
-    profil: [[0, 2.6, 1.8], [0.35, 4.6, 3.2], [0.8, 3.4, 2.4], [1, 2, 1.3]] },
-  { id: 'vasteExterne', m: 'quadriceps', de: ['hanche', [5.4, -7, 3.4]], a: ['rotule', [2.8, 2.6, 3.4]], n: ['hanche', [0.85, 0, 0.5]], arc: 1, creux: 1,
-    profil: [[0, 3, 2], [0.45, 5.6, 3.5], [0.85, 3.6, 2.5], [1, 1.9, 1.3]] },
+  { id: 'fessier', m: 'fessiers', de: ['fessier', [-1, 11, -5.4]], a: ['fessier', [-0.8, -10, -4]], n: ['fessier', [0.08, 0, -1]], pointes: [0.45, 0.4],
+    profil: [[0, 6.8, 3.8], [0.35, 9.5, 5.7], [0.68, 10.2, 6.4], [1, 8.4, 5]] },
+  // Le haut du quadriceps sort franchement de la cuisse : au ras de sa surface, les facettes des
+  // deux volumes passaient l'une devant l'autre, en escalier.
+  { id: 'droitFemoral', m: 'quadriceps', de: ['hanche', [-0.2, -3.5, 8.6]], a: ['rotule', [0, 3.6, 4.6]], n: ['hanche', [0, 0, 1]], arc: 1.2, creux: 0.8, pointes: [0.26, 0.16],
+    profil: [[0, 3, 1.8], [0.35, 4.6, 3], [0.8, 3.4, 2.4], [1, 2, 1.3]] },
+  { id: 'vasteExterne', m: 'quadriceps', de: ['hanche', [7, -6.5, 4.3]], a: ['rotule', [2.8, 2.6, 3.4]], n: ['hanche', [0.85, 0, 0.5]], arc: 1, creux: 1, pointes: [0.26, 0.16],
+    profil: [[0, 3.4, 2], [0.45, 5.6, 3.3], [0.85, 3.6, 2.5], [1, 1.9, 1.3]] },
   { id: 'vasteInterne', m: 'quadriceps', de: ['hanche', [-4.8, -23, 4.4]], a: ['rotule', [-2.8, 2, 3.4]], n: ['hanche', [-0.75, 0, 0.66]], creux: 0.6,
     profil: [[0, 1.8, 1.3], [0.55, 4.4, 3.1], [1, 1.9, 1.3]] },
-  { id: 'adducteur', m: 'adducteurs', de: ['bassin', [3.2, -9, 1.5]], a: ['hanche', [-6, -26, 1]], n: ['hanche', [-1, 0, 0.1]], creux: 1,
-    profil: [[0, 3.6, 2.2], [0.4, 5.4, 3.2], [1, 2, 1.4]] },
+  { id: 'adducteur', m: 'adducteurs', de: ['bassin', [3.2, -9, 1.5]], a: ['hanche', [-5.4, -33, 0.6]], n: ['hanche', [-1, 0, 0.1]], creux: 1, pointes: [0.2, 0.24],
+    profil: [[0, 3.6, 2.2], [0.35, 5.4, 3.2], [0.7, 4, 2.6], [1, 1.8, 1.3]] },
   { id: 'ischioLat', m: 'ischios', de: ['hanche', [3.6, -6, -6.6]], a: ['rotule', [3.4, 1.5, -4.4]], n: ['hanche', [0.45, 0, -0.9]], creux: 0.8,
     profil: [[0, 2.8, 2], [0.4, 4.6, 3.3], [1, 1.8, 1.4]] },
   { id: 'ischioMed', m: 'ischios', de: ['hanche', [-3, -6, -6.4]], a: ['rotule', [-3, 1.5, -4.2]], n: ['hanche', [-0.45, 0, -0.9]], creux: 0.8,
@@ -398,11 +423,19 @@ export interface PieceMuscle {
   readonly hotes: readonly Hote[];
   /** Renfort du gonflement quand il raccourcit (voir `SpecMuscle.gonfle`). */
   readonly gonfle: number;
+  /** Voir `SpecMuscle.epouse` ; avec la hauteur du tronc sous les bords de chaque section, au repos. */
+  readonly epouse: number;
+  readonly bords0: readonly { readonly plus: number; readonly moins: number; readonly hauteurs: readonly number[] }[];
+  /** Muscle large : ses facettes se verraient, il est dessiné plus finement. */
+  readonly large: boolean;
 }
 export interface Corps {
   readonly os: readonly Os[];
   readonly muscles: readonly PieceMuscle[];
 }
+
+/** Demi-largeur (cm) à partir de laquelle un muscle est dessiné finement. Tous les affiner doublerait le temps de dessin. */
+const LARGE = 4.7;
 
 const PAIRS: ReadonlySet<string> = new Set(REPERES_PAIRS);
 const suffixe = (cote: number): string => (cote > 0 ? 'G' : 'D');
@@ -431,7 +464,7 @@ function preparerOs(spec: SpecOs, cote: 1 | -1, carrure: number, mainFermee: boo
   };
 }
 
-function preparerMuscle(spec: SpecMuscle, cote: 1 | -1, carrure: number): Omit<PieceMuscle, 'L0' | 'hotes'> {
+function preparerMuscle(spec: SpecMuscle, cote: 1 | -1, carrure: number): Omit<PieceMuscle, 'L0' | 'hotes' | 'bords0'> {
   const sfx = suffixe(cote);
   const repere = (nom: string): string => (PAIRS.has(nom) ? nom + sfx : nom);
   const lieu = ([rep, p]: Attache): Lieu => {
@@ -453,6 +486,8 @@ function preparerMuscle(spec: SpecMuscle, cote: 1 | -1, carrure: number): Omit<P
     id: spec.id + sfx,
     muscle: spec.m ?? null,
     gonfle: spec.gonfle ?? 1,
+    large: large >= LARGE,
+    epouse: spec.epouse ?? 0,
     de: lieu(spec.de),
     a: lieu(spec.a),
     n: { rep: repere(spec.n[0]), p: [spec.n[1][0] * cote, spec.n[1][1], spec.n[1][2]] },
@@ -530,6 +565,9 @@ const centre = (l: Ligne, s: Section): Vec3 =>
 /** Profondeur tolérée par défaut, pour une section qui ne longeait pas cet os au repos. */
 const SEUIL = 0.95;
 
+/** Nombre de sections, à chaque bout, sur lesquelles un muscle rejoint l'os où il s'attache. */
+const ATTACHE = 4;
+
 /**
  * Construit le corps. `carrure` : 1 = normale ; `mainFermee` : mains fermées
  * sur une prise ; `repos` : la pose où chaque muscle a sa longueur de repos,
@@ -551,16 +589,138 @@ export function construireCorps(carrure: number, mainFermee: boolean, repos: Pos
       const noms = new Set(spec.autour ?? []);
       const osDe = (rep: string): string => rep.replace(/^omoplate[GD]$/, 'thorax').replace(/^cubitus([GD])$/, 'coude$1');
       const de = osDe(m.de.rep), a = osDe(m.a.rep);
-      const longes = os.filter((o) => o.joint === de || o.joint === a || noms.has(o.id) || noms.has(o.id.slice(0, -1)) && o.id.endsWith(sfx));
+      const sans = new Set((spec.sans ?? []).map((id) => id + sfx));
+      const longes = os.filter((o) => !sans.has(o.id) && (o.joint === de || o.joint === a || noms.has(o.id) || noms.has(o.id.slice(0, -1)) && o.id.endsWith(sfx)));
       const hotes = longes.map((o): Hote => {
         const g = geomOs(o, F);
-        return { os: o, seuil: m.st.map((s) => Math.min(SEUIL, profondeur(centre(l, s), g)?.q ?? SEUIL)) };
+        const seuil = m.st.map((s) => Math.min(SEUIL, profondeur(centre(l, s), g)?.q ?? SEUIL)), n = seuil.length - 1;
+        // Près d'une attache, le muscle rejoint l'os où il s'attache (souvent sous sa surface).
+        // Sans cela, la section voisine de l'attache en serait chassée seule, en pointe.
+        return { os: o, seuil: seuil.map((q, i) => {
+          const rejoint = (bout: number, k: number): number => (k < ATTACHE ? seuil[bout]! + ((SEUIL - seuil[bout]!) * k) / ATTACHE : q);
+          return Math.min(q, o.joint === de ? rejoint(0, i) : q, o.joint === a ? rejoint(n, n - i) : q);
+        }) };
       });
-      muscles.push({ ...m, L0: l.L, hotes });
+      const tronc = hotes.map((h) => ({ id: h.os.id, g: geomOs(h.os, F) }));
+      const bords0 = m.epouse === 0 ? [] : m.st.map((s) => ({ ...bordsTronc(centre(l, s), s.a, l, tronc), hauteurs: hauteurs(centre(l, s), s, l.X, l.Z, tronc) }));
+      muscles.push({ ...m, L0: l.L, hotes, bords0 });
     }
   }
   return { os, muscles };
 }
+
+/** Morceaux du tronc, sur lesquels un muscle large reste à plat. */
+const TRONC: ReadonlySet<string> = new Set(['thorax', 'ventre', 'bassin']);
+
+/** Où se mesure le bord d'un muscle drapé, en part de sa demi-largeur. */
+const BORD = 0.8;
+
+/**
+ * De combien la surface du tronc dépasse, dans la direction `l.Z`, des deux bords d'une section
+ * centrée en `P` (le bord du côté de `l.X`, puis l'autre), en cm. `poids` tombe à 0 là où il n'y a
+ * pas de tronc sous la section.
+ */
+function bordsTronc(P: Vec3, a: number, l: Ligne, os: readonly { readonly id: string; readonly g: Fuseau }[]): { plus: number; moins: number; poids: number } {
+  const hauteur = (Q: Vec3): { h: number; poids: number } => {
+    let h = 0, total = 0;
+    for (const o of os) {
+      if (!TRONC.has(o.id)) continue;
+      const d = profondeur(Q, o.g);
+      if (d === null) continue;
+      const zx = V.dot(l.Z, o.g.X), zz = V.dot(l.Z, o.g.Z);
+      const A2 = (zx / d.a) ** 2 + (zz / d.b) ** 2;
+      if (A2 < 1e-5) continue;
+      const B = (d.x * zx) / d.a ** 2 + (d.z * zz) / d.b ** 2;
+      // Au-delà du contour du tronc, on garde la hauteur du contour : pas de saut quand on le passe.
+      const p = d.poids ** 2 * Math.exp(-(((d.q - 1) / 0.6) ** 2));
+      h += (p * (-B + Math.sqrt(Math.max(0, B * B - A2 * (d.q * d.q - 1))))) / A2;
+      total += p;
+    }
+    return { h: total > 1e-6 ? h / total : 0, poids: total };
+  };
+  const plus = hauteur(V.add(P, V.mul(l.X, a * BORD))), moins = hauteur(V.sub(P, V.mul(l.X, a * BORD)));
+  return { plus: plus.h, moins: moins.h, poids: clamp(Math.min(plus.poids, moins.poids) / 0.3, 0, 1) };
+}
+
+/**
+ * Distance d'un point à la surface du tronc, en cm (négative dedans). Là où deux morceaux se
+ * recouvrent (dos plié), le plus proche l'emporte, sans à-coup de l'un à l'autre.
+ */
+function distanceTronc(P: Vec3, os: readonly { readonly id: string; readonly g: Fuseau }[]): number {
+  let somme = 0;
+  for (const o of os) {
+    if (!TRONC.has(o.id)) continue;
+    const d = profondeur(P, o.g);
+    if (d === null) continue;
+    // Au-delà du bout d'un morceau, il s'efface peu à peu.
+    somme += Math.exp(-2 * (Math.hypot(d.x, d.z) * (1 - 1 / Math.max(d.q, 0.05)) + 6 * (1 - d.poids)));
+  }
+  return somme > 1e-12 ? -Math.log(somme) / 2 : 14;
+}
+
+/** Hauteur (cm) en dessous de laquelle un muscle drapé est ressorti du tronc, s'il y est plus bas qu'au repos. */
+const MARGE_BORD = 0.6;
+
+/** Où se contrôle la surface d'un muscle drapé : les parts de sa demi-largeur, d'un côté puis de l'autre. */
+const CONTROLES = [0.9, 0.7, 0.5, -0.9, -0.7, -0.5] as const;
+
+/** Hauteur au-dessus du tronc de chaque point contrôlé d'une section centrée en `P`, d'axes `X` et `Z`. */
+const hauteurs = (P: Vec3, s: Omit<Section, 'u'>, X: Vec3, Z: Vec3, os: readonly { readonly id: string; readonly g: Fuseau }[]): number[] =>
+  CONTROLES.map((k) => distanceTronc(V.add(V.add(P, V.mul(X, k * s.a)), V.mul(Z, Math.sqrt(1 - k * k) * s.b - k * k * s.cr)), os));
+
+/** Pivotement maximal d'une section qui épouse le tronc (radians). */
+const PIVOT = 1.2;
+
+/** Un os que le muscle contourne, à sa place dans l'espace. */
+interface Obstacle {
+  readonly id: string;
+  readonly g: Fuseau;
+  readonly seuil: readonly number[];
+}
+
+/** Ramène le centre de la section `i` hors des os que le muscle longe. */
+function sortir(depart: Vec3, i: number, Z: Vec3, obstacles: readonly Obstacle[], passes: number): Vec3 {
+  let P = depart;
+  // Plusieurs passes : sortir d'un os peut faire entrer dans son voisin.
+  for (let passe = 0; passe < passes; passe++) {
+    let bouge = false;
+    for (const h of obstacles) {
+      const d = profondeur(P, h.g), seuil = h.seuil[i]!;
+      if (d === null || d.q >= seuil) continue;
+      // Ramené vers la surface, surtout du côté où regarde le muscle, un
+      // peu le long du rayon qui part de l'axe de l'os. Sortir seulement le
+      // long du rayon ferait glisser le muscle autour de l'os : un fessier
+      // partirait sur le côté de la hanche au lieu de rester derrière.
+      const zx = V.dot(Z, h.g.X), zz = V.dot(Z, h.g.Z), r = Math.hypot(d.x, d.z);
+      let dx = 1.5 * zx + (r > 1e-6 ? d.x / r : 0), dz = 1.5 * zz + (r > 1e-6 ? d.z / r : 0);
+      const n = Math.hypot(dx, dz);
+      if (n < 1e-6) continue;
+      dx /= n; dz /= n;
+      // Distance à parcourir dans cette direction pour revenir à la profondeur tolérée.
+      const A2 = (dx / d.a) ** 2 + (dz / d.b) ** 2, B2 = 2 * ((d.x * dx) / d.a ** 2 + (d.z * dz) / d.b ** 2), C2 = d.q * d.q - seuil * seuil;
+      // Une section qui touche l'os par la face opposée aurait tout l'os à traverser, alors qu'un
+      // cheveu plus loin elle n'aurait rien à faire : elle sauterait d'un coup de l'autre côté.
+      // On retire donc cette traversée (la corde), de moins en moins à mesure qu'elle entre :
+      // le déplacement part de zéro à la surface, et reste entier en profondeur.
+      const corde = Math.max(0, -B2 / A2) * (d.q / seuil) ** 2;
+      const pas = Math.max(0, (-B2 + Math.sqrt(Math.max(0, B2 * B2 - 4 * A2 * C2))) / (2 * A2) - corde) * d.poids;
+      P = V.add(P, V.add(V.mul(h.g.X, dx * pas), V.mul(h.g.Z, dz * pas)));
+      bouge = true;
+    }
+    if (!bouge) break;
+  }
+  return P;
+}
+
+/**
+ * Tours de lissage de la ligne d'un muscle qui contourne un os. Trois suffisent à effacer les
+ * zigzags. Avec plus de tours, la ligne tire assez fort sur une section pour la faire passer de
+ * l'autre côté de l'os : les sauts reviennent (mesuré à 6 et 12).
+ */
+const LISSAGE = 3;
+
+/** Inclinaison maximale d'une section qui suit la courbe du muscle (tangente de l'angle). */
+const PENTE = 1.2;
 
 /**
  * Où est un muscle dans l'espace, pour cette pose.
@@ -571,46 +731,91 @@ export function construireCorps(carrure: number, mainFermee: boolean, repos: Pos
  * qu'un pectoral ou un fessier étiré enveloppe le tronc ou la hanche au lieu
  * de disparaître dedans.
  *
+ * Repoussée seule, une section laisserait ses voisines en arrière et la ligne
+ * ferait des zigzags. On alterne donc : chaque section sort de l'os, puis
+ * entraîne ses voisines (l'écart est lissé le long du muscle), comme un
+ * élastique qui se tend autour de l'os. On finit toujours par sortir de l'os.
+ *
  * Le volume est à peu près conservé : raccourci, il gonfle (surtout en
  * épaisseur) ; étiré, il s'affine.
  */
 export function geomMuscle(m: PieceMuscle, F: Reperes): Fuseau {
   const l = ligne(m, F);
   const g = clamp(Math.pow(m.L0 / l.L, m.gonfle), 0.6, 1.5), ga = Math.pow(g, 0.3), gb = Math.pow(g, 0.6);
-  const hotes = m.hotes.map((h) => ({ g: geomOs(h.os, F), seuil: h.seuil }));
+  const obstacles = m.hotes.map((h): Obstacle => ({ id: h.os.id, g: geomOs(h.os, F), seuil: h.seuil }));
+  const departs = m.st.map((s) => centre(l, s));
+  let P = departs.map((p, i) => sortir(p, i, l.Z, obstacles, 4));
+  if (P.some((p, i) => p !== departs[i])) {
+    for (let tour = 0; tour < LISSAGE; tour++) {
+      const e = P.map((p, i) => V.sub(p, departs[i]!));
+      P = e.map((v, i) => {
+        const moyen = i === 0 || i === e.length - 1 ? v : V.add(V.mul(v, 0.5), V.mul(V.add(e[i - 1]!, e[i + 1]!), 0.25));
+        return sortir(V.add(departs[i]!, moyen), i, l.Z, obstacles, tour === LISSAGE - 1 ? 4 : 1);
+      });
+    }
+  }
+  // L'écart se répartit sur les trois directions du muscle. Le long de son
+  // axe, la section glisse (sans jamais passer devant la précédente).
   let uAvant = -1;
-  return {
-    ...l,
-    bouts: null,
-    st: m.st.map((s, i) => {
-      const depart = centre(l, s);
-      let P = depart;
-      // Plusieurs passes : sortir d'un os peut faire entrer dans son voisin.
-      for (let passe = 0; passe < 4; passe++) {
-        for (const h of hotes) {
-          const d = profondeur(P, h.g), seuil = h.seuil[i]!;
-          if (d === null || d.q >= seuil) continue;
-          // Ramené vers la surface, surtout du côté où regarde le muscle, un
-          // peu le long du rayon qui part de l'axe de l'os. Sortir seulement le
-          // long du rayon ferait glisser le muscle autour de l'os : un fessier
-          // partirait sur le côté de la hanche au lieu de rester derrière.
-          const zx = V.dot(l.Z, h.g.X), zz = V.dot(l.Z, h.g.Z), r = Math.hypot(d.x, d.z);
-          let dx = 1.5 * zx + (r > 1e-6 ? d.x / r : 0), dz = 1.5 * zz + (r > 1e-6 ? d.z / r : 0);
-          const n = Math.hypot(dx, dz);
-          if (n < 1e-6) continue;
-          dx /= n; dz /= n;
-          // Distance à parcourir dans cette direction pour revenir à la profondeur tolérée.
-          const A2 = (dx / d.a) ** 2 + (dz / d.b) ** 2, B2 = 2 * ((d.x * dx) / d.a ** 2 + (d.z * dz) / d.b ** 2), C2 = d.q * d.q - seuil * seuil;
-          const pas = ((-B2 + Math.sqrt(Math.max(0, B2 * B2 - 4 * A2 * C2))) / (2 * A2)) * d.poids;
-          P = V.add(P, V.add(V.mul(h.g.X, dx * pas), V.mul(h.g.Z, dz * pas)));
-        }
-      }
-      // L'écart se répartit sur les trois directions du muscle. Le long de son
-      // axe, la section glisse (sans jamais passer devant la précédente).
-      const ecart = V.sub(P, depart);
-      const u = Math.max(uAvant + 0.004, s.u + V.dot(ecart, l.A) / l.L);
-      uAvant = u;
-      return { u, a: s.a * ga, b: s.b * gb, cx: s.cx + V.dot(ecart, l.X), cz: s.cz + V.dot(ecart, l.Z), cr: s.cr };
-    }),
-  };
+  const ecarts = P.map((p, i) => V.sub(p, departs[i]!));
+  const st = m.st.map((s, i): Section => {
+    const ecart = ecarts[i]!;
+    const u = Math.max(uAvant + 0.004, s.u + V.dot(ecart, l.A) / l.L);
+    uAvant = u;
+    return { u, a: s.a * ga, b: s.b * gb, cx: s.cx + V.dot(ecart, l.X), cz: s.cz + V.dot(ecart, l.Z), cr: s.cr };
+  });
+  const n = st.length - 1;
+  // Un muscle qui se drape sur le tronc : chaque bord suit la surface qui a bougé sous lui depuis
+  // le repos. La différence entre les deux bords l'incline, leur moyenne le courbe. Lissé le long
+  // du muscle, pour qu'il se torde sans se plisser.
+  let pivots = st.map((): number => 0), creux = pivots;
+  if (m.epouse > 0) {
+    const bords = P.map((p, i) => {
+      const s = m.st[i]!, b = bordsTronc(p, s.a, l, obstacles), r = m.bords0[i]!, w = m.epouse * b.poids;
+      return { plus: w * (b.plus - r.plus), moins: w * (b.moins - r.moins) };
+    });
+    pivots = bords.map((b, i) => PIVOT * Math.tanh((b.plus - b.moins) / (2 * BORD * Math.max(m.st[i]!.a, 1.5)) / PIVOT));
+    creux = bords.map((b, i) => {
+      const max = 0.6 * m.st[i]!.a;
+      return max < 0.1 ? 0 : max * Math.tanh(-(b.plus + b.moins) / (2 * BORD ** 2) / max);
+    });
+    const lisser = (v: readonly number[]): number[] => v.map((x, i) => 0.5 * x + 0.25 * (v[Math.max(0, i - 1)]! + v[Math.min(n, i + 1)]!));
+    for (let tour = 0; tour < 3; tour++) { pivots = lisser(pivots); creux = lisser(creux); }
+    // Filet de sécurité : une section qui s'enfoncerait quand même d'un côté pivote pour le ressortir.
+    // Un côté déjà au-dessus du tronc n'est pas touché, ni un côté pas plus enfoncé qu'au repos.
+    for (let tour = 0; tour < 3; tour++) {
+      const reprises = P.map((p, i) => {
+        const t = st[i]!, a = t.a, c = Math.cos(pivots[i]!), si = Math.sin(pivots[i]!);
+        if (a < 0.6) return 0;
+        const X = V.add(V.mul(l.X, c), V.mul(l.Z, si)), Z = V.sub(V.mul(l.Z, c), V.mul(l.X, si));
+        const h = hauteurs(p, { ...t, cr: t.cr + creux[i]! }, X, Z, obstacles), h0 = m.bords0[i]!.hauteurs;
+        const manque = (sens: 1 | -1): number => Math.max(...CONTROLES.map((k, q) => {
+          if (k * sens < 0) return 0;
+          const e = Math.max(0, Math.min(MARGE_BORD, h0[q]!) - h[q]!);
+          return (e * e) / ((e + 0.3) * Math.abs(k));
+        }));
+        return (manque(1) - manque(-1)) / a;
+      });
+      const lisses = lisser(reprises);
+      pivots = pivots.map((v, i) => PIVOT * Math.tanh(Math.atanh(clamp(v / PIVOT, -0.999, 0.999)) + lisses[i]! / PIVOT));
+    }
+  }
+  // Là où la ligne s'est courbée pour contourner l'os, la section se met en travers de la courbe.
+  // Restée en travers de la ligne droite, elle serait coupée de biais : le muscle aurait l'air
+  // pincé. Sans écart, rien ne tourne.
+  const inclinees = st.map((s, i): Section => {
+    const i0 = Math.max(0, i - 1), i1 = Math.min(n, i + 1);
+    const d = V.sub(ecarts[i1]!, ecarts[i0]!), long = Math.max((st[i1]!.u - st[i0]!.u) * l.L, 0.5);
+    let px = V.dot(d, l.X) / long, pz = V.dot(d, l.Z) / long;
+    // L'inclinaison plafonne en douceur : au-delà, deux sections voisines se croiseraient.
+    const k = 1 / Math.sqrt(1 + (px * px + pz * pz) / PENTE ** 2);
+    px *= k; pz *= k;
+    const pivot = pivots[i]!, cr = s.cr + creux[i]!;
+    if (Math.abs(px) < 1e-9 && Math.abs(pz) < 1e-9 && Math.abs(pivot) < 1e-9) return { ...s, cr };
+    const T = V.norm(V.add(l.A, V.add(V.mul(l.X, px), V.mul(l.Z, pz))));
+    const Z = V.norm(V.sub(l.Z, V.mul(T, V.dot(l.Z, T))));
+    const X = V.cross(Z, T), c = Math.cos(pivot), si = Math.sin(pivot);
+    return { ...s, cr, X: V.add(V.mul(X, c), V.mul(Z, si)), Z: V.sub(V.mul(Z, c), V.mul(X, si)) };
+  });
+  return { ...l, bouts: null, st: inclinees };
 }

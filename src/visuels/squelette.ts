@@ -362,8 +362,11 @@ export interface Repere {
 }
 export type Reperes = Readonly<Record<string, Repere>>;
 
+/** Part du mouvement du bras que suit la coiffe de l'épaule. */
+const COIFFE = 0.5;
+
 /** Repères qui existent en deux exemplaires : suffixe `G` (gauche) ou `D` (droite). */
-export const REPERES_PAIRS = ['omoplate', 'epaule', 'coude', 'cubitus', 'poignet', 'delto', 'hanche', 'genou', 'cheville', 'orteils', 'plante', 'fessier', 'rotule'] as const;
+export const REPERES_PAIRS = ['omoplate', 'epaule', 'coude', 'cubitus', 'poignet', 'delto', 'coiffe', 'hanche', 'genou', 'cheville', 'orteils', 'plante', 'fessier', 'rotule'] as const;
 /** Repères du tronc, et le repère fixe du monde. */
 export const REPERES_CENTRAUX = ['monde', 'bassin', 'lombaires', 'thorax', 'cou', 'tete'] as const;
 
@@ -389,15 +392,15 @@ function aMiChemin(A: Mat3, B: Mat3, t: number): Mat3 {
 /**
  * Pose → repères de chaque partie du corps.
  *
- * Trois repères sont à cheval sur une articulation et tournent entre les deux
- * os : `delto` (épaule, à mi-chemin), `rotule` (genou, à mi-chemin) et
+ * Quatre repères sont à cheval sur une articulation et tournent entre les deux
+ * os : `delto` et `coiffe` (épaule, à mi-chemin ; la coiffe est le départ des deltoïdes), `rotule` (genou, à mi-chemin) et
  * `fessier` (hanche, un quart du chemin seulement).
  * Les muscles qui coiffent ces articulations s'en servent pour savoir vers où
  * ils regardent.
  *
  * Deux repères portent les attaches qui ne suivent pas l'os voisin :
- * `omoplate` (le thorax, déplacé du haussement d'épaule `clav` : deltoïdes et
- * trapèze montent avec l'épaule) et `cubitus` (l'avant-bras sans la
+ * `omoplate` (le thorax, déplacé du haussement d'épaule `clav` : trapèze et
+ * haut du dos montent avec l'épaule) et `cubitus` (l'avant-bras sans la
  * pronation : le coude, où s'attache le triceps, ne tourne pas avec la main).
  *
  * `materiel` : les repères des pièces de matériel (poignées, plateau,
@@ -481,6 +484,7 @@ export function resoudre(p: Pose, materiel?: (tronc: Reperes) => Reperes): Reper
       R: Rmain ?? M.mul(M.mul(Rf, M.rx(-borne(br.poignet.dev, LIMITES.poignet.dev))), M.rz(-borne(br.poignet.flex, LIMITES.poignet.flex) * cote)),
     };
     F['delto' + c] = { o: S, R: aMiChemin(th.R, Ru, 0.55) };
+    F['coiffe' + c] = { o: S, R: aMiChemin(th.R, Ru, COIFFE) };
     F['omoplate' + c] = { o: V.add(th.o, M.vec(th.R, [0, br.clav[0], br.clav[1]])), R: th.R };
 
     // Jambe

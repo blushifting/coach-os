@@ -19,7 +19,7 @@ export const cable_row: PoseExercice = {
     pose({
       bassin: { pos: [0, 55, -20], bascule: 14 },
       lombaires: { flex: 4 },
-      bras: { cible: { repere: 'monde', pos: [6, 78, 36], axe: [0, 1, 0], pole: [0.3, -1, 0] } },
+      bras: { cible: { repere: 'monde', pos: [6, 78, 36], axe: [0, 1, 0], pole: [0.5, -1, 0] } },
       jambe: { cible: { repere: 'plateau', pos: [10, 8, 0], pole: [0, 0, 1], tour: 0, pointe: 0 } },
     }),
     pose({
@@ -27,7 +27,7 @@ export const cable_row: PoseExercice = {
       cou: { flex: 2 },
       bras: {
         clav: [0, -1.5],
-        cible: { repere: 'monde', pos: [6, 82, -4], axe: [0, 1, 0], pole: [0.3, -0.4, -1] },
+        cible: { repere: 'monde', pos: [6, 82, -4], axe: [0, 1, 0], pole: [1, -0.4, -1] },
       },
       jambe: { cible: { repere: 'plateau', pos: [10, 8, 0], pole: [0, 0, 1], tour: 0, pointe: 0 } },
     }),

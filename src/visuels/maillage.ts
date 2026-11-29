@@ -48,6 +48,28 @@ export class Maillage {
   }
 }
 
+/**
+ * Double le nombre de sections d'un fuseau, sur une courbe lisse qui passe par les siennes. Pour
+ * le dessin seulement : un muscle courbe garde peu de sections à calculer, sans facettes à l'écran.
+ */
+export function affiner<T extends Omit<Fuseau, 'bouts'>>(g: T): T {
+  const st = g.st, n = st.length - 1, r: Section[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = st[Math.max(0, i - 1)]!, a = st[i]!, b = st[i + 1]!, q = st[Math.min(n, i + 2)]!;
+    const mi = (k: 'u' | 'a' | 'b' | 'cx' | 'cz' | 'cr'): number => (9 * (a[k] + b[k]) - p[k] - q[k]) / 16;
+    const entre = (va: Vec3, vb: Vec3): Vec3 => V.norm(V.add(va, vb));
+    const propre = a.X !== undefined || b.X !== undefined
+      ? { X: entre(a.X ?? g.X, b.X ?? g.X), Z: entre(a.Z ?? g.Z, b.Z ?? g.Z) } : {};
+    r.push(a, {
+      // Toujours entre ses deux voisines : pas de repli, et pas de section négative au bout d'une pointe.
+      u: Math.min(Math.max(mi('u'), a.u), b.u),
+      a: Math.max(0, mi('a')), b: Math.max(0, mi('b')), cx: mi('cx'), cz: mi('cz'), cr: mi('cr'), ...propre,
+    });
+  }
+  r.push(st[n]!);
+  return { ...g, st: r };
+}
+
 const GRILLE = new Float32Array(64 * 48 * 3);
 
 /**
@@ -61,13 +83,14 @@ export function ajouterFuseau(mesh: Maillage, g: Omit<Fuseau, 'bouts'>, rgb: Cou
   const n0 = st.length, P = GRILLE, base = mesh.ns;
   // 1. Les points. `cr` rabat les bords de la section vers le corps.
   for (let i = 0; i < n0; i++) {
-    const s = st[i]!, al = s.u * L;
+    // Le centre de la section se place dans le repère du fuseau ; son contour, dans le sien s'il en a un.
+    const s = st[i]!, al = s.u * L, Xs = s.X ?? X, Zs = s.Z ?? Z;
     for (let j = 0; j < tour; j++) {
       const th = (j * TAU) / tour, c = Math.cos(th), sn = Math.sin(th);
-      const ex = s.cx + s.a * c, ez = s.cz + s.b * sn - s.cr * c * c, k = (i * tour + j) * 3;
-      P[k] = O[0] + A[0] * al + X[0] * ex + Z[0] * ez;
-      P[k + 1] = O[1] + A[1] * al + X[1] * ex + Z[1] * ez;
-      P[k + 2] = O[2] + A[2] * al + X[2] * ex + Z[2] * ez;
+      const ex = s.a * c, ez = s.b * sn - s.cr * c * c, k = (i * tour + j) * 3;
+      P[k] = O[0] + A[0] * al + X[0] * s.cx + Z[0] * s.cz + Xs[0] * ex + Zs[0] * ez;
+      P[k + 1] = O[1] + A[1] * al + X[1] * s.cx + Z[1] * s.cz + Xs[1] * ex + Zs[1] * ez;
+      P[k + 2] = O[2] + A[2] * al + X[2] * s.cx + Z[2] * s.cz + Xs[2] * ex + Zs[2] * ez;
     }
   }
   // 2. Les normales, d'après les points voisins sur la grille.
