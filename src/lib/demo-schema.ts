@@ -100,15 +100,11 @@ const weeklyTemplateSchema = z.object({
 
 const cycleReviewSchema = z.object({
   cycle_index: z.number().int(),
-  plafonds_progression: z.record(z.string(), z.number()),
-  muscles_progresses: z.array(z.string()),
-  muscles_plateau: z.array(z.string()),
   muscles_undertrained: z.array(z.string()),
   muscles_overshoot: z.array(z.string()),
   adherence_pct: z.number(),
   volume_total_kg: z.number(),
   PRs: z.array(z.tuple([z.string(), z.number()])),
-  suggested_action: z.enum(['continuer', 'ajuster', 'tourner', 'changer']),
   warnings: z.array(z.string()),
   // 7 — snapshot des objectifs au moment du bilan (optionnel).
   muscle_goals_snapshot: z.array(muscleGoalSchema).optional(),

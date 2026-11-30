@@ -36,7 +36,6 @@ import {
   type WeeklyTemplate,
   type CycleReview,
 } from '../src/engine/models';
-import { SuggestedAction } from '../src/engine/models';
 import type {
   CycleRow,
   E1rmSnapshotRow,
@@ -516,11 +515,9 @@ function buildCycle1Review(ctx: PlayerCtx): CycleReview {
   for (const snap of ctx.e1rmSnapshots) {
     if (snap.cycle_index === 1) latestC1[snap.exercise_id] = snap.e1rm;
   }
-  const deltas: Record<string, number> = {};
   const prs: Array<[string, number]> = [];
   for (const exId of Object.keys(latestC1)) {
     const d = (latestC1[exId] ?? 0) - (earliestE1rm[exId] ?? 0);
-    deltas[exId] = Math.round(d * 10) / 10;
     if (d > 2) prs.push([exId, Math.round(d * 10) / 10]);
   }
   const volumeTotal = ctx.feedbacks
@@ -533,15 +530,11 @@ function buildCycle1Review(ctx: PlayerCtx): CycleReview {
 
   return {
     cycle_index: 1,
-    plafonds_progression: deltas,
-    muscles_progresses: ['pectoraux', 'quadriceps', 'dos_largeur', 'ischios', 'fessiers'],
-    muscles_plateau: [],
     muscles_undertrained: ['mollets', 'abdos', 'obliques'],
     muscles_overshoot: [],
     adherence_pct: 1,
     volume_total_kg: Math.round(volumeTotal),
     PRs: prs,
-    suggested_action: SuggestedAction.CONTINUER_PAREIL,
     warnings: [],
   };
 }

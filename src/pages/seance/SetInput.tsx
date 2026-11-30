@@ -32,7 +32,7 @@ interface SetInputProps {
   readonly unilateral?: boolean;
   /**
    * La charge (ou les reps) de cette série vient d'être changée par l'app, pas
-   * par l'utilisateur. Déclenche un flash ambre sur la case : sans lui, la valeur
+   * par l'utilisateur. Déclenche un flash orange sur la case : sans lui, la valeur
    * changeait en silence sous les yeux de l'utilisateur, qui n'avait aucune raison
    * de relire une série non entamée.
    */

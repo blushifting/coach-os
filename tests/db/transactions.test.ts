@@ -156,15 +156,11 @@ describe('transactions.ts — atomicité blob ↔ tables dérivées', () => {
     state.current_week_in_cycle = 1;
     const review = {
       cycle_index: 1,
-      plafonds_progression: {},
-      muscles_progresses: [],
-      muscles_plateau: [],
       muscles_undertrained: [],
       muscles_overshoot: [],
       adherence_pct: 100,
       volume_total_kg: 0,
       PRs: [] as Array<[string, number]>,
-      suggested_action: 'continuer' as const as import('@/engine/models').SuggestedAction,
       warnings: [],
     };
     await txEndOfCycle({

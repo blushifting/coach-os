@@ -24,7 +24,6 @@
 import type { Catalog } from './catalog';
 import { updateE1rmForExercise } from './feedback';
 import type { SessionFeedback, SetFeedback, UserState } from './models';
-import { e1rmObserved, effectiveLoadForE1rm, slopeFor } from './prescription';
 
 export interface ReplayFeedbackRow {
   readonly seance_date: string;
@@ -41,21 +40,12 @@ export interface ReplaySnapshot {
   readonly week_in_cycle: number;
 }
 
-export interface ReplayCycle {
-  readonly cycle_index: number;
-  /** Présent = cycle clos. */
-  readonly review: {
-    readonly plafonds_progression: Readonly<Record<string, number>>;
-  } | null;
-}
 
 export interface ReplayResult {
   /** Plafond courant par exercice (les exercices non rejoués gardent le leur). */
   readonly e1rm: Record<string, number>;
   /** Tous les instantanés, triés par date. */
   readonly snapshots: ReplaySnapshot[];
-  /** `plafonds_progression` recalculé, par cycle clos. */
-  readonly plafondsProgression: Record<number, Record<string, number>>;
 }
 
 export function replayPlafonds(args: {
@@ -63,10 +53,8 @@ export function replayPlafonds(args: {
   catalog: Catalog;
   feedbacks: readonly ReplayFeedbackRow[];
   snapshots: readonly ReplaySnapshot[];
-  cycles: readonly ReplayCycle[];
 }): ReplayResult {
-  const { state, catalog, feedbacks, snapshots, cycles } = args;
-  const bw = state.profile.bodyweight_kg;
+  const { state, catalog, feedbacks, snapshots } = args;
 
   // Séances dans l'ordre (tri stable : deux séances le même jour gardent leur ordre).
   const rows = [...feedbacks].sort((a, b) =>
@@ -95,8 +83,6 @@ export function replayPlafonds(args: {
   };
   const out: ReplaySnapshot[] = snapshots.filter((s) => !replayed.has(s.exercise_id));
   const calibrated = new Set<string>();
-  const endOfCycle: Record<number, Record<string, number>> = {};
-  const firstOfCycle: Record<number, Record<string, number>> = {};
 
   let a = 0;
   const applyAnchorsUpTo = (date: string) => {
@@ -118,22 +104,6 @@ export function replayPlafonds(args: {
     }
     for (const [exId, sets] of byEx) {
       const ex = catalog.get(exId);
-      // Référence du bilan de cycle : première série du cycle, sans lissage
-      // (même définition que `computeE1rmDeltaPerExercise`).
-      const first = (firstOfCycle[row.cycle_index] ??= {});
-      if (!(exId in first)) {
-        try {
-          const s0 = sets[0]!;
-          first[exId] = e1rmObserved(
-            effectiveLoadForE1rm(s0.load_kg, ex, bw),
-            s0.reps_done,
-            s0.rpe_perceived,
-            slopeFor(ex),
-          );
-        } catch {
-          // série hors plage : pas de référence
-        }
-      }
       const update = updateE1rmForExercise(scratch, ex, sets, {
         skipEma: !calibrated.has(exId),
       });
@@ -147,28 +117,11 @@ export function replayPlafonds(args: {
           week_in_cycle: row.week_in_cycle,
         });
       }
-      const value = scratch.e1rm[exId];
-      if (value !== undefined) (endOfCycle[row.cycle_index] ??= {})[exId] = value;
     }
   }
   applyAnchorsUpTo('9999-12-31');
 
-  // Bilans de cycle archivés : même définition qu'à la clôture (Plafond en fin
-  // de cycle − première série du cycle), pour les exercices rejoués.
-  const plafondsProgression: Record<number, Record<string, number>> = {};
-  for (const c of cycles) {
-    if (c.review === null) continue;
-    const next: Record<string, number> = { ...c.review.plafonds_progression };
-    for (const exId of Object.keys(next)) {
-      const end = endOfCycle[c.cycle_index]?.[exId];
-      const first = firstOfCycle[c.cycle_index]?.[exId];
-      if (replayed.has(exId) && end !== undefined && first !== undefined) {
-        next[exId] = end - first;
-      }
-    }
-    plafondsProgression[c.cycle_index] = next;
-  }
 
   out.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
-  return { e1rm: { ...scratch.e1rm }, snapshots: out, plafondsProgression };
+  return { e1rm: { ...scratch.e1rm }, snapshots: out };
 }

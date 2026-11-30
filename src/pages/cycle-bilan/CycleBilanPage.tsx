@@ -15,18 +15,17 @@ import { useCoachOsStore } from '@/store';
 import { selectCycles, useDemoMode, useGymBrand, useToday } from '@/store/selectors';
 import { exerciseNameById } from '@/lib/catalog-filter';
 import { MuscleIntention, SuggestedAction, type CycleReview } from '@/engine/models';
-import {
-  FORCE_DELTA_THRESHOLD,
-  classifyForceDelta,
-  muscleForceDeltas,
-  type ForceOutcome,
-} from '@/engine/lifecycle';
+import { forceTrend } from '@/engine/feedback';
+import { formatSigned } from '@/lib/format';
+import { TREND_TEXT } from '@/lib/trend-colors';
 import {
   buildMusclesOf,
+  computeCycleForce,
   computeCycleVolume,
   cycleVolumeInput,
   muscleLabel,
   volumeScale,
+  type CycleForce,
   type CycleVolume,
   type MuscleCycleVolume,
 } from '@/lib/progress';
@@ -53,6 +52,7 @@ export default function CycleBilanPage() {
   const cycles = useCoachOsStore(selectCycles);
   const catalog = useCoachOsStore((s) => s.catalog);
   const feedbacks = useCoachOsStore((s) => s.history.feedbacks);
+  const e1rmSnapshots = useCoachOsStore((s) => s.history.e1rmSnapshots);
   const userState = useCoachOsStore((s) => s.userState);
   const today = useToday();
   const [search] = useSearchParams();
@@ -98,6 +98,19 @@ export default function CycleBilanPage() {
       dateKey(today),
     );
   }, [review, userState, catalog, feedbacks, cycles, today]);
+  // Progression de force, calculée à la volée elle aussi : les bilans archivés
+  // suivent donc toujours le calcul actuel.
+  const cycleForce = useMemo<CycleForce>(() => {
+    if (review === null || userState === null || catalog === null) {
+      return { byExercise: {}, byMuscle: {} };
+    }
+    return computeCycleForce(
+      review.cycle_index,
+      { e1rmSnapshots, feedbacks },
+      catalog,
+      userState.profile.bodyweight_kg,
+    );
+  }, [review, userState, catalog, feedbacks, e1rmSnapshots]);
   const sessionCount =
     review === null
       ? 0
@@ -129,8 +142,8 @@ export default function CycleBilanPage() {
         <>
           <ReviewKeyMetrics review={review} sessionCount={sessionCount} />
           <ReviewVolume volume={cycleVolume} />
-          <ReviewPlafonds review={review} catalog={catalog} />
-          <ReviewMuscleForce review={review} catalog={catalog} />
+          <ReviewPlafonds force={cycleForce} catalog={catalog} />
+          <ReviewMuscleForce force={cycleForce} />
           {review.warnings.length > 0 && <ReviewWarnings review={review} />}
           {isArchived ? (
             // `?tab=cycles` : sans lui, ce bouton ramenait sur
@@ -141,7 +154,7 @@ export default function CycleBilanPage() {
               </Button>
             </Link>
           ) : (
-            <ReviewActions review={review} />
+            <ReviewActions overloaded={overloadedMuscles(review, cycleForce.byMuscle)} />
           )}
         </>
       )}
@@ -318,20 +331,16 @@ function Metric({
 }
 
 function ReviewPlafonds({
-  review,
+  force,
   catalog,
 }: {
-  review: CycleReview;
+  force: CycleForce;
   catalog: import('@/engine/catalog').Catalog | null;
 }) {
   const brand = useGymBrand() ?? undefined;
-  // Tous les exercices dont le Plafond a bougé, hausses d'abord puis
-  // baisses. Avant : `slice(0, 6)`, qui coupait silencieusement — et coupait
-  // en priorité les baisses, puisque le tri est décroissant. Les variations
-  // sous le seuil de significativité (bruit d'EMA) sont écartées.
-  const entries = Object.entries(review.plafonds_progression)
-    .filter(([, delta]) => Math.abs(delta) >= FORCE_DELTA_THRESHOLD)
-    .sort((a, b) => b[1] - a[1]);
+  // Tous les exercices comparables, stables compris, du plus grand gain à la
+  // plus grande baisse (sans coupe : elle cacherait d'abord les baisses).
+  const entries = Object.entries(force.byExercise).sort((a, b) => b[1].kg - a[1].kg);
   if (entries.length === 0) {
     return (
       <Card data-testid="bilan-plafonds">
@@ -351,17 +360,8 @@ function ReviewPlafonds({
         Progression sur le cycle (<Concept topic="plafond">Plafonds</Concept>)
       </h2>
       <ul className="flex flex-col gap-1">
-        {entries.map(([exId, delta], i) => {
-          // Feu tricolore aligné sur le bilan de séance :
-          // vert = hausse, orange = stable, rouge = baisse, + flèche de tendance.
-          const trend: 'up' | 'down' | 'flat' =
-            delta > 0.05 ? 'up' : delta < -0.05 ? 'down' : 'flat';
-          const toneClass =
-            trend === 'up'
-              ? 'text-emerald-400'
-              : trend === 'down'
-              ? 'text-red-400'
-              : 'text-amber-400';
+        {entries.map(([exId, change], i) => {
+          const trend = forceTrend(change.reps);
           return (
             <li
               key={exId}
@@ -373,10 +373,11 @@ function ReviewPlafonds({
               <span className="min-w-0 truncate pr-2 text-anthracite-300">
                 {exerciseNameById(catalog, exId, brand)}
               </span>
-              <span className={cn('flex shrink-0 items-center gap-1 tabular-nums', toneClass)}>
+              <span
+                className={cn('flex shrink-0 items-center gap-1 tabular-nums', TREND_TEXT[trend])}
+              >
                 <TrendArrow trend={trend} className="text-[0.9em]" />
-                {delta > 0 ? '+' : ''}
-                {delta.toFixed(1)} kg
+                {formatSigned(change.kg)}&nbsp;kg
               </span>
             </li>
           );
@@ -400,32 +401,14 @@ function ReviewPlafonds({
  * NÉGATIF, pas une stagnation — et les muscles réellement stables
  * n'apparaissaient dans aucune des quatre listes. D'où trois états francs.
  *
- * Palette : le même feu tricolore que la liste des Plafonds au-dessus (vert
- * hausse / ambre stable / rouge baisse), via `TONE_FILL_LEGACY` de la
- * silhouette — `ok` y est vert, `high` ambre, `low` sang.
+ * Mêmes seuils et mêmes couleurs que la liste des Plafonds au-dessus ; la
+ * moyenne d'un muscle est en reps (`muscleForceChanges`).
  */
-const FORCE_TO_SILHOUETTE: Record<ForceOutcome, SilhouetteStatus> = {
-  up: 'ok',
-  flat: 'high',
-  down: 'low',
-};
-
-function ReviewMuscleForce({
-  review,
-  catalog,
-}: {
-  review: CycleReview;
-  catalog: import('@/engine/catalog').Catalog | null;
-}) {
-  const highlights = useMemo(() => {
-    if (catalog === null) return {};
-    const deltas = muscleForceDeltas(review.plafonds_progression, catalog);
-    const h: Record<string, SilhouetteStatus> = {};
-    for (const [muscle, avg] of Object.entries(deltas)) {
-      h[muscle] = FORCE_TO_SILHOUETTE[classifyForceDelta(avg)];
-    }
-    return h;
-  }, [review, catalog]);
+function ReviewMuscleForce({ force }: { force: CycleForce }) {
+  const highlights: Record<string, SilhouetteStatus> = {};
+  for (const [muscle, reps] of Object.entries(force.byMuscle)) {
+    highlights[muscle] = forceTrend(reps);
+  }
 
   if (Object.keys(highlights).length === 0) return null;
 
@@ -437,15 +420,16 @@ function ReviewMuscleForce({
       <div className="flex justify-center">
         <AnatomicalSilhouette
           highlights={highlights}
+          palette="force"
           view="both"
           className="h-56 w-auto"
           testId="bilan-force-silhouette"
         />
       </div>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-xs text-anthracite-200">
-        <ForceLegend tone="fill-emerald-700" label="en progrès" />
-        <ForceLegend tone="fill-amber-700" label="stable" />
-        <ForceLegend tone="fill-sang-800" label="en baisse" />
+        <ForceLegend tone="fill-emerald-600" label="en progrès" />
+        <ForceLegend tone="fill-anthracite-200" label="stable" />
+        <ForceLegend tone="fill-orange-500" label="en baisse" />
       </div>
     </Card>
   );
@@ -464,7 +448,7 @@ function ForceLegend({ tone, label }: { tone: string; label: string }) {
 
 function ReviewWarnings({ review }: { review: CycleReview }) {
   return (
-    <Card data-testid="bilan-warnings" className="border-sang-700 bg-sang-900/30">
+    <Card data-testid="bilan-warnings" className="border-orange-700/60 bg-orange-900/20">
       <h2 className="mb-1 text-sm font-semibold text-white">À noter</h2>
       <ul className="list-inside list-disc text-xs text-anthracite-300">
         {review.warnings.map((w, i) => (
@@ -480,7 +464,7 @@ function OverloadAlert({ muscles }: { muscles: ReadonlyArray<string> }) {
     <div
       role="status"
       data-testid="bilan-overload-alert"
-      className="rounded-lg border border-amber-700/60 bg-amber-900/20 px-3 py-2.5 text-xs leading-relaxed text-anthracite-200"
+      className="rounded-lg border border-orange-700/60 bg-orange-900/20 px-3 py-2.5 text-xs leading-relaxed text-anthracite-200"
     >
       <p className="mb-1 font-semibold text-white">
         Trop de volume sur&nbsp;: {muscles.map(muscleLabel).join(', ')}
@@ -499,13 +483,12 @@ function OverloadAlert({ muscles }: { muscles: ReadonlyArray<string> }) {
   );
 }
 
-function ReviewActions({ review }: { review: CycleReview }) {
+function ReviewActions({ overloaded }: { overloaded: ReadonlyArray<string> }) {
   const engine = useEngine();
   const navigate = useNavigate();
   const demoActive = useDemoMode();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const overloaded = overloadedMuscles(review);
 
   async function continueAsIs() {
     setPending(true);

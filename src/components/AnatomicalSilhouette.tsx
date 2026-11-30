@@ -57,27 +57,24 @@ export type SilhouetteStatus =
   | 'ok'
   | 'high'
   | 'highlight'
-  | 'synergist';
+  | 'synergist'
+  | 'up'
+  | 'flat'
+  | 'down';
 
 /**
  * Palette de coloration selon le contexte d'usage :
- *  - `legacy` (défaut) — coloration "anatomique" multi-teinte historique,
- *     utilisée par le Catalogue (mini silhouette + détail exo). Distingue
- *     primaire / synergiste avec deux teintes de sang. Inchangée.
+ *  - `catalogue` (défaut) — muscles d'un exercice (mini silhouette + détail
+ *     exo) : primaire / synergiste en deux teintes de sang.
+ *  - `force` — bilan de cycle : hausse (vert), stable (neutre clair), baisse
+ *     (orange), comme partout dans l'app.
  *  - `volume` — mono-teinte sang pour la vue Progrès → Volume. La couleur
  *     graduée signale uniquement la position relative au volume cible
  *     (sang-900 travaillé → sang-600 dans la cible → sang-400 volume élevé).
- *  - `priority` — palette amber/or pour la sélection des muscles
- *     prioritaires en onboarding. Top 3 "brille" en amber-400, autres en
- *     amber-700.
- *  - `objective` — onboarding Step2 « pinceau » : une teinte par
- *     objectif. Mapping statut→objectif : `highlight`=Hypertrophie (or),
- *     `high`=Force (sang), `low`=Endurance (cyan), `ok`=Maintien (orange
- *     sombre). Rampe chaude = intensité de charge décroissante (sang > or >
- *     orange sombre) ; le cyan, seule teinte froide, marque la rupture
- *     qualitative de l'endurance (charges légères, longues séries).
+ *  - `objective` — objectifs par muscle (onboarding, Profil) : `highlight` =
+ *     développer (or vif), `ok` = entretenir (or sombre).
  */
-export type SilhouettePalette = 'legacy' | 'volume' | 'priority' | 'objective';
+export type SilhouettePalette = 'catalogue' | 'force' | 'volume' | 'objective';
 
 export interface AnatomicalSilhouetteProps {
   /** Mapping `muscle_id` Coach OS → statut. Muscle absent = `off`. */
@@ -102,7 +99,7 @@ export interface AnatomicalSilhouetteProps {
   readonly onMuscleClick?: (muscle: string) => void;
   /** Muscle actuellement sélectionné (souligné d'un liseré). */
   readonly selectedMuscle?: string | null;
-  /** Palette de coloration (défaut `legacy`). */
+  /** Palette de coloration (défaut `catalogue`). */
   readonly palette?: SilhouettePalette;
 }
 
@@ -111,57 +108,36 @@ export interface AnatomicalSilhouetteProps {
 // (#262a30) → quasi-invisibles. Passés à -500 (#454a52) : la silhouette
 // reste lisible même quand aucun statut n'est posé. Le neutral (zones
 // tête/cou/genoux) reste un cran en dessous pour la hiérarchie.
-const TONE_FILL_LEGACY: Record<SilhouetteStatus, string> = {
-  off: 'fill-anthracite-500',
-  low: 'fill-sang-800',
-  ok: 'fill-emerald-700',
-  high: 'fill-amber-700',
-  highlight: 'fill-sang-700',
-  synergist: 'fill-sang-900',
-};
+const OFF_FILL = 'fill-anthracite-500';
 
-// Vue Volume (Progrès) : mono-teinte sang. Le
-// contraste fait tout le travail (pas de stroke effect ni d'animation).
-//   travaillé hors de la bonne zone → sang-900 (sombre, peu présent)
-//   dans la cible (repère → 20)     → sang-600 (couleur marque pleine)
-//   volume élevé (au-delà de 20)    → sang-400 (clair vif)
-// Correspondance des statuts : `statusToSilhouette`.
-const TONE_FILL_VOLUME: Record<SilhouetteStatus, string> = {
-  off: 'fill-anthracite-500',
-  low: 'fill-sang-900',
-  ok: 'fill-sang-600',
-  high: 'fill-sang-400',
-  highlight: 'fill-sang-600',
-  synergist: 'fill-sang-900',
-};
+/** Couleurs de chaque palette ; un statut qu'elle ne connaît pas reste éteint. */
+type ToneFill = Readonly<Partial<Record<SilhouetteStatus, string>>>;
 
-// Onboarding Step2 (sélection muscles prioritaires) : famille amber.
-// Top 3 = highlight (amber-400, brille), rank 4+ = ok (amber-700, plus discret).
-const TONE_FILL_PRIORITY: Record<SilhouetteStatus, string> = {
-  off: 'fill-anthracite-500',
-  low: 'fill-amber-700',
-  ok: 'fill-amber-700',
-  high: 'fill-amber-400',
-  highlight: 'fill-amber-400',
-  synergist: 'fill-amber-700',
-};
-
-// Onboarding Step2 pinceau : une teinte par objectif (cf. doc du
-// type SilhouettePalette). `synergist` inutilisé dans ce contexte.
-const TONE_FILL_OBJECTIVE: Record<SilhouetteStatus, string> = {
-  off: 'fill-anthracite-500',
-  low: 'fill-cyan-500',
-  ok: 'fill-amber-700',
-  high: 'fill-sang-500',
-  highlight: 'fill-amber-400',
-  synergist: 'fill-anthracite-500',
-};
-
-const PALETTES: Record<SilhouettePalette, Record<SilhouetteStatus, string>> = {
-  legacy: TONE_FILL_LEGACY,
-  volume: TONE_FILL_VOLUME,
-  priority: TONE_FILL_PRIORITY,
-  objective: TONE_FILL_OBJECTIVE,
+const PALETTES: Record<SilhouettePalette, ToneFill> = {
+  catalogue: {
+    highlight: 'fill-sang-700',
+    synergist: 'fill-sang-900',
+  },
+  // Mêmes couleurs que les textes de progression (`TREND_TEXT`).
+  force: {
+    up: 'fill-emerald-600',
+    flat: 'fill-anthracite-200',
+    down: 'fill-orange-500',
+  },
+  // Mono-teinte sang : le contraste fait tout le travail (pas de trait ni
+  // d'animation). Correspondance des statuts : `statusToSilhouette`.
+  //   travaillé hors de la bonne zone → sang-900 (sombre, peu présent)
+  //   dans la cible (repère → 20)     → sang-600 (couleur marque pleine)
+  //   volume élevé (au-delà de 20)    → sang-400 (clair vif)
+  volume: {
+    low: 'fill-sang-900',
+    ok: 'fill-sang-600',
+    high: 'fill-sang-400',
+  },
+  objective: {
+    highlight: 'fill-amber-400',
+    ok: 'fill-yellow-700',
+  },
 };
 
 const NEUTRAL_FILL = 'fill-anthracite-600';
@@ -593,7 +569,7 @@ export function AnatomicalSilhouette({
   testId,
   onMuscleClick,
   selectedMuscle = null,
-  palette = 'legacy',
+  palette = 'catalogue',
 }: AnatomicalSilhouetteProps) {
   const resolvedView: 'both' | 'face' | 'back' =
     view === 'auto' ? pickBestSide(highlights) : view;
@@ -673,7 +649,7 @@ interface SilhouetteSideProps {
   readonly highlights: Readonly<Record<string, SilhouetteStatus>> | undefined;
   readonly onMuscleClick?: (muscle: string) => void;
   readonly selectedMuscle?: string | null;
-  readonly toneFill: Record<SilhouetteStatus, string>;
+  readonly toneFill: ToneFill;
 }
 
 function SilhouetteSide({
@@ -698,11 +674,11 @@ function SilhouetteSide({
       )}
       {/* Muscles Coach OS — fill selon highlight. Conv #17 : si onMuscleClick
           fourni, chaque groupe devient cliquable (cursor + handler) et le
-          muscle sélectionné reçoit un liseré gold pour le repérage visuel
+          muscle sélectionné reçoit un liseré blanc pour le repérage visuel
           en parallèle d'un éventuel scrollIntoView côté parent. */}
       {Object.entries(polys).map(([muscle, points]) => {
         const status = highlights?.[muscle] ?? 'off';
-        const fill = toneFill[status];
+        const fill = toneFill[status] ?? OFF_FILL;
         const clickable = onMuscleClick !== undefined;
         const isSelected = selectedMuscle === muscle;
         return (
@@ -727,7 +703,7 @@ function SilhouetteSide({
                 d={roundedPath(p)}
                 className={cn(
                   fill,
-                  isSelected && 'stroke-amber-300',
+                  isSelected && 'stroke-white',
                 )}
                 strokeWidth={isSelected ? 0.9 : undefined}
               />

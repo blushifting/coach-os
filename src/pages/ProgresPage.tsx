@@ -4,6 +4,7 @@ import { cn } from '@/lib/cn';
 import {
   buildCycleHistory,
   buildMusclesOf,
+  computeCycleForce,
   computeCycleVolume,
   computeE1rmSeriesFromSnapshots,
   cycleVolumeInput,
@@ -97,7 +98,9 @@ export default function ProgresPage() {
         currentCycle === undefined ? 1 : weekOfCycle(todayKey, currentCycle.start_date),
       // Récence de travail par muscle, pour le tri des cartes Volume.
       lastWorked: computeLastWorkedByMuscle(history.feedbacks, musclesOf),
-      cycles: buildCycleHistory(history.cycles),
+      cycles: buildCycleHistory(history.cycles, (cycleIndex) =>
+        computeCycleForce(cycleIndex, history, catalog, userState.profile.bodyweight_kg),
+      ),
       // La courbe Force lit désormais les SNAPSHOTS e1RM (= plafond du
       // bilan de séance), pas un recalcul Epley brut des feedbacks.
       force: computeE1rmSeriesFromSnapshots(

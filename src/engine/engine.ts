@@ -379,7 +379,7 @@ export function endOfWeek(state: UserState): EndOfWeekResult {
 
 /**
  * Ne mute plus rien. `adjustVolumeBoundsAtCycleEnd` a été supprimé
- * (cf. `lifecycle.ts` §4) : une fin de cycle produit un bilan, elle ne touche
+ * (cf. `lifecycle.ts` §3) : une fin de cycle produit un bilan, elle ne touche
  * plus aux bornes de volume. La fonction reste le point d'entrée du bilan pour
  * ne pas disperser l'API du moteur.
  */

@@ -68,7 +68,7 @@ export function MusclesCard({ develop, maintain, onEdit, editDisabled }: Muscles
             )}
           </Group>
           {maintainList.length > 0 && (
-            <Group label="À entretenir" dot="bg-amber-700">
+            <Group label="À entretenir" dot="bg-yellow-700">
               <p className="text-anthracite-200" data-testid="profil-suggested-summary">
                 {maintainList.map(muscleLabel).join(', ')}
               </p>

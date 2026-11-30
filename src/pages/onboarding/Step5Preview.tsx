@@ -362,7 +362,7 @@ export function Step5Preview({
                     className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-anthracite-700 bg-anthracite-900 px-3 py-2 text-left text-sm text-white transition hover:border-sang-700/50"
                   >
                     {favoriteIds.has(ex.id) && (
-                      <span aria-hidden className="shrink-0" style={{ color: '#d4a052' }}>
+                      <span aria-hidden className="shrink-0 text-amber-400">
                         ★
                       </span>
                     )}
@@ -392,7 +392,7 @@ function TensionPanel({ tension }: { readonly tension: ProgramTension }) {
       data-testid="tension-panel"
       className={cn(
         'flex flex-col gap-2',
-        tension.tooLong && 'border-sang-700/50 bg-sang-900/15',
+        tension.tooLong && 'border-orange-700/50 bg-orange-900/20',
       )}
     >
       <header className="flex items-baseline justify-between">
@@ -408,7 +408,7 @@ function TensionPanel({ tension }: { readonly tension: ProgramTension }) {
       </header>
       {tension.tooLong ? (
         <>
-          <p className="text-xs leading-relaxed text-sang-200 text-justify">
+          <p className="text-xs leading-relaxed text-orange-200 text-justify">
             Au moins une séance dépasse {SESSION_DURATION_WARN_MIN} min
             (max ~{max} min). Pour rester dans tes créneaux, tu peux&nbsp;:
           </p>

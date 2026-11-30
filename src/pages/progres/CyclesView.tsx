@@ -2,8 +2,12 @@ import { Link } from 'react-router-dom';
 import type { Catalog } from '@/engine/catalog';
 import { MuscleIntention } from '@/engine/models';
 import { Card } from '@/components/Card';
+import { VOLUME_TEXT } from '@/components/VolumeBar';
 import { cn } from '@/lib/cn';
+import { forceTrend } from '@/engine/feedback';
 import { exerciseNameById } from '@/lib/catalog-filter';
+import { formatSigned } from '@/lib/format';
+import { signTrend, TREND_TEXT } from '@/lib/trend-colors';
 import { useGymBrand } from '@/store/selectors';
 import {
   formatCycleDates,
@@ -77,17 +81,17 @@ function CycleCard({ item, catalog }: CycleCardProps) {
           label="Assiduité"
           value={`${Math.round(Math.min(1, item.adherencePct) * 100)} %`}
           delta={item.deltaAdherencePts}
-          deltaSuffix=" pts"
+          deltaSuffix={' pts'}
         />
         <Metric
           label="Meilleure progression"
           value={
             item.plafondsTop.length > 0
-              ? `${formatDelta(item.plafondsTop[0]![1])} kg`
+              ? `${formatDelta(item.plafondsTop[0]![1].kg)} kg`
               : '—'
           }
           delta={item.deltaTopPlafondKg}
-          deltaSuffix=" kg"
+          deltaSuffix={' kg'}
         />
       </div>
 
@@ -97,19 +101,14 @@ function CycleCard({ item, catalog }: CycleCardProps) {
             Progression des Plafonds
           </span>
           <ul className="flex flex-col gap-1">
-            {item.plafondsTop.map(([exId, delta]) => (
+            {item.plafondsTop.map(([exId, change]) => (
               <li
                 key={exId}
                 className="flex items-center justify-between text-xs text-anthracite-400"
               >
                 <span className="truncate">{exerciseNameById(catalog, exId, brand)}</span>
-                <span
-                  className={cn(
-                    'tabular-nums',
-                    delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-sang-500' : 'text-anthracite-300',
-                  )}
-                >
-                  {formatDelta(delta)} kg
+                <span className={cn('tabular-nums', TREND_TEXT[forceTrend(change.reps)])}>
+                  {formatDelta(change.kg)}&nbsp;kg
                 </span>
               </li>
             ))}
@@ -145,17 +144,19 @@ const INTENTION_LABEL: Readonly<Record<MuscleIntention, string>> = {
 
 const OUTCOME_LABEL: Readonly<Record<MuscleOutcomeStatus, string>> = {
   progressed: 'progressé',
-  plateau: 'plateau',
+  declined: 'en baisse',
   undertrained: 'sous-volume',
   overshoot: 'sur-volume',
+  stable: 'stable',
   unknown: '—',
 };
 
 const OUTCOME_TONE: Readonly<Record<MuscleOutcomeStatus, string>> = {
-  progressed: 'text-emerald-400',
-  plateau: 'text-amber-400',
-  undertrained: 'text-sang-400',
-  overshoot: 'text-amber-300',
+  progressed: TREND_TEXT.up,
+  declined: TREND_TEXT.down,
+  undertrained: VOLUME_TEXT.sous_repere,
+  overshoot: VOLUME_TEXT.eleve,
+  stable: TREND_TEXT.flat,
   unknown: 'text-anthracite-400',
 };
 
@@ -217,14 +218,7 @@ function Metric({ label, value, delta, deltaSuffix }: MetricProps) {
       <span className="text-sm font-semibold text-white tabular-nums">{value}</span>
       {delta !== null && (
         <span
-          className={cn(
-            'text-[11px] tabular-nums',
-            delta > 0
-              ? 'text-emerald-400'
-              : delta < 0
-                ? 'text-sang-500'
-                : 'text-anthracite-300',
-          )}
+          className={cn('text-[11px] tabular-nums', TREND_TEXT[signTrend(delta)])}
         >
           {formatDelta(delta)}
           {deltaSuffix} vs cycle précédent
@@ -234,13 +228,7 @@ function Metric({ label, value, delta, deltaSuffix }: MetricProps) {
   );
 }
 
+/** Variation signée, sans « ,0 » inutile. */
 function formatDelta(n: number): string {
-  if (n > 0) return `+${formatNum(n)}`;
-  if (n < 0) return formatNum(n); // déjà préfixé "-"
-  return '0';
-}
-
-function formatNum(n: number): string {
-  if (Math.abs(n) >= 1000) return Math.round(n).toLocaleString('fr-FR');
-  return n.toFixed(1).replace(/\.0$/, '');
+  return formatSigned(n).replace(/,0$/, '');
 }

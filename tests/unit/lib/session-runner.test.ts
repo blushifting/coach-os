@@ -7,7 +7,6 @@ import {
   buildSessionFeedback,
   computeLiveE1rmFromEntries,
   computeSessionSummary,
-  plafondTrend,
   countDoneSets,
   isExerciseCollapsed,
   countPlannedSets,
@@ -25,6 +24,7 @@ import { MuscleIntention } from '@/engine/models';
 import type { FeedbackRow } from '@/db/schema';
 import type { RecordFeedbackResult } from '@/engine/engine';
 import { Catalog } from '@/engine/catalog';
+import { forceTrend } from '@/engine/feedback';
 import { makeProfile, makeUserState, Level } from '@/engine/models';
 
 // =============================================================================
@@ -332,27 +332,29 @@ describe('computeSessionSummary', () => {
     expect(r.plafondChanges[0]!.exerciseId).toBe('pullup');
   });
 
-  it('étape 5 (n° 17) — moins d’une rep de variation : stable ; au-delà : hausse ou baisse', () => {
-    // 100 kg sur un polyarticulaire : une rep vaut 100 × 0,0333 = 3,33 kg de Plafond.
+  it('tendance : la mesure avant lissage contre le Plafond d’avant, en reps', () => {
+    // 5 reps à 100 kg et 2 en réserve : mesure de 100 × (1 + 0,0333 × 7) = 123,31 kg.
+    // Une rep y vaut 3,33 kg de Plafond.
     const today: SessionFeedback = {
       ...fb,
       sets: [{ exercise_id: 'bench_bb', reps_done: 5, load_kg: 100, rpe_perceived: 8 }],
     };
-    const trendFor = (next: number) => {
-      const r = computeSessionSummary(
+    const measured = 100 * (1 + 0.0333 * 7);
+    const changeFrom = (old: number, calibrated = true) =>
+      computeSessionSummary(
         today,
-        { bench_bb: { old: 120, next, definitive: true } },
+        // Le Plafond affiché ne parcourt que 30 % de l'écart.
+        { bench_bb: { old, next: 0.3 * measured + 0.7 * old, definitive: true } },
         [],
         catalog,
         emptyState,
-        new Set(['bench_bb']),
-      );
-      return plafondTrend(r.plafondChanges[0]!);
-    };
-    expect(trendFor(123)).toBe('flat');
-    expect(trendFor(117)).toBe('flat');
-    expect(trendFor(123.5)).toBe('up');
-    expect(trendFor(116.5)).toBe('down');
+        new Set(calibrated ? ['bench_bb'] : []),
+      ).plafondChanges[0]!;
+    const trendFor = (gain: number) => forceTrend(changeFrom(measured - gain * 3.33).gainReps);
+    expect(changeFrom(measured - 3.33).gainReps).toBeCloseTo(1, 6);
+    expect([0.6, 0.4, -0.9, -1.1].map(trendFor)).toEqual(['up', 'flat', 'flat', 'down']);
+    // Première mesure : rien à comparer.
+    expect(changeFrom(100, false).gainReps).toBeNull();
   });
 
   it('étape 5 (n° 9) — record : la séance bat la meilleure mesure passée de 2 reps', () => {

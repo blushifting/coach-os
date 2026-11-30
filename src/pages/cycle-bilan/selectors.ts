@@ -7,6 +7,7 @@
  */
 
 import type { Catalog } from '@/engine/catalog';
+import { forceTrend } from '@/engine/feedback';
 import { generateCycleReview } from '@/engine/lifecycle';
 import type { CycleReview, UserState } from '@/engine/models';
 import type { CycleRow, FeedbackRow } from '@/db/schema';
@@ -69,25 +70,12 @@ export function pickPendingCycleReview(args: {
  * ne dit rien non plus. Seul le croisement des deux désigne un problème de
  * dosage.
  *
- * Les deux listes sont **persistées** dans chaque `CycleReview` : l'alerte
- * fonctionne donc aussi sur les bilans archivés, sans champ ni migration.
- * Corollaire heureux : les muscles listés sont exactement ceux qui
- * apparaissent en rouge sur la silhouette « Progression par muscle ».
+ * Les muscles en recul sont exactement ceux que la silhouette « Progression par
+ * muscle » colore en baisse (`muscleForceChanges`, en reps).
  */
-export function overloadedMuscles(review: CycleReview): string[] {
-  const declining = new Set(review.muscles_plateau);
-  return review.muscles_overshoot.filter((m) => declining.has(m));
+export function overloadedMuscles(
+  review: CycleReview,
+  muscleForce: Readonly<Record<string, number>>,
+): string[] {
+  return review.muscles_overshoot.filter((m) => forceTrend(muscleForce[m] ?? null) === 'down');
 }
-
-/*
- * `suggestedActionLabel` supprimée avec la ligne « Kotsh te
- * suggère… » qu'elle alimentait. `suggestNextAction` ne reposait que sur deux
- * seuils (assiduité < 60 %, ou ≥ 3 muscles en recul), ignorait les muscles en
- * progrès, ne distinguait pas un cycle qui progresse d'un cycle qui stagne, et
- * ne conditionnait aucun comportement — les deux boutons restaient identiques
- * dans les deux cas. Le bilan porte désormais une alerte de dosage, factuelle
- * et actionnable (cf. `OverloadAlert`).
- *
- * Le champ `suggested_action` reste produit et persisté : il vit dans les
- * bilans archivés et dans le schéma de la démo.
- */

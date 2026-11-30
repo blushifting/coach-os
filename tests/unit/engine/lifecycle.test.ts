@@ -5,14 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { developGoals } from '@/test-utils/fixtures';
 import { Catalog } from '@/engine/catalog';
-import {
-  FORCE_DELTA_THRESHOLD,
-  applyUserActionAfterCycle,
-  classifyForceDelta,
-  generateCycleReview,
-  muscleForceDeltas,
-  suggestNextAction,
-} from '@/engine/lifecycle';
+import { applyUserActionAfterCycle, generateCycleReview } from '@/engine/lifecycle';
 import {
   endOfCycle,
   generateSession,
@@ -22,7 +15,6 @@ import { VOLUME_HIGH_MARK } from '@/engine/volume';
 import { autoGenerateCyclePlanV3 } from '@/engine/cycle_planner';
 import { MuscleIntention, SuggestedAction } from '@/engine/models';
 import type { Profile, SessionFeedback, UserState } from '@/engine/models';
-import { e1rmObserved, effectiveLoadForE1rm } from '@/engine/prescription';
 import { profile } from './_helpers';
 
 const catalog = new Catalog();
@@ -42,35 +34,7 @@ function stateWithPlan(): UserState {
 }
 
 // =============================================================================
-// 1. suggestNextAction
-// =============================================================================
-
-describe('suggestNextAction', () => {
-  it('adhérence basse → AJUSTER', () => {
-    expect(suggestNextAction([], [], [], 0.5)).toBe(SuggestedAction.AJUSTER_OBJECTIFS);
-  });
-
-  it('3 plateaux → AJUSTER (programmes guidés supprimés, Conv #44)', () => {
-    expect(suggestNextAction([], ['pec', 'dos', 'quad'], [], 0.9)).toBe(
-      SuggestedAction.AJUSTER_OBJECTIFS,
-    );
-  });
-
-  it('cycle réussi → CONTINUER_PAREIL (TOURNER_EMPHASIS retiré, Chantier C)', () => {
-    expect(suggestNextAction(['pec', 'dos', 'quad'], [], [], 0.9)).toBe(
-      SuggestedAction.CONTINUER_PAREIL,
-    );
-  });
-
-  it('cas neutre → CONTINUER_PAREIL', () => {
-    expect(suggestNextAction(['pec'], ['dos'], [], 0.8)).toBe(
-      SuggestedAction.CONTINUER_PAREIL,
-    );
-  });
-});
-
-// =============================================================================
-// 2. generateCycleReview
+// 1. generateCycleReview
 // =============================================================================
 
 describe('generateCycleReview', () => {
@@ -79,8 +43,8 @@ describe('generateCycleReview', () => {
     const review = generateCycleReview(state, catalog);
     expect(review.cycle_index).toBe(state.cycle_index);
     expect(review.adherence_pct).toBe(0);
-    expect(review.muscles_progresses).toEqual([]);
-    expect(review.muscles_plateau).toEqual([]);
+    expect(review.muscles_undertrained).toEqual([]);
+    expect(review.muscles_overshoot).toEqual([]);
     expect(review.PRs).toEqual([]);
   });
 
@@ -108,46 +72,6 @@ describe('generateCycleReview', () => {
     expect(review.volume_total_kg).toBeGreaterThan(0);
   });
 
-  // Chantier C (plan 11) — Δ plafonds en charge TOTALE (poids du corps
-  // compris) pour les exos bodyweight_loaded, pas en charge externe brute.
-  it('traction lestée : Δ plafond calculé en charge totale (bw + lest)', () => {
-    const state = stateWithPlan();
-    const bw = state.profile.bodyweight_kg;
-    const pullup = catalog.get('pullup');
-    const lestKg = 10;
-    const sf: SessionFeedback = {
-      seance_date: '2026-01-05',
-      week_in_cycle: 1,
-      cycle_index: state.cycle_index,
-      rpe_target: 8,
-      sets: [{ exercise_id: 'pullup', reps_done: 5, load_kg: lestKg, rpe_perceived: 8 }],
-      label: '',
-    };
-    state.history.push(sf);
-    // e1rm stocké par le moteur = charge TOTALE (cf. engine.ts `effectiveLoadForE1rm`).
-    const currentTotal = bw + 20;
-    state.e1rm['pullup'] = currentTotal;
-
-    const review = generateCycleReview(state, catalog);
-
-    const baselineTotal = e1rmObserved(
-      effectiveLoadForE1rm(lestKg, pullup, bw),
-      5,
-      8,
-    );
-    expect(review.plafonds_progression['pullup']).toBeCloseTo(
-      currentTotal - baselineTotal,
-      6,
-    );
-    // Preuve que le calcul n'utilise plus le `load_kg` brut (bug d'origine) :
-    // avec load_kg brut, la baseline serait ~8× plus petite (10 kg vs 90 kg).
-    const buggyBaseline = e1rmObserved(lestKg, 5, 8);
-    expect(review.plafonds_progression['pullup']).not.toBeCloseTo(
-      currentTotal - buggyBaseline,
-      0,
-    );
-  });
-
   it('volume_total_kg en charge totale (poids du corps compris)', () => {
     const state = stateWithPlan();
     const bw = state.profile.bodyweight_kg;
@@ -166,7 +90,7 @@ describe('generateCycleReview', () => {
 });
 
 // =============================================================================
-// 3. Bornes de volume — plus aucune mutation en fin de cycle (Conv #76)
+// 2. Bornes de volume — plus aucune mutation en fin de cycle (Conv #76)
 // =============================================================================
 
 describe('fin de cycle et bornes de volume', () => {
@@ -212,38 +136,12 @@ describe('fin de cycle et bornes de volume', () => {
     // Plafond courant très inférieur à la mesure d'ouverture ⇒ forte baisse.
     state.e1rm['bench_bb'] = 50;
     const review = generateCycleReview(state, catalog);
-    expect(review.plafonds_progression['bench_bb']).toBeLessThan(0);
     expect(review.warnings).toEqual([]);
   });
 });
 
 // =============================================================================
-// 3a. muscleForceDeltas — agrégation par muscle pour la silhouette (Conv #76)
-// =============================================================================
-
-describe('muscleForceDeltas', () => {
-  it('moyenne les Δ des exercices dont le muscle est PRIMAIRE', () => {
-    const deltas = muscleForceDeltas({ bench_bb: 4, bench_db: 2 }, catalog);
-    expect(deltas['pectoraux']).toBeCloseTo(3, 6);
-  });
-
-  it('ignore un exercice absent du catalogue', () => {
-    const deltas = muscleForceDeltas({ exo_supprime: 10 }, catalog);
-    expect(Object.keys(deltas)).toEqual([]);
-  });
-
-  it('trois états francs autour du seuil de significativité', () => {
-    expect(classifyForceDelta(FORCE_DELTA_THRESHOLD + 0.1)).toBe('up');
-    expect(classifyForceDelta(-FORCE_DELTA_THRESHOLD - 0.1)).toBe('down');
-    // Le mot « plateau » d'avant #76 désignait une BAISSE ; la zone stable
-    // n'apparaissait dans aucune liste. Elle a maintenant son état.
-    expect(classifyForceDelta(0.2)).toBe('flat');
-    expect(classifyForceDelta(-0.2)).toBe('flat');
-  });
-});
-
-// =============================================================================
-// 3b. classifyMusclesOutcome — unité et bornes (Conv #76)
+// 3. classifyMusclesOutcome — unité et bornes (Conv #76)
 // =============================================================================
 
 describe('surcharge de volume (muscles_overshoot)', () => {
@@ -300,10 +198,23 @@ describe('surcharge de volume (muscles_overshoot)', () => {
     const review = generateCycleReview(state, catalog);
     expect(review.muscles_overshoot).toContain('pectoraux');
   });
+
+  it('un exercice fait une seule fois, donc sans progression à comparer, compte quand même', () => {
+    const state = stateWithPlan();
+    state.history.push({
+      seance_date: '2026-02-01',
+      week_in_cycle: 1,
+      cycle_index: state.cycle_index,
+      rpe_target: 8,
+      sets: [{ exercise_id: 'bench_bb', reps_done: 8, load_kg: 80, rpe_perceived: 8 }],
+      label: '',
+    });
+    expect(generateCycleReview(state, catalog).muscles_undertrained).toContain('pectoraux');
+  });
 });
 
 // =============================================================================
-// 5. applyUserActionAfterCycle
+// 4. applyUserActionAfterCycle
 // =============================================================================
 
 describe('applyUserActionAfterCycle', () => {
@@ -326,7 +237,7 @@ describe('applyUserActionAfterCycle', () => {
 });
 
 // =============================================================================
-// 6. generateSession (lit current_cycle_plan)
+// 5. generateSession (lit current_cycle_plan)
 // =============================================================================
 
 describe('generateSession', () => {
@@ -346,7 +257,7 @@ describe('generateSession', () => {
 });
 
 // =============================================================================
-// 7. startUser — intentions prises telles quelles (dump 2.4, D2)
+// 6. startUser — intentions prises telles quelles (dump 2.4, D2)
 // =============================================================================
 
 describe('startUser et intentions', () => {

@@ -80,8 +80,8 @@ export function WelcomeBanner({ feedbackCount }: WelcomeBannerProps) {
         <span className="font-medium text-white">d'aujourd'hui</span> dans le
         calendrier (en rouge).
       </p>
-      <p className="text-justify rounded-lg border border-sang-800/50 bg-sang-900/15 px-3 py-2 text-[12px] leading-relaxed text-anthracite-100 hyphens-auto">
-        <span className="font-medium text-sang-300">Comment ça marche&nbsp;: </span>
+      <p className="text-justify rounded-lg border border-violet-700/40 bg-violet-900/20 px-3 py-2 text-[12px] leading-relaxed text-anthracite-100 hyphens-auto">
+        <span className="font-medium text-violet-300">Comment ça marche&nbsp;: </span>
         Kotsh te suggère une charge et des reps à chaque série.{' '}
         <span className="font-medium text-white">C'est un objectif, pas une obligation.</span>{' '}
         Note ce que tu as vraiment fait&nbsp;: ton programme se règle alors tout

@@ -11156,25 +11156,6 @@
         "end_date": "2026-04-26",
         "review": {
           "cycle_index": 1,
-          "plafonds_progression": {
-            "squat_bb_high": 6.5,
-            "deadlift_conv": 11.5,
-            "bench_bb": 3.2,
-            "ohp_bb_standing": 2.2,
-            "bb_row": 3.5,
-            "pullup_assisted": -2.8,
-            "bb_curl": 1.5,
-            "triceps_pushdown_rope": 1.9,
-            "leg_press_45": 8.1
-          },
-          "muscles_progresses": [
-            "pectoraux",
-            "quadriceps",
-            "dos_largeur",
-            "ischios",
-            "fessiers"
-          ],
-          "muscles_plateau": [],
           "muscles_undertrained": [
             "mollets",
             "abdos",
@@ -11209,7 +11190,6 @@
               8.1
             ]
           ],
-          "suggested_action": "continuer",
           "warnings": []
         }
       },

@@ -4,9 +4,10 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  buildCycleHistory,
+  buildCycleHistory as buildHistory,
   buildMusclesOf,
   classifyVolume,
+  computeCycleForce,
   computeCoverageThisWeek,
   computeCycleVolume,
   cycleVolumeInput,
@@ -33,7 +34,6 @@ import { MuscleIntention,
   ChargeType,
   ExType,
   Pattern,
-  SuggestedAction,
   exerciseFromDict } from '@/engine/models';
 
 // =============================================================================
@@ -156,6 +156,23 @@ function makeCycleRow(
   return { cycle_index: cycleIndex, start_date: startDate, end_date: endDate, review };
 }
 
+/**
+ * Progression de chaque cycle de test, en kg (2 kg = 1 rep). Dans l'app, elle se
+ * calcule depuis les instantanés (`computeCycleForce`, testé à part).
+ */
+const plafondsByCycle = new Map<number, Record<string, number>>();
+
+const buildCycleHistory = (cycles: readonly CycleRow[]) =>
+  buildHistory(cycles, (cycleIndex) => ({
+    byExercise: Object.fromEntries(
+      Object.entries(plafondsByCycle.get(cycleIndex) ?? {}).map(([id, kg]) => [
+        id,
+        { kg, reps: kg / 2 },
+      ]),
+    ),
+    byMuscle: {},
+  }));
+
 function makeReview(input: {
   cycle_index: number;
   plafonds: Record<string, number>;
@@ -163,17 +180,14 @@ function makeReview(input: {
   adherence_pct?: number;
   muscle_goals_snapshot?: CycleReview['muscle_goals_snapshot'];
 }): CycleReview {
+  plafondsByCycle.set(input.cycle_index, input.plafonds);
   return {
     cycle_index: input.cycle_index,
-    plafonds_progression: input.plafonds,
-    muscles_progresses: [],
-    muscles_plateau: [],
     muscles_undertrained: [],
     muscles_overshoot: [],
     adherence_pct: input.adherence_pct ?? 1,
     volume_total_kg: input.volume_total_kg,
     PRs: [],
-    suggested_action: SuggestedAction.CONTINUER_PAREIL,
     warnings: [],
     ...(input.muscle_goals_snapshot !== undefined
       ? { muscle_goals_snapshot: input.muscle_goals_snapshot }
@@ -355,7 +369,54 @@ describe('buildCycleHistory', () => {
         ),
       ],
     );
-    expect(items[0]!.plafondsTop.map(([, k]) => k)).toEqual([12, 7, 5]);
+    expect(items[0]!.plafondsTop.map(([, c]) => c.kg)).toEqual([12, 7, 5]);
+  });
+
+  it('bilan archivé avec les champs de l’ancien calcul : ils sont ignorés', () => {
+    const old = {
+      ...makeReview({ cycle_index: 1, plafonds: { bp: 9.5 }, volume_total_kg: 0 }),
+      plafonds_progression: { bp: -6.2 },
+      muscles_progresses: [],
+      muscles_plateau: ['pectoraux'],
+      suggested_action: 'ajuster',
+      muscle_goals_snapshot: [
+        { muscle: 'pectoraux', intention: MuscleIntention.DEVELOPPER, priority_rank: 1 },
+      ],
+    };
+    const [item] = buildHistory([makeCycleRow(1, '2026-03-01', '2026-04-01', old)], () => ({
+      byExercise: { bp: { kg: 9.5, reps: 3.5 } },
+      byMuscle: { pectoraux: 3.5 },
+    }));
+    expect(item!.plafondsTop).toEqual([['bp', { kg: 9.5, reps: 3.5 }]]);
+    expect(item!.objectivesByMuscle![0]!.outcome).toBe('progressed');
+  });
+
+  it('visé vs fait : la force d’abord, puis le volume, puis « stable »', () => {
+    const outcomes = (reps: number | undefined, undertrained: string[], overshoot: string[]) => {
+      const review: CycleReview = {
+        ...makeReview({
+          cycle_index: 1,
+          plafonds: {},
+          volume_total_kg: 0,
+          muscle_goals_snapshot: [
+            { muscle: 'pectoraux', intention: MuscleIntention.DEVELOPPER, priority_rank: 1 },
+          ],
+        }),
+        muscles_undertrained: undertrained,
+        muscles_overshoot: overshoot,
+      };
+      const byMuscle: Record<string, number> = reps === undefined ? {} : { pectoraux: reps };
+      return buildHistory([makeCycleRow(1, '2026-03-01', '2026-04-01', review)], () => ({
+        byExercise: {},
+        byMuscle,
+      }))[0]!.objectivesByMuscle![0]!.outcome;
+    };
+    expect(outcomes(0.6, ['pectoraux'], [])).toBe('progressed');
+    expect(outcomes(-1.2, [], ['pectoraux'])).toBe('declined');
+    expect(outcomes(0.2, ['pectoraux'], [])).toBe('undertrained');
+    expect(outcomes(0.2, [], ['pectoraux'])).toBe('overshoot');
+    expect(outcomes(0.2, [], [])).toBe('stable');
+    expect(outcomes(undefined, [], [])).toBe('unknown');
   });
 
   it('calcule delta assiduité et delta top plafond vs cycle précédent', () => {
@@ -520,6 +581,40 @@ describe('computeE1rmSeriesFromSnapshots', () => {
     expect(series[0]!.initial).toBe(100.4);
     expect(series[0]!.current).toBe(98.7);
     expect(series[0]!.deltaPct).toBeLessThan(0);
+  });
+
+  it('la même variation que le bilan de cycle, en reps, sur la période gardée', () => {
+    // Polyarticulaire à 90 kg : une rep vaut 90 × 0,0333 = 2,997 kg de Plafond.
+    const feedbacks: FeedbackRow[] = [
+      {
+        seance_date: '2026-05-15',
+        cycle_index: 1,
+        week_in_cycle: 1,
+        session_id: null,
+        created_at: '2026-05-15',
+        feedback: {
+          seance_date: '2026-05-15',
+          cycle_index: 1,
+          week_in_cycle: 1,
+          rpe_target: 9,
+          label: 'A',
+          sets: [{ exercise_id: 'bp', load_kg: 90, reps_done: 5, rpe_perceived: 9 }],
+        },
+      },
+    ];
+    const snaps = [
+      snap('2026-05-01', 'bp', 100),
+      snap('2026-05-08', 'bp', 104),
+      snap('2026-05-15', 'bp', 106),
+    ];
+    const series = computeE1rmSeriesFromSnapshots(snaps, cat, feedbacks, 75);
+    expect(series[0]!.deltaReps).toBeCloseTo(6 / 2.997, 6);
+    expect(lastForceSeries(series, 2)[0]!.deltaReps).toBeCloseTo(2 / 2.997, 6);
+    expect(windowForceSeries(series, '2026-05-08')[0]!.deltaReps).toBeCloseTo(2 / 2.997, 6);
+
+    const cycle = computeCycleForce(1, { e1rmSnapshots: snaps, feedbacks }, cat, 75);
+    expect(cycle.byExercise['bp']!.reps).toBe(series[0]!.deltaReps);
+    expect(cycle.byMuscle['pectoraux']).toBe(series[0]!.deltaReps);
   });
 
   it('trie chronologiquement et garde le dernier snapshot par date', () => {

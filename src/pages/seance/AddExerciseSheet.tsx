@@ -286,9 +286,9 @@ export function AddExerciseSheet({
             {overshoot.length > 0 ? (
               <p
                 data-testid="add-exo-volume-warning"
-                className="rounded-lg border border-amber-700/50 bg-amber-900/20 px-3 py-2 text-xs leading-snug text-amber-200"
+                className="rounded-lg border border-orange-700/50 bg-orange-900/20 px-3 py-2 text-xs leading-snug text-orange-200"
               >
-                <strong className="text-amber-100">Volume élevé.</strong> Ces{' '}
+                <strong className="text-orange-100">Volume élevé.</strong> Ces{' '}
                 {nSets} séries poussent{' '}
                 {overshoot.map((o) => muscleLabel(o.muscle)).join(', ')} au-delà de
                 20&nbsp;séries cette semaine. C'est un beau total&nbsp;: tu peux t'arrêter là.

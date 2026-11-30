@@ -581,9 +581,9 @@ export function SessionRunner({
                     {atRepsCap && (
                       <p
                         data-testid="reps-cap-hint"
-                        className="-mx-1 mb-1 rounded-lg border border-amber-700/40 bg-amber-900/20 px-3 py-2 text-xs leading-relaxed text-amber-100"
+                        className="-mx-1 mb-1 rounded-lg border border-blue-700/40 bg-blue-900/20 px-3 py-2 text-xs leading-relaxed text-blue-100"
                       >
-                        <span className="font-semibold text-amber-200">
+                        <span className="font-semibold text-blue-200">
                           Tu maîtrises cet exercice au poids du corps.
                         </span>{' '}
                         Pour progresser encore, ajoute du lest ou passe à une

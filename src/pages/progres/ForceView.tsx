@@ -18,7 +18,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Concept } from '@/components/Concept';
+import { forceTrend } from '@/engine/feedback';
 import { displayExerciseName, kgUnitLabel } from '@/lib/catalog-filter';
+import { formatDecimal, formatSigned } from '@/lib/format';
+import { TREND_TEXT } from '@/lib/trend-colors';
 import { useCatalog, useGymBrand } from '@/store/selectors';
 import { cn } from '@/lib/cn';
 import { MOTION } from '@/lib/motion';
@@ -161,23 +164,17 @@ export function ForceView({
                 className="font-display text-base leading-none tabular-nums text-white"
                 data-testid={`force-current-${s.exercise_id}`}
               >
-                {s.current.toFixed(1)} {kgUnitLabel(s.charge)}
+                {formatDecimal(s.current)}&nbsp;{kgUnitLabel(s.charge)}
               </span>
               <span
                 className={cn(
                   'text-[10px] leading-none tabular-nums',
-                  // Une baisse est un avertissement (ambre),
-                  // pas un problème (rouge).
-                  s.deltaPct > 0.5
-                    ? 'text-emerald-400'
-                    : s.deltaPct < -0.5
-                      ? 'text-amber-400'
-                      : 'text-anthracite-300',
+                  // Le Plafond de début de période contre celui de fin, en reps.
+                  TREND_TEXT[forceTrend(s.deltaReps)],
                 )}
                 data-testid={`force-delta-${s.exercise_id}`}
               >
-                {s.deltaPct > 0 ? '+' : ''}
-                {s.deltaPct.toFixed(1)} %
+                {formatSigned(s.deltaPct)}&nbsp;%
               </span>
             </div>
           </header>
@@ -266,7 +263,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
   const tickCandidates = min === max ? [min] : [max, min, (min + max) / 2];
   const seenTickLabels = new Set<string>();
   const tickValues = tickCandidates.filter((v) => {
-    const label = v.toFixed(1);
+    const label = formatDecimal(v);
     if (seenTickLabels.has(label)) return false;
     seenTickLabels.add(label);
     return true;
@@ -298,7 +295,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
               fill="#9aa0aa"
               className="tabular-nums"
             >
-              {v.toFixed(1)} kg
+              {formatDecimal(v)}&nbsp;kg
             </text>
           </g>
         );
@@ -356,7 +353,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
               y1={y1}
               x2={x2}
               y2={y2}
-              stroke="#dc2626"
+              stroke="#cc4a59"
               strokeWidth={2}
               strokeDasharray="3 4"
               strokeLinecap="round"
@@ -384,7 +381,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
             key={`run-${r}`}
             points={run.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}
             fill="none"
-            stroke="#dc2626"
+            stroke="#cc4a59"
             strokeWidth="3"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -404,7 +401,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
             cx={x}
             cy={y}
             r={record ? 3.5 : 2.5}
-            fill="#dc2626"
+            fill="#cc4a59"
             stroke={record ? '#fff' : 'none'}
             strokeWidth={record ? 1 : 0}
             className="motion-safe:animate-point-fade-in"
@@ -420,7 +417,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
           cy={lastXy[1]}
           r={2.5}
           fill="none"
-          stroke="#dc2626"
+          stroke="#cc4a59"
           strokeWidth={1.5}
           className="motion-safe:animate-last-point-ping"
           style={{ animationDelay: `${MOTION.draw}ms` }}

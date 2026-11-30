@@ -634,21 +634,13 @@ export interface PlafondChange {
   /** `null` si première calibration ; sinon `newE - oldE` (peut être négatif). */
   readonly deltaKg: number | null;
   /**
-   * Ce que vaut une rep en Plafond à la charge de la
-   * séance : en deçà, la variation est jugée stable. `null` sans série informative.
+   * Écart en reps entre la mesure de la séance, **avant lissage**, et le Plafond
+   * d'avant : c'est lui qui donne la tendance (`forceTrend`). `null` à la
+   * première mesure ou sans série informative.
    */
-  readonly repKg: number | null;
+  readonly gainReps: number | null;
   /** La séance bat la meilleure mesure passée de 2 reps. */
   readonly record: boolean;
-}
-
-/** Sens d'une variation de Plafond, à une rep près (n° 17). */
-export function plafondTrend(change: PlafondChange): 'up' | 'down' | 'flat' {
-  const { deltaKg, repKg } = change;
-  if (deltaKg === null || repKg === null) return 'flat';
-  if (deltaKg >= repKg) return 'up';
-  if (deltaKg <= -repKg) return 'down';
-  return 'flat';
 }
 
 /**
@@ -721,7 +713,8 @@ export function computeSessionSummary(
       oldE: wasCalibrated ? oldE : null,
       newE,
       deltaKg: wasCalibrated ? newE - oldE : null,
-      repKg: measure?.repKg ?? null,
+      gainReps:
+        wasCalibrated && measure !== null ? (measure.measured - oldE) / measure.repKg : null,
       record: measure !== null && isRecord(measure, bestBefore),
     });
   }

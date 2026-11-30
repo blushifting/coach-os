@@ -81,7 +81,7 @@ export async function enterDemoMode(snapshot?: DemoSnapshot): Promise<void> {
     lastCycleReview: store.lastCycleReview,
   };
   // Zod valide les valeurs string littérales — on cast vers les types métier
-  // qui utilisent des enums (`ProgressionRule`, `SuggestedAction`, etc.). La
+  // qui utilisent des enums (`ProgressionRule`, etc.). La
   // forme runtime est strictement identique.
   const serialized = snap.user_state as unknown as Parameters<typeof deserializeUserState>[0];
   const cycles = snap.history.cycles as unknown as HistorySnapshot['cycles'];

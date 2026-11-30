@@ -151,10 +151,10 @@ export default function ProfilPage() {
           ne pas polluer le snapshot Alex. */}
       {demoActive && (
         <Card
-          className="border-amber-700/40 bg-amber-900/20"
+          className="border-blue-700/40 bg-blue-900/20"
           data-testid="profil-demo-banner"
         >
-          <p className="text-justify text-xs text-amber-100">
+          <p className="text-justify text-xs text-blue-100">
             Mode démo actif — les modifications de profil et l'import sont
             désactivés pour préserver les données d'Alex. Sors de la démo
             depuis l'accueil pour reprendre la main sur ton propre compte.

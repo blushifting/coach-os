@@ -429,12 +429,12 @@ export function CustomExerciseSheet({
           {confirmDuplicate !== null ? (
             <div
               data-testid="custom-dup-warning"
-              className="rounded-lg border border-amber-700/60 bg-amber-900/20 p-3 text-sm text-amber-200"
+              className="rounded-lg border border-orange-700/60 bg-orange-900/20 p-3 text-sm text-orange-200"
             >
               <p className="font-semibold">
                 Ressemble à&nbsp;: {confirmDuplicate.exercise.nom_fr}
               </p>
-              <p className="mt-1 text-xs text-amber-300/80">
+              <p className="mt-1 text-xs text-orange-200/80">
                 {confirmDuplicate.kind === 'exact-name'
                   ? 'Le nom est déjà pris. Change le nom pour pouvoir créer.'
                   : 'Même mouvement, même charge, mêmes muscles. Si tu as une vraie variation (tempo, pause, prise), continue. Sinon utilise l\'exercice existant.'}

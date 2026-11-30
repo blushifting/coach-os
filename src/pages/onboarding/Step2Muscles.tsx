@@ -82,8 +82,8 @@ const INTENTION_UI: Record<
   [MuscleIntention.ENTRETENIR]: {
     label: 'Entretenir',
     letter: 'E',
-    dot: 'bg-amber-700',
-    chipActive: 'border-amber-700 bg-amber-700/20 text-amber-600',
+    dot: 'bg-yellow-700',
+    chipActive: 'border-yellow-700 bg-yellow-700/20 text-yellow-600',
     silhouette: 'ok',
   },
 };
@@ -453,7 +453,7 @@ function SortableMuscleRow({ rank, muscle, intention, onSet }: MuscleRowProps) {
         ⋮⋮
       </button>
       <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-xs text-white">
-        <span className="shrink-0 text-xs font-semibold text-sang-500 tabular-nums">
+        <span className="shrink-0 text-xs font-semibold text-amber-400 tabular-nums">
           {rank}
         </span>
         {ui !== null && (

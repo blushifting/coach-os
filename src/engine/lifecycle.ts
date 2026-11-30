@@ -2,12 +2,14 @@
  * Lifecycle de cycle : bilan, suggestion d'action, ajustement V.
  *
  * Pipeline en fin de cycle :
- *   1. generateCycleReview → CycleReview (progression, plateaux, adhérence)
- *   2. suggestNextAction → SuggestedAction (continuer / ajuster)
- *   3. applyUserActionAfterCycle (après choix utilisateur) → re-génère plan
+ *   1. generateCycleReview → CycleReview (volume, assiduité)
+ *   2. applyUserActionAfterCycle (après choix utilisateur) → re-génère plan
+ *
+ * La progression de force n'est pas dans le bilan enregistré : elle se calcule
+ * à la lecture, depuis les instantanés de Plafond (cf. `cycle-progress.ts`).
  *
  * L'étape d'ajustement automatique de `volume_min`/`volume_max`
- * a été retirée (cf. §4). Une fin de cycle ne mute plus aucune borne.
+ * a été retirée (cf. §3). Une fin de cycle ne mute plus aucune borne.
  */
 
 import type { Catalog } from './catalog';
@@ -22,7 +24,7 @@ import {
   exercisePrimaires,
   makeCycleReview,
 } from './models';
-import { e1rmObserved, effectiveLoadForE1rm, slopeFor } from './prescription';
+import { effectiveLoadForE1rm } from './prescription';
 import {
   countWeeklyVolume,
   cycleAdherence,
@@ -36,100 +38,27 @@ import { autoGenerateCyclePlanV3 } from './cycle_planner';
 // 1. Helpers d'analyse
 // =============================================================================
 
-function computeE1rmDeltaPerExercise(
-  state: UserState,
-  cycleSessions: readonly SessionFeedback[],
-  catalog: Catalog,
-  bw: number,
-): Record<string, number> {
-  const firstE1rm: Record<string, number> = {};
-  for (const s of cycleSessions) {
-    for (const f of s.sets) {
-      if (!(f.exercise_id in firstE1rm) && catalog.has(f.exercise_id)) {
-        try {
-          const ex = catalog.get(f.exercise_id);
-          const totalLoad = effectiveLoadForE1rm(f.load_kg, ex, bw);
-          const baseline = e1rmObserved(totalLoad, f.reps_done, f.rpe_perceived, slopeFor(ex));
-          firstE1rm[f.exercise_id] = baseline;
-        } catch {
-          // reps/rpe hors plage : on ignore
-        }
-      }
-    }
-  }
-  const deltas: Record<string, number> = {};
-  for (const [exId, baseline] of Object.entries(firstE1rm)) {
-    const current = state.e1rm[exId];
-    if (current !== undefined) {
-      deltas[exId] = current - baseline;
-    }
-  }
-  return deltas;
-}
-
 interface MusclesOutcome {
-  progresses: string[];
-  plateau: string[];
   undertrained: string[];
   overshoot: string[];
-}
-
-/**
- * Seuil de significativité d'une variation de Plafond, en kg. En deçà, le
- * muscle est considéré stable — un Δ de quelques centaines de grammes relève
- * du bruit de mesure (EMA, arrondi d'incrément), pas d'une adaptation.
- */
-export const FORCE_DELTA_THRESHOLD = 0.5;
-
-export type ForceOutcome = 'up' | 'flat' | 'down';
-
-/**
- * Δ Plafond MOYEN par muscle, à partir des variations par exercice du bilan.
- * Un exercice compte pour ses muscles **primaires** uniquement.
- *
- * Extrait de `classifyMusclesOutcome` pour être réutilisé par l'UI
- * (silhouette « Progression par muscle » du bilan). Il travaille sur
- * `plafonds_progression`, qui est **persisté** dans chaque `CycleReview` : les
- * bilans archivés se colorent donc sans champ supplémentaire ni migration.
- */
-export function muscleForceDeltas(
-  plafondsProgression: Readonly<Record<string, number>>,
-  catalog: Catalog,
-): Record<string, number> {
-  const byMuscle: Record<string, number[]> = {};
-  for (const [exId, delta] of Object.entries(plafondsProgression)) {
-    if (!catalog.has(exId)) continue;
-    const ex = catalog.get(exId);
-    for (const m of exercisePrimaires(ex)) {
-      (byMuscle[m] ??= []).push(delta);
-    }
-  }
-  const out: Record<string, number> = {};
-  for (const [muscle, deltas] of Object.entries(byMuscle)) {
-    if (deltas.length === 0) continue;
-    out[muscle] = deltas.reduce((a, b) => a + b, 0) / deltas.length;
-  }
-  return out;
-}
-
-export function classifyForceDelta(avgDelta: number): ForceOutcome {
-  if (avgDelta > FORCE_DELTA_THRESHOLD) return 'up';
-  if (avgDelta < -FORCE_DELTA_THRESHOLD) return 'down';
-  return 'flat';
 }
 
 function classifyMusclesOutcome(
   state: UserState,
   cycleSessions: readonly SessionFeedback[],
   catalog: Catalog,
-  plafondsProgression: Record<string, number>,
 ): MusclesOutcome {
-  const progresses: string[] = [];
-  const plateau: string[] = [];
   const undertrained: string[] = [];
   const overshoot: string[] = [];
 
-  const avgByMuscle = muscleForceDeltas(plafondsProgression, catalog);
+  // Muscles principaux des exercices faits pendant le cycle.
+  const worked = new Set<string>();
+  for (const s of cycleSessions) {
+    for (const f of s.sets) {
+      if (!catalog.has(f.exercise_id)) continue;
+      for (const m of exercisePrimaires(catalog.get(f.exercise_id))) worked.add(m);
+    }
+  }
 
   // Volume réalisé par muscle, en séries pondérées MOYENNES PAR SEMAINE, sur
   // les mêmes semaines que la moyenne affichée (`computeCycleVolume`).
@@ -147,31 +76,18 @@ function classifyMusclesOutcome(
   const weeks = Math.max(CYCLE_WEEKS, ...cycleSessions.map((s) => s.week_in_cycle));
   const volumesTotal = countWeeklyVolume(cycleSessions, musclesOf, 99);
 
-  for (const [muscle, avg] of Object.entries(avgByMuscle)) {
-    const outcome = classifyForceDelta(avg);
-    if (outcome === 'up') {
-      progresses.push(muscle);
-    } else if (outcome === 'down') {
-      plateau.push(muscle);
-    }
+  for (const muscle of worked) {
     // Le repère du muscle selon son intention (seuil
     // de croissance ou plancher d'entretien) ; un muscle sans objectif n'en a
     // pas, il n'est donc jamais « sous-entraîné ». La surcharge se lit sur la
     // zone haute commune, pour tous les muscles.
     const mark = volumeMark(state, muscle);
     const vReal = (volumesTotal[muscle] ?? 0) / weeks;
-    if (mark !== null && vReal < mark * 0.7) {
-      if (!undertrained.includes(muscle)) undertrained.push(muscle);
-    }
-    if (vReal > VOLUME_HIGH_MARK + 0.05) {
-      if (!overshoot.includes(muscle)) overshoot.push(muscle);
-    }
+    if (mark !== null && vReal < mark * 0.7) undertrained.push(muscle);
+    if (vReal > VOLUME_HIGH_MARK + 0.05) overshoot.push(muscle);
   }
 
-  // Plateau purement INDICATIF : `plateau` n'est plus alimenté que
-  // par le critère Δe1RM moyen < −0,5 (ci-dessus). Plus de `plateau_counter`
-  // (compteur RPE supprimé) ni de déclenchement d'action automatique.
-  return { progresses, plateau, undertrained, overshoot };
+  return { undertrained, overshoot };
 }
 
 function sumVolumeKg(
@@ -201,10 +117,7 @@ export function generateCycleReview(state: UserState, catalog: Catalog): CycleRe
   );
 
   const bw = state.profile.bodyweight_kg;
-  const plafondsProgression = computeE1rmDeltaPerExercise(state, cycleSessions, catalog, bw);
-  const { progresses, plateau, undertrained, overshoot } = classifyMusclesOutcome(
-    state, cycleSessions, catalog, plafondsProgression,
-  );
+  const { undertrained, overshoot } = classifyMusclesOutcome(state, cycleSessions, catalog);
 
   // Conv A (plan 11) — assiduité unifiée : mêmes séances/dénominateur que
   // partout ailleurs (5 semaines du cycle, séances libres comprises).
@@ -212,7 +125,6 @@ export function generateCycleReview(state: UserState, catalog: Catalog): CycleRe
 
   const volumeTotal = sumVolumeKg(cycleSessions, catalog, bw);
 
-  const action = suggestNextAction(progresses, plateau, undertrained, adherence);
 
   // 7 — snapshot des objectifs muscle au moment du bilan pour
   // pouvoir afficher "visé vs fait" dans l'historique des cycles.
@@ -224,48 +136,25 @@ export function generateCycleReview(state: UserState, catalog: Catalog): CycleRe
 
   const review = makeCycleReview({
     cycle_index: state.cycle_index,
-    plafonds_progression: plafondsProgression,
-    muscles_progresses: progresses,
-    muscles_plateau: plateau,
     muscles_undertrained: undertrained,
     muscles_overshoot: overshoot,
     adherence_pct: adherence,
     volume_total_kg: volumeTotal,
     PRs: [],
-    suggested_action: action,
     warnings: [],
     muscle_goals_snapshot: muscleGoalsSnapshot,
   });
 
   // L'avertissement « Plafond en baisse sur <exercice> » a été
   // retiré : le bilan porte désormais une alerte par MUSCLE, croisant volume
-  // excessif et recul de force (cf. `muscles_overshoot` ∩ `muscles_plateau`),
-  // qui dit la même chose en désignant une action.
+  // excessif et recul de force (cf. `overloadedMuscles`), qui dit la même chose
+  // en désignant une action.
 
   return review;
 }
 
 // =============================================================================
-// 3. Suggestion d'action (cf. 09 §8.3)
-// =============================================================================
-
-export function suggestNextAction(
-  _musclesProgresses: readonly string[],
-  musclesPlateau: readonly string[],
-  _musclesUndertrained: readonly string[],
-  adherence: number,
-): SuggestedAction {
-  if (adherence < 0.6) return SuggestedAction.AJUSTER_OBJECTIFS;
-  // Plateau sur ≥3 muscles : on suggère d'ajuster les objectifs/volume
-  // (l'ancienne action « changer de programme » a disparu avec les programmes guidés).
-  if (musclesPlateau.length >= 3) return SuggestedAction.AJUSTER_OBJECTIFS;
-  // `TOURNER_EMPHASIS` retiré : un cycle qui progresse
-  // bien avec une bonne assiduité reste sur `CONTINUER_PAREIL`.
-  return SuggestedAction.CONTINUER_PAREIL;
-}
-
-// =============================================================================
-// 4. Ajustement V_min/V_max — SUPPRIMÉ
+// 3. Ajustement V_min/V_max — SUPPRIMÉ
 // =============================================================================
 
 /*
@@ -293,7 +182,7 @@ export function suggestNextAction(
  */
 
 // =============================================================================
-// 5. applyUserActionAfterCycle (cf. 09 §9.2)
+// 4. applyUserActionAfterCycle (cf. 09 §9.2)
 // =============================================================================
 
 export function applyUserActionAfterCycle(

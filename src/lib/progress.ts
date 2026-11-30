@@ -23,7 +23,13 @@ import { MuscleIntention } from '@/engine/models';
 import { migrateMuscleGoalList } from '@/engine/intentions';
 import { displayMark, SETS_EPSILON, VOLUME_HIGH_MARK, volumeMark } from '@/engine/volume';
 import { CYCLE_WEEKS, weekOfCycle } from '@/engine/cycle-week';
-import { recordDates } from '@/engine/feedback';
+import {
+  cycleForceChanges,
+  latestRepKg,
+  muscleForceChanges,
+  type ForceChange,
+} from '@/engine/cycle-progress';
+import { forceTrend, recordDates } from '@/engine/feedback';
 import {
   addDays,
   dateKey,
@@ -372,16 +378,16 @@ export interface CycleHistoryItem {
    * calculé et persisté dans `CycleReview`, il n'est simplement plus affiché.
    */
   readonly adherencePct: number;
-  /** Top 3 progressions e1RM (exId, Δkg) du cycle, ordre décroissant. */
-  readonly plafondsTop: ReadonlyArray<readonly [string, number]>;
+  /** Trois meilleures progressions de Plafond du cycle, en kg décroissants. */
+  readonly plafondsTop: ReadonlyArray<readonly [string, ForceChange]>;
   /** Δ d'assiduité vs cycle précédent, en POINTS de pourcentage. */
   readonly deltaAdherencePts: number | null;
-  /** Δ progression moyenne des plafonds vs cycle précédent (kg), null si N/A. */
+  /** Δ de la meilleure progression vs cycle précédent (kg), null si N/A. */
   readonly deltaTopPlafondKg: number | null;
   /**
    * 7 — comparaison "visé vs fait" par muscle prioritaire, dérivée
-   * du snapshot des `muscle_goals` au moment du bilan et de la classification
-   * `progresses/plateau/undertrained/overshoot`. `null` si le cycle n'a pas
+   * du snapshot des `muscle_goals` au moment du bilan, de la progression en
+   * force et du volume (`undertrained` / `overshoot`). `null` si le cycle n'a pas
    * été clôturé avec la nouvelle feature (rétrocompat).
    */
   readonly objectivesByMuscle: ReadonlyArray<MuscleIntentionOutcome> | null;
@@ -389,9 +395,10 @@ export interface CycleHistoryItem {
 
 export type MuscleOutcomeStatus =
   | 'progressed'
-  | 'plateau'
+  | 'declined'
   | 'undertrained'
   | 'overshoot'
+  | 'stable'
   | 'unknown';
 
 export interface MuscleIntentionOutcome {
@@ -404,6 +411,32 @@ export interface MuscleIntentionOutcome {
   readonly outcome: MuscleOutcomeStatus;
 }
 
+/** Progression de force d'un cycle : par exercice, et par muscle (en reps). */
+export interface CycleForce {
+  readonly byExercise: Readonly<Record<string, ForceChange>>;
+  readonly byMuscle: Readonly<Record<string, number>>;
+}
+
+/** Le même calcul pour le bilan de cycle et Progrès > Cycles (`cycleForceChanges`). */
+export function computeCycleForce(
+  cycleIndex: number,
+  history: {
+    readonly e1rmSnapshots: ReadonlyArray<E1rmSnapshotRow>;
+    readonly feedbacks: ReadonlyArray<FeedbackRow>;
+  },
+  catalog: Catalog,
+  bodyweightKg: number,
+): CycleForce {
+  const byExercise = cycleForceChanges({
+    cycleIndex,
+    snapshots: history.e1rmSnapshots,
+    sessions: history.feedbacks.map((r) => r.feedback),
+    catalog,
+    bodyweightKg,
+  });
+  return { byExercise, byMuscle: muscleForceChanges(byExercise, catalog) };
+}
+
 /**
  * Construit l'historique lisible des cycles, du plus récent au plus ancien.
  * On ne garde que les cycles ayant `review` non-null (cycles terminés) — un
@@ -411,21 +444,24 @@ export interface MuscleIntentionOutcome {
  */
 export function buildCycleHistory(
   cycles: readonly CycleRow[],
+  forceOf: (cycleIndex: number) => CycleForce,
 ): CycleHistoryItem[] {
   // Tri chronologique ascendant (cycle_index = ordre naturel).
   const sorted = [...cycles].sort((a, b) => a.cycle_index - b.cycle_index);
 
   const items: CycleHistoryItem[] = [];
+  // Meilleure progression (kg) du dernier cycle terminé parcouru.
+  let prevTop = 0;
   for (let i = 0; i < sorted.length; i++) {
     const c = sorted[i]!;
     const review = c.review;
     if (review === null) continue;
 
-    const plafondsAll = Object.entries(review.plafonds_progression);
-    const plafondsTop = plafondsAll
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([id, d]) => [id, d] as const);
+    const force = forceOf(c.cycle_index);
+    const plafondsTop = Object.entries(force.byExercise)
+      .sort((a, b) => b[1].kg - a[1].kg)
+      .slice(0, 3);
+    const top = plafondsTop[0]?.[1].kg ?? 0;
 
     // Δ vs cycle précédent (le précédent ayant aussi une review).
     let deltaAdherencePts: number | null = null;
@@ -439,16 +475,12 @@ export function buildCycleHistory(
         (Math.min(1, review.adherence_pct) -
           Math.min(1, prev.review.adherence_pct)) *
         100;
-      const topNow = plafondsTop[0]?.[1] ?? 0;
-      const prevTops = Object.values(prev.review.plafonds_progression).sort(
-        (a, b) => b - a,
-      );
-      const topPrev = prevTops[0] ?? 0;
-      deltaTopPlafondKg = topNow - topPrev;
+      deltaTopPlafondKg = top - prevTop;
       break;
     }
+    prevTop = top;
 
-    const objectivesByMuscle = buildObjectivesByMuscle(review);
+    const objectivesByMuscle = buildObjectivesByMuscle(review, force.byMuscle);
 
     items.push({
       cycleIndex: c.cycle_index,
@@ -468,21 +500,23 @@ export function buildCycleHistory(
 
 function buildObjectivesByMuscle(
   review: CycleReview,
+  muscleForce: Readonly<Record<string, number>>,
 ): ReadonlyArray<MuscleIntentionOutcome> | null {
   // Les cycles clos avant la 2.4 portent l'ancien format.
   const snapshot = migrateMuscleGoalList(review.muscle_goals_snapshot ?? []);
   if (snapshot.length === 0) return null;
-  const progressed = new Set(review.muscles_progresses);
-  const plateau = new Set(review.muscles_plateau);
   const undertrained = new Set(review.muscles_undertrained);
   const overshoot = new Set(review.muscles_overshoot);
 
   const items: MuscleIntentionOutcome[] = snapshot.map((g) => {
+    const reps = muscleForce[g.muscle] ?? null;
+    const trend = forceTrend(reps);
     let outcome: MuscleOutcomeStatus = 'unknown';
-    if (progressed.has(g.muscle)) outcome = 'progressed';
-    else if (plateau.has(g.muscle)) outcome = 'plateau';
+    if (trend === 'up') outcome = 'progressed';
+    else if (trend === 'down') outcome = 'declined';
     else if (undertrained.has(g.muscle)) outcome = 'undertrained';
     else if (overshoot.has(g.muscle)) outcome = 'overshoot';
+    else if (reps !== null) outcome = 'stable';
     return {
       muscle: g.muscle,
       intention: g.intention,
@@ -596,6 +630,10 @@ export interface ExerciseE1rmSeries {
   readonly initial: number;
   /** Pourcentage d'évolution (current/initial − 1) × 100. */
   readonly deltaPct: number;
+  /** La même évolution en reps, pour sa couleur (`forceTrend`). */
+  readonly deltaReps: number | null;
+  /** Ce que vaut une rep de Plafond, à la charge de la dernière séance mesurée. */
+  readonly repKg: number | null;
   /**
    * ChargeType de l'exo. Permet à `ForceView` d'afficher le suffixe
    * "kg / haltère" pour les exos DUMBBELL au lieu du "kg" générique.
@@ -634,7 +672,7 @@ export function computeE1rmSeriesFromSnapshots(
     inner.set(snap.date, { e1rm: snap.e1rm, cycleIndex: snap.cycle_index });
   }
 
-  const sessions = feedbacks.map((r) => ({ seance_date: r.seance_date, sets: r.feedback.sets }));
+  const sessions = feedbacks.map((r) => r.feedback);
   const result: ExerciseE1rmSeries[] = [];
   for (const [exId, dateMap] of byExo) {
     if (dateMap.size < 2) continue;
@@ -652,7 +690,10 @@ export function computeE1rmSeriesFromSnapshots(
         cycleIndex: v.cycleIndex,
         record: records.has(date),
       }));
-    result.push(seriesOf(exId, exercise.nom_fr, exercise.charge, points));
+    const repKg = latestRepKg(exId, sessions, catalog, bodyweightKg);
+    result.push(
+      seriesOf({ exercise_id: exId, nom_fr: exercise.nom_fr, charge: exercise.charge, repKg }, points),
+    );
   }
 
   result.sort((a, b) => {
@@ -667,20 +708,23 @@ export function computeE1rmSeriesFromSnapshots(
 }
 
 function seriesOf(
-  exerciseId: string,
-  nom: string,
-  charge: ChargeType,
+  { exercise_id, nom_fr, charge, repKg }: Pick<
+    ExerciseE1rmSeries,
+    'exercise_id' | 'nom_fr' | 'charge' | 'repKg'
+  >,
   points: E1rmPoint[],
 ): ExerciseE1rmSeries {
   const initial = points[0]!.e1rm;
   const current = points[points.length - 1]!.e1rm;
   return {
-    exercise_id: exerciseId,
-    nom_fr: nom,
+    exercise_id,
+    nom_fr,
     points,
     current,
     initial,
     deltaPct: initial > 0 ? (current / initial - 1) * 100 : 0,
+    deltaReps: repKg === null ? null : (current - initial) / repKg,
+    repKg,
     charge,
   };
 }
@@ -699,9 +743,7 @@ export function lastForceSeries(
   count: number,
 ): ExerciseE1rmSeries[] {
   return series.map((s) =>
-    s.points.length <= count
-      ? s
-      : seriesOf(s.exercise_id, s.nom_fr, s.charge, s.points.slice(-count)),
+    s.points.length <= count ? s : seriesOf(s, s.points.slice(-count)),
   );
 }
 
@@ -718,7 +760,7 @@ export function windowForceSeries(
   for (const s of series) {
     const points = s.points.filter((p) => p.date >= fromDate);
     if (points.length < 2) continue;
-    out.push(seriesOf(s.exercise_id, s.nom_fr, s.charge, points));
+    out.push(seriesOf(s, points));
   }
   return out;
 }

@@ -192,8 +192,33 @@ function smoothed(measured: number, old: number): number {
 }
 
 // =============================================================================
-// 4. Mesure d'une séance, unité « une rep » et records
+// 4. Mesure d'une séance, unité « une rep », tendance et records
 // =============================================================================
+
+/**
+ * Seuils d'une hausse et d'une baisse, en reps. Les mêmes partout, mais pas sur
+ * la même grandeur : au bilan de séance, la mesure **avant lissage** contre le
+ * Plafond d'avant (comparer au Plafond déjà lissé demanderait 3,3 fois plus) ;
+ * sur un cycle ou une période, le Plafond de début contre celui de fin.
+ *
+ * Rejoué sur un historique réel (285 mesures) : entre +0,5 et +1 rep, la mesure
+ * suivante dépasse encore le Plafond d'avant dans 90 % des cas, comme entre +1
+ * et +2 ; sous 0, une fois sur deux. Une baisse isolée est donc peu fiable, d'où
+ * un seuil plus large de ce côté.
+ */
+export const TREND_UP_REPS = 0.5;
+export const TREND_DOWN_REPS = 1;
+
+export type ForceTrend = 'up' | 'flat' | 'down';
+
+/** Sens d'un écart en reps ; stable quand il n'y a rien à comparer. */
+export function forceTrend(reps: number | null): ForceTrend {
+  if (reps === null) return 'flat';
+  // Tolérance d'arrondi : un écart pile sur le seuil compte.
+  if (reps >= TREND_UP_REPS - 1e-9) return 'up';
+  if (reps <= -TREND_DOWN_REPS + 1e-9) return 'down';
+  return 'flat';
+}
 
 /**
  * Un record (n° 9) : la mesure d'une séance, avant lissage, dépasse la meilleure

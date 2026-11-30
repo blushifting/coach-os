@@ -371,7 +371,7 @@ function FreeFutureBlock({
       </p>
       {suggestion !== null && suggestion.previousLabel !== null && (
         <p
-          className="rounded-lg border border-sang-800/50 bg-sang-900/15 px-3 py-2 text-xs leading-relaxed text-anthracite-100"
+          className="rounded-lg border border-blue-700/40 bg-blue-900/20 px-3 py-2 text-xs leading-relaxed text-anthracite-100"
           data-testid="session-suggestion"
         >
           Tu as fait la séance{' '}
@@ -379,7 +379,7 @@ function FreeFutureBlock({
             {dayDisplayName(suggestion.previousLabel, cyclePlan)}
           </strong>{' '}
           récemment. Pour varier les muscles, passe sur la séance{' '}
-          <strong className="text-sang-300">
+          <strong className="text-blue-200">
             {sessionDisplayName(cyclePlan.days[suggestion.dayIndex] ?? { label: '' })}
           </strong>
           .

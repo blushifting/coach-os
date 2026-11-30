@@ -56,7 +56,7 @@ export function PlannedExerciseRow({
           <span className="text-sm font-medium leading-snug text-white">
             {name}
             {favorite && (
-              <span aria-hidden style={{ color: '#d4a052' }} className="ml-1">
+              <span aria-hidden className="ml-1 text-amber-400">
                 ★
               </span>
             )}

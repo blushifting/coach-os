@@ -257,14 +257,9 @@ async function migratePlafondModel(
     catalog,
     feedbacks: history.feedbacks,
     snapshots: history.e1rmSnapshots,
-    cycles: history.cycles,
   });
   const next: UserState = { ...userState, e1rm: result.e1rm, plafond_model: PLAFOND_MODEL_VERSION };
-  await txReplacePlafonds({
-    state: next,
-    snapshots: result.snapshots,
-    plafondsProgression: result.plafondsProgression,
-  });
+  await txReplacePlafonds({ state: next, snapshots: result.snapshots });
   requestBackup();
   return { userState: next, history: await loadHistorySnapshot() };
 }

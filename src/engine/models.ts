@@ -114,7 +114,7 @@ export enum ProgressionRule {
   ISRAETEL_VOLUME = 'israetel_volume',
 }
 
-/** Action suggérée en fin de cycle (cf. 09 §8.3). */
+/** Choix de l'utilisateur en fin de cycle. */
 export enum SuggestedAction {
   CONTINUER_PAREIL = 'continuer',
   AJUSTER_OBJECTIFS = 'ajuster',
@@ -598,18 +598,18 @@ export function makeSkeletonTemplate(input: SkeletonTemplateInput): SkeletonTemp
 // Bilan de fin de cycle (cf. 09 §2.5)
 // =============================================================================
 
+/**
+ * Les bilans enregistrés avant la 2.5.6 portent aussi `plafonds_progression`,
+ * `muscles_progresses`, `muscles_plateau` et `suggested_action`. Plus personne ne
+ * les lit : la progression se calcule depuis les instantanés (`cycle-progress.ts`).
+ */
 export interface CycleReview {
   cycle_index: number;
-  /** ex_id → Δe1RM kg sur le cycle */
-  plafonds_progression: Record<string, number>;
-  muscles_progresses: string[];
-  muscles_plateau: string[];
   muscles_undertrained: string[];
   muscles_overshoot: string[];
   adherence_pct: number;
   volume_total_kg: number;
   PRs: Array<[string, number]>;
-  suggested_action: SuggestedAction;
   warnings: string[];
   /**
    * 7 — snapshot de `state.muscle_goals` posé au moment du bilan
@@ -623,15 +623,11 @@ export interface CycleReview {
 
 export interface CycleReviewInput {
   cycle_index: number;
-  plafonds_progression: Record<string, number>;
-  muscles_progresses: string[];
-  muscles_plateau: string[];
   muscles_undertrained: string[];
   muscles_overshoot: string[];
   adherence_pct: number;
   volume_total_kg: number;
   PRs: Array<[string, number]>;
-  suggested_action: SuggestedAction;
   warnings?: string[];
   muscle_goals_snapshot?: StoredMuscleGoal[];
 }

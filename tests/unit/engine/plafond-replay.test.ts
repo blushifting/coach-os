@@ -9,7 +9,6 @@ import { recordFeedback } from '@/engine/engine';
 import type { SessionFeedback, SetFeedback } from '@/engine/models';
 import {
   replayPlafonds,
-  type ReplayCycle,
   type ReplayFeedbackRow,
   type ReplaySnapshot,
 } from '@/engine/plafond-replay';
@@ -42,8 +41,6 @@ const bench = (load: number, reps: number, rpe = 9): SetFeedback => ({
   rpe_perceived: rpe,
 });
 
-const OPEN_CYCLE: ReplayCycle = { cycle_index: 1, review: null };
-
 describe('replayPlafonds', () => {
   it('rejoue les séances comme leur enregistrement (même Plafond, mêmes instantanés)', () => {
     const rows = [
@@ -65,7 +62,7 @@ describe('replayPlafonds', () => {
 
     const state = startUserStub(profileIntermediaireH());
     state.e1rm['bench_bb'] = 999; // ancien calcul : remplacé
-    const out = replayPlafonds({ state, catalog, feedbacks: rows, snapshots: [], cycles: [OPEN_CYCLE] });
+    const out = replayPlafonds({ state, catalog, feedbacks: rows, snapshots: [] });
     expect(out.snapshots.map((s) => s.e1rm)).toEqual(expected);
     expect(out.e1rm['bench_bb']).toBe(live.e1rm['bench_bb']);
   });
@@ -84,7 +81,6 @@ describe('replayPlafonds', () => {
       catalog,
       feedbacks: [row('2026-05-01', [bench(80, 10)])],
       snapshots: [manual],
-      cycles: [OPEN_CYCLE],
     });
     expect(out.snapshots[0]).toEqual(manual);
     // La séance suivante est lissée depuis l'ancre, pas adoptée telle quelle.
@@ -109,7 +105,6 @@ describe('replayPlafonds', () => {
         row('2026-05-01', [{ exercise_id: 'exo_disparu', load_kg: 30, reps_done: 10, rpe_perceived: 9 }]),
       ],
       snapshots: [gone],
-      cycles: [OPEN_CYCLE],
     });
     expect(out.snapshots).toEqual([gone]);
     expect(out.e1rm['exo_disparu']).toBe(42);
@@ -122,25 +117,7 @@ describe('replayPlafonds', () => {
         catalog,
         feedbacks: [row('2026-05-01', [bench(80, 10)]), row('2026-05-29', [bench(60, 8, 7)], 1, week)],
         snapshots: [],
-        cycles: [OPEN_CYCLE],
       }).e1rm;
     expect(replayWeek(5)).toEqual(replayWeek(4));
-  });
-
-  it('recalcule l’écart de Plafond des bilans de cycle archivés', () => {
-    const state = startUserStub(profileIntermediaireH());
-    const cycles: ReplayCycle[] = [
-      { cycle_index: 1, review: { plafonds_progression: { bench_bb: 50 } } },
-      { cycle_index: 2, review: null },
-    ];
-    const out = replayPlafonds({
-      state,
-      catalog,
-      feedbacks: [row('2026-05-01', [bench(80, 10)]), row('2026-05-08', [bench(85, 10)])],
-      snapshots: [],
-      cycles,
-    });
-    const first = 80 * (1 + 0.0333 * 11);
-    expect(out.plafondsProgression[1]!['bench_bb']).toBeCloseTo(out.e1rm['bench_bb']! - first, 6);
   });
 });

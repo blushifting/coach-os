@@ -45,7 +45,7 @@ export const V_MIN_BASE: Readonly<Record<string, Record<Level, number>>> = {
 /**
  * **zone haute** : un repère unique, commun à tous les
  * muscles, en séries pondérées par semaine. Au-delà, le volume est dit « élevé »
- * (ambre) : un constat, jamais un blocage.
+ * (orange) : un constat, jamais un blocage.
  *
  * Sources (vérifiées en conv #81) : Baz-Valle et al. 2022 (J Hum Kinet,
  * méta-analyse, 6 essais sur sujets entraînés) recommandent 12 à 20 séries par

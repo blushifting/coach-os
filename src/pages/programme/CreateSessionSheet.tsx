@@ -240,7 +240,7 @@ export function CreateSessionSheet({
                     className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-anthracite-700 bg-anthracite-900 px-3 py-2 text-left text-sm text-white transition hover:border-sang-700/50"
                   >
                     {favoriteIds.has(ex.id) && (
-                      <span aria-hidden className="shrink-0" style={{ color: '#d4a052' }}>
+                      <span aria-hidden className="shrink-0 text-amber-400">
                         ★
                       </span>
                     )}
@@ -291,16 +291,16 @@ export function CreateSessionSheet({
                       className={cn(
                         'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-sm transition active:scale-[0.98]',
                         on
-                          ? 'border-green-700 bg-green-900/25 text-white'
+                          ? 'border-sang-700 bg-sang-900/30 text-white'
                           : 'border-anthracite-700 bg-anthracite-900 text-anthracite-200 hover:border-anthracite-500',
                       )}
                     >
                       {on ? (
-                        <span aria-hidden className="font-bold text-green-500">
+                        <span aria-hidden className="font-bold">
                           ✓
                         </span>
                       ) : (
-                        <span aria-hidden style={{ color: '#d4a052' }}>
+                        <span aria-hidden className="text-amber-400">
                           ★
                         </span>
                       )}
@@ -322,10 +322,10 @@ export function CreateSessionSheet({
           {veilleMuscles.length > 0 && (
             <p
               data-testid="create-warn-veille"
-              className="rounded-lg border border-amber-700/50 bg-amber-900/20 px-3 py-2 text-justify text-xs leading-snug text-amber-200"
+              className="rounded-lg border border-orange-700/50 bg-orange-900/20 px-3 py-2 text-justify text-xs leading-snug text-orange-200"
             >
               Tu as travaillé{' '}
-              <strong className="text-amber-100">
+              <strong className="text-orange-100">
                 {veilleMuscles.map(muscleLabel).join(', ')}
               </strong>{' '}
               hier. Travailler un autre groupe musculaire leur laisserait le temps de récupérer — tu
@@ -336,9 +336,9 @@ export function CreateSessionSheet({
           {overshoot.length > 0 && (
             <p
               data-testid="create-warn-hebdo"
-              className="rounded-lg border border-amber-700/50 bg-amber-900/20 px-3 py-2 text-justify text-xs leading-snug text-amber-200"
+              className="rounded-lg border border-orange-700/50 bg-orange-900/20 px-3 py-2 text-justify text-xs leading-snug text-orange-200"
             >
-              <strong className="text-amber-100">Volume élevé.</strong> Ces séries poussent{' '}
+              <strong className="text-orange-100">Volume élevé.</strong> Ces séries poussent{' '}
               {overshoot.map((o) => muscleLabel(o.muscle)).join(', ')} au-delà de 20&nbsp;séries
               cette semaine. C'est un beau total&nbsp;: tu peux t'arrêter là, ou continuer en
               pensant à bien récupérer.

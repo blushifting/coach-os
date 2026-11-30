@@ -12,7 +12,7 @@ import { developGoals } from '@/test-utils/fixtures';
 import { Catalog } from '@/engine/catalog';
 import { autoGenerateCyclePlanV3 } from '@/engine/cycle_planner';
 import { startUser } from '@/engine/engine';
-import { SuggestedAction, makeCycleReview } from '@/engine/models';
+import { makeCycleReview } from '@/engine/models';
 import type { CycleReview, SessionFeedback, UserState } from '@/engine/models';
 import type { CycleRow, FeedbackRow } from '@/db/schema';
 import { addDays, dateKey, parseDateKey } from '@/lib/dashboard';
@@ -43,15 +43,11 @@ function stateWithPlan(): UserState {
 function makeReview(cycleIndex: number): CycleReview {
   return makeCycleReview({
     cycle_index: cycleIndex,
-    plafonds_progression: {},
-    muscles_progresses: [],
-    muscles_plateau: [],
     muscles_undertrained: [],
     muscles_overshoot: [],
     adherence_pct: 0.8,
     volume_total_kg: 0,
     PRs: [],
-    suggested_action: SuggestedAction.CONTINUER_PAREIL,
   });
 }
 
@@ -182,25 +178,27 @@ describe('pickPendingCycleReview', () => {
 });
 
 describe('overloadedMuscles', () => {
-  function reviewWith(overshoot: string[], plateau: string[]): CycleReview {
-    const r = makeReview(1);
-    r.muscles_overshoot = overshoot;
-    r.muscles_plateau = plateau;
-    return r;
+  function reviewWith(overshoot: string[]): CycleReview {
+    return { ...makeReview(1), muscles_overshoot: overshoot };
   }
 
   it('alerte seulement sur les muscles à la fois surchargés ET en recul', () => {
     expect(
-      overloadedMuscles(reviewWith(['pectoraux', 'dos_largeur'], ['pectoraux', 'biceps'])),
+      overloadedMuscles(reviewWith(['pectoraux', 'dos_largeur', 'mollets']), {
+        pectoraux: -1.5,
+        biceps: -2,
+        // Sous le seuil d'une rep : stable.
+        dos_largeur: -0.8,
+      }),
     ).toEqual(['pectoraux']);
   });
 
   it('beaucoup de volume sans recul → aucune alerte', () => {
-    expect(overloadedMuscles(reviewWith(['pectoraux'], []))).toEqual([]);
+    expect(overloadedMuscles(reviewWith(['pectoraux']), { pectoraux: 2 })).toEqual([]);
   });
 
   it('recul sans excès de volume → aucune alerte (on n’accuse pas le programme)', () => {
-    expect(overloadedMuscles(reviewWith([], ['pectoraux']))).toEqual([]);
+    expect(overloadedMuscles(reviewWith([]), { pectoraux: -3 })).toEqual([]);
   });
 });
 

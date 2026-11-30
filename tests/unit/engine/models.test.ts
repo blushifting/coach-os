@@ -18,7 +18,6 @@ import {
   // Nouveaux enums
   MuscleIntention,
   ProgressionRule,
-  SuggestedAction,
   // Dataclasses + factories
   makeMuscleGoal,
   makePlannedExercise,
@@ -117,17 +116,12 @@ describe('CycleReview', () => {
   it('warnings vide par défaut', () => {
     const rev = makeCycleReview({
       cycle_index: 1,
-      plafonds_progression: { bench_bb: 5.0 },
-      muscles_progresses: ['pectoraux'],
-      muscles_plateau: [],
       muscles_undertrained: [],
       muscles_overshoot: [],
       adherence_pct: 0.9,
       volume_total_kg: 12345.0,
       PRs: [['bench_bb', 100.0]],
-      suggested_action: SuggestedAction.CONTINUER_PAREIL,
     });
-    expect(rev.suggested_action).toBe(SuggestedAction.CONTINUER_PAREIL);
     expect(rev.warnings).toEqual([]);
   });
 });

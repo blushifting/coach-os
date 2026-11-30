@@ -5,10 +5,12 @@
  * Anatomie (invariant n° 3 : tous les muscles ont la même) :
  *   - la piste va de 0 à l'échelle commune de l'écran (`volumeScale`) : 20
  *     séries pondérées, la zone haute, font le bout de la barre ; l'échelle ne
- *     s'allonge que si un muscle dépasse 20, et un trait ambre marque alors 20 ;
+ *     s'allonge que si un muscle dépasse 20, et un trait orange clair marque alors 20 ;
  *   - **un seul repère** : le seuil de croissance pour un muscle à développer,
  *     le plancher d'entretien pour un muscle à entretenir, aucun sans objectif ;
- *   - le remplissage prend la couleur du statut (cf. `classifyVolume`).
+ *   - le remplissage prend la couleur du statut (cf. `classifyVolume`), selon le
+ *     code couleur commun (`lib/trend-colors.ts`). Sous le repère, il est neutre :
+ *     en début de semaine, c'est normal.
  *
  * Maquette : `Kotsh/maquettes/etape3_volume.html`.
  */
@@ -23,19 +25,19 @@ import type { CoverageStatus } from '@/lib/progress';
 /** Couleur du remplissage par statut. */
 export const VOLUME_FILL: Record<CoverageStatus, string> = {
   non_travaille: 'bg-anthracite-500',
-  sous_repere: 'bg-sang-500',
+  sous_repere: 'bg-anthracite-200',
   ok: 'bg-emerald-500',
-  eleve: 'bg-amber-500',
+  eleve: 'bg-orange-500',
   sans_objectif: 'bg-anthracite-400',
 };
 
 /** Couleur du chiffre de séries par statut. */
 export const VOLUME_TEXT: Record<CoverageStatus, string> = {
   non_travaille: 'text-anthracite-400',
-  sous_repere: 'text-sang-400',
-  ok: 'text-emerald-400',
-  eleve: 'text-amber-400',
-  sans_objectif: 'text-anthracite-200',
+  sous_repere: 'text-anthracite-200',
+  ok: 'text-emerald-500',
+  eleve: 'text-orange-500',
+  sans_objectif: 'text-anthracite-300',
 };
 
 /** Séries pondérées sans arrondi trompeur : une décimale si non entier, virgule française. */
@@ -165,7 +167,9 @@ export function VolumeBar({
             >
               <div
                 className={cn(
-                  'h-full w-full bg-white/30 motion-safe:transition-opacity motion-safe:duration-500',
+                  'h-full w-full motion-safe:transition-opacity motion-safe:duration-500',
+                  // Sur le neutre, déjà clair, un voile léger ne se verrait pas.
+                  status === 'sous_repere' ? 'bg-white' : 'bg-white/30',
                   merged && 'opacity-0',
                 )}
               />
@@ -207,7 +211,7 @@ export function VolumeBar({
       )}
       {scale > VOLUME_HIGH_MARK + 0.05 && (
         <div
-          className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/80"
+          className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-200"
           style={{ left: `${pctOf(VOLUME_HIGH_MARK, scale)}%` }}
         />
       )}

@@ -76,7 +76,7 @@ describe('snapshot Alex — forme attendue', () => {
     expect(skipped.length).toBe(1);
   });
 
-  it('a le cycle 1 fermé avec une review (≥1 PR, suggested_action set)', () => {
+  it('a le cycle 1 fermé avec une review (≥1 PR)', () => {
     const c1 = snap.history.cycles.find((c) => c.cycle_index === 1);
     expect(c1).toBeDefined();
     expect(c1!.review).not.toBeNull();

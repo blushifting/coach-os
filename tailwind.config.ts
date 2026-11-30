@@ -210,7 +210,7 @@ const config: Config = {
           '100%': { boxShadow: '0 0 0 0 rgba(182,42,58,0)' },
         },
         // Conv #66 — une charge vient d'être recalculée par la calibration.
-        // Ambre = « regarde, ça a changé », sans jugement (ni succès ni erreur).
+        // Orange = « attention, ça a changé », sans jugement (ni succès ni erreur).
         // Se termine en transparent : la ligne retrouve son fond de classe.
         // E-1 (#75) — le flash s'est replié de la ligne de série entière sur la
         // seule case charge : c'est elle qui a changé, la ligne ne bougeait pas.
@@ -219,7 +219,7 @@ const config: Config = {
         // l'animation, et l'image finale est leur couleur de classe — sans quoi
         // la case se creuserait d'un cran avant de revenir.
         'recalibrate-field': {
-          '0%': { backgroundColor: 'rgba(217,119,6,0.45)' },
+          '0%': { backgroundColor: 'rgba(249,115,22,0.45)' },
           '100%': { backgroundColor: '#1c1f24' },
         },
       },

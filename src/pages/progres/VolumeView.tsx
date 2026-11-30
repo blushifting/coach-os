@@ -421,7 +421,7 @@ function MuscleVolumeCard({
       className={cn(
         'flex flex-col gap-1.5 rounded-2xl border bg-anthracite-900 p-3 transition-all',
         isSelected
-          ? 'border-amber-400/60 shadow-[0_0_0_2px_rgba(252,211,77,0.18)]'
+          ? 'border-anthracite-100 shadow-[0_0_0_2px_rgba(231,233,237,0.18)]'
           : 'border-anthracite-700',
         'motion-safe:animate-reveal-up',
       )}
@@ -432,7 +432,7 @@ function MuscleVolumeCard({
         <button
           type="button"
           onClick={onSelect}
-          className="min-w-0 truncate text-left text-sm font-medium text-white hover:text-amber-200"
+          className="min-w-0 truncate text-left text-sm font-medium text-white hover:text-anthracite-200"
         >
           {muscleLabel(data.muscle)}
         </button>
@@ -469,7 +469,7 @@ const COLUMNS_HEIGHT_PX = 34;
  * Une colonne par semaine du cycle, sur l'échelle de l'écran, colorée selon la
  * semaine ; le trait horizontal = le repère du muscle (aucun sans objectif).
  * Les semaines à venir restent vides. Volontairement petit : on y lit d'un coup
- * d'œil quelle semaine a été verte et laquelle a été rouge.
+ * d'œil quelles semaines ont atteint le repère (vertes) ou non (neutres).
  */
 function WeekColumns({
   data,

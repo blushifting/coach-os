@@ -14,7 +14,9 @@ import { muscleLabel, volumeScale } from '@/lib/progress';
 import { formatSets, markLabel, VolumeBar, VOLUME_TEXT } from '@/components/VolumeBar';
 import type { RepRangeSuggestion } from '@/engine/progression';
 import { RepRangeSuggestionCard } from './RepRangeSuggestionCard';
-import { plafondTrend } from '@/lib/session-runner';
+import { forceTrend } from '@/engine/feedback';
+import { formatDecimal, formatSigned } from '@/lib/format';
+import { TREND_TEXT } from '@/lib/trend-colors';
 import type {
   PlafondChange,
   SessionMuscleVolume,
@@ -196,7 +198,7 @@ function MuscleVolumeRow({
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="min-w-0 truncate text-anthracite-200">
           {muscleLabel(data.muscle)}
-          <span className="ml-1 text-emerald-400 tabular-nums">
+          <span className="ml-1 text-emerald-500 tabular-nums">
             +{formatSetsLike(shownSets, data.sessionSets)}
           </span>
         </span>
@@ -233,12 +235,12 @@ function chargeLabelOf(catalog: Catalog | null, exerciseId: string): string {
 /**
  * Ligne d'évolution plafond pour un exo. Quatre rendus :
  *   - première calibration : "X kg · 1re mesure" (vert — on a un repère)
- *   - hausse d'au moins une rep : "X → Y kg (+Δ) ↑" (vert)
- *   - moins d'une rep d'écart : "X → Y kg →" (gris : stable)
- *   - baisse d'au moins une rep : "X → Y kg (−Δ) ↓" (ambre : avertissement)
- * Le seuil est une rep à la charge de la séance (avant :
- * 0,05 kg), plus de rouge pour une seule séance. La flèche double la couleur
- * (accessibilité). Une étoile signale un record (n° 9).
+ *   - hausse : "X → Y kg (+Δ) ↑" (vert)
+ *   - stable : "X → Y kg –" (neutre clair)
+ *   - baisse : "X → Y kg (−Δ) ↓" (orange)
+ * La tendance compare la séance, avant lissage, au Plafond d'avant
+ * (`forceTrend`). La flèche double la couleur (accessibilité). Une étoile
+ * signale un record.
  */
 function PlafondRow({
   change,
@@ -251,13 +253,7 @@ function PlafondRow({
 }) {
   const { exerciseId, oldE, newE, deltaKg, record } = change;
   const isFirst = oldE === null;
-  const trend = plafondTrend(change);
-  const toneClass =
-    trend === 'up'
-      ? 'text-emerald-400'
-      : trend === 'down'
-        ? 'text-amber-400'
-        : 'text-anthracite-300';
+  const trend = forceTrend(change.gainReps);
 
   return (
     <li
@@ -271,7 +267,7 @@ function PlafondRow({
           <span
             role="img"
             aria-label="Record"
-            className="ml-1.5 text-xs text-amber-300"
+            className="ml-1.5 text-xs text-amber-400"
             data-testid={`plafond-record-${exerciseId}`}
           >
             ★
@@ -279,18 +275,17 @@ function PlafondRow({
         )}
       </span>
       {isFirst ? (
-        <span className="shrink-0 tabular-nums text-emerald-400">
-          {newE.toFixed(1)} {chargeLabel} · 1re mesure
+        <span className={cn('shrink-0 tabular-nums', TREND_TEXT.up)}>
+          {formatDecimal(newE)}&nbsp;{chargeLabel} · 1re&nbsp;mesure
         </span>
       ) : (
-        <span className={cn('flex shrink-0 items-baseline gap-1 tabular-nums', toneClass)}>
+        <span
+          className={cn('flex shrink-0 items-baseline gap-1 tabular-nums', TREND_TEXT[trend])}
+        >
           <TrendArrow trend={trend} className="self-center text-[0.9em]" />
-          {oldE!.toFixed(1)} → {newE.toFixed(1)} {chargeLabel}
+          {formatDecimal(oldE!)} → {formatDecimal(newE)}&nbsp;{chargeLabel}
           {deltaKg !== null && Math.abs(deltaKg) >= 0.05 ? (
-            <span className="text-xs">
-              ({deltaKg > 0 ? '+' : ''}
-              {deltaKg.toFixed(1)})
-            </span>
+            <span className="text-xs">({formatSigned(deltaKg)})</span>
           ) : null}
         </span>
       )}
