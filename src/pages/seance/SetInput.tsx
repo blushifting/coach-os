@@ -21,7 +21,7 @@ interface SetInputProps {
    * Mode "Poids du corps seulement" sticky pour cet exo. Active
    * le rendu "PdC figé" (badge non éditable, load_kg verrouillé à 0) même
    * sur les exos BW_LOADED / BW_ASSISTED. La prescription arrive en outre
-   * avec load_kg=0 et reps adaptées (cf. `buildPrescription` PDC branch).
+   * avec load_kg=0 et reps adaptées (cf. `sessionTargets`).
    */
   readonly pdcOnly?: boolean;
   /**
@@ -31,13 +31,17 @@ interface SetInputProps {
    */
   readonly unilateral?: boolean;
   /**
-   * La charge de cette série vient d'être recalculée par la
-   * calibration (`recalibrateUpcomingSets`), pas par l'utilisateur. Déclenche un
-   * flash ambre : sans lui, la charge changeait en silence sous les yeux de
-   * l'utilisateur, qui n'avait aucune raison de relire une série non entamée.
+   * La charge (ou les reps) de cette série vient d'être changée par l'app, pas
+   * par l'utilisateur. Déclenche un flash ambre sur la case : sans lui, la valeur
+   * changeait en silence sous les yeux de l'utilisateur, qui n'avait aucune raison
+   * de relire une série non entamée.
    */
-  readonly recalibrated?: boolean;
+  readonly loadRecalibrated?: boolean;
+  readonly repsRecalibrated?: boolean;
 }
+
+/** Flash d'une case changée par l'app, porté par ses trois éléments (opaques). */
+const FIELD_FLASH = 'motion-safe:animate-recalibrate-field';
 
 const RPE_MIN = 6;
 const RPE_MAX = 10;
@@ -94,7 +98,8 @@ export function SetInput({
   chargeType,
   pdcOnly = false,
   unilateral = false,
-  recalibrated = false,
+  loadRecalibrated = false,
+  repsRecalibrated = false,
 }: SetInputProps) {
   // PdcOnly traite l'exo comme un BW pur (badge figé, charge=0).
   const bodyweightOnly = isBodyweightOnly(chargeType) || pdcOnly;
@@ -181,6 +186,7 @@ export function SetInput({
           min={0}
           max={99}
           disabled={disableInputs}
+          recalibrated={repsRecalibrated}
           onChange={(v) => onChange({ reps: v })}
         />
 
@@ -190,7 +196,7 @@ export function SetInput({
           bodyweightOnly={bodyweightOnly}
           chargeType={chargeType}
           disabled={disableInputs}
-          recalibrated={recalibrated}
+          recalibrated={loadRecalibrated}
           onChange={(v) => onChange({ load_kg: v })}
         />
 
@@ -255,6 +261,7 @@ interface StepperProps {
   readonly min: number;
   readonly max?: number;
   readonly disabled: boolean;
+  readonly recalibrated: boolean;
   readonly onChange: (v: number | null) => void;
 }
 
@@ -266,8 +273,11 @@ function Stepper({
   min,
   max,
   disabled,
+  recalibrated,
   onChange,
 }: StepperProps) {
+  const flash = recalibrated ? FIELD_FLASH : undefined;
+
   function clamp(v: number): number {
     if (Number.isNaN(v)) return min;
     if (v < min) return min;
@@ -296,7 +306,10 @@ function Stepper({
           aria-label={`Diminuer ${label}`}
           disabled={disabled || isAtMin}
           onClick={() => bump(-step)}
-          className="flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-500"
+          className={cn(
+            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-500',
+            flash,
+          )}
         >
           −
         </button>
@@ -322,7 +335,10 @@ function Stepper({
             }
             onChange(clamp(parsed));
           }}
-          className="min-w-0 flex-1 border-x border-anthracite-700 bg-anthracite-800 px-1 text-center text-sm font-semibold tabular-nums text-white outline-none transition focus:border-sang-700/50 disabled:opacity-60"
+          className={cn(
+            'min-w-0 flex-1 border-x border-anthracite-700 bg-anthracite-800 px-1 text-center text-sm font-semibold tabular-nums text-white outline-none transition focus:border-sang-700/50 disabled:opacity-60',
+            flash,
+          )}
         />
         <button
           type="button"
@@ -330,7 +346,10 @@ function Stepper({
           aria-label={`Augmenter ${label}`}
           disabled={disabled || isAtMax}
           onClick={() => bump(step)}
-          className="flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-500"
+          className={cn(
+            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-500',
+            flash,
+          )}
         >
           +
         </button>
@@ -349,7 +368,6 @@ interface LoadFieldProps {
   readonly bodyweightOnly: boolean;
   readonly chargeType?: ChargeType;
   readonly disabled: boolean;
-  /** Charge réécrite par la calibration : flash ambre sur la case. */
   readonly recalibrated?: boolean;
   readonly onChange: (v: number | null) => void;
 }
@@ -430,10 +448,7 @@ function KgStepper({
 
   const displayValue = value === null ? '' : String(value);
   const isAtMin = value !== null && value <= 0;
-  // Le flash de calibration se joue ici, sur la case charge (les
-  // trois éléments sont opaques, ils portent donc l'animation chacun) et non
-  // plus sur toute la ligne de série.
-  const flash = recalibrated ? 'motion-safe:animate-recalibrate-field' : undefined;
+  const flash = recalibrated ? FIELD_FLASH : undefined;
 
   return (
     <div className="flex h-11 items-stretch overflow-hidden rounded border border-anthracite-700">

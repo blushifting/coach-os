@@ -10,8 +10,7 @@
  *
  * Choix du rejeu :
  *  - même règle que l'enregistrement d'une séance (`recordFeedback`) : première
- *    mesure sans lissage, séance trop facile qui ne fait que monter, semaine de
- *    récupération qui ne fait que monter ;
+ *    mesure sans lissage, séance trop facile qui ne fait que monter ;
  *  - un Plafond saisi à la main (« Je connais mon plafond ») reste un point
  *    d'ancrage à sa date ;
  *  - les anciennes remises à zéro (changement d'objectif, avant la 2.3.1) ne
@@ -26,7 +25,6 @@ import type { Catalog } from './catalog';
 import { updateE1rmForExercise } from './feedback';
 import type { SessionFeedback, SetFeedback, UserState } from './models';
 import { e1rmObserved, effectiveLoadForE1rm, slopeFor } from './prescription';
-import { DELOAD_WEEK_IN_CYCLE } from './volume';
 
 export interface ReplayFeedbackRow {
   readonly seance_date: string;
@@ -47,7 +45,6 @@ export interface ReplayCycle {
   readonly cycle_index: number;
   /** Présent = cycle clos. */
   readonly review: {
-    readonly recovery_taken?: boolean;
     readonly plafonds_progression: Readonly<Record<string, number>>;
   } | null;
 }
@@ -61,21 +58,6 @@ export interface ReplayResult {
   readonly plafondsProgression: Record<number, Record<string, number>>;
 }
 
-/** La séance tombe-t-elle dans une semaine de récupération prise ? */
-function isRecoveryWeek(
-  row: ReplayFeedbackRow,
-  cycles: ReadonlyMap<number, ReplayCycle>,
-  state: UserState,
-): boolean {
-  if (row.week_in_cycle !== DELOAD_WEEK_IN_CYCLE) return false;
-  const review = cycles.get(row.cycle_index)?.review ?? null;
-  // Cycle en cours : la décision est dans l'état.
-  if (review === null) return state.deload_decision === 'accepted';
-  // Cycle clos avant la 2.3.2 (décision non archivée) : on suppose la
-  // récupération prise. Le cas inverse ne perd qu'une éventuelle baisse.
-  return review.recovery_taken ?? true;
-}
-
 export function replayPlafonds(args: {
   state: UserState;
   catalog: Catalog;
@@ -84,7 +66,6 @@ export function replayPlafonds(args: {
   cycles: readonly ReplayCycle[];
 }): ReplayResult {
   const { state, catalog, feedbacks, snapshots, cycles } = args;
-  const cycleById = new Map(cycles.map((c) => [c.cycle_index, c]));
   const bw = state.profile.bodyweight_kg;
 
   // Séances dans l'ordre (tri stable : deux séances le même jour gardent leur ordre).
@@ -130,7 +111,6 @@ export function replayPlafonds(args: {
 
   for (const row of rows) {
     applyAnchorsUpTo(row.seance_date);
-    const recovery = isRecoveryWeek(row, cycleById, state);
     const byEx = new Map<string, SetFeedback[]>();
     for (const s of row.feedback.sets) {
       if (!replayed.has(s.exercise_id)) continue;
@@ -155,8 +135,7 @@ export function replayPlafonds(args: {
         }
       }
       const update = updateE1rmForExercise(scratch, ex, sets, {
-        skipEma: !calibrated.has(exId) && !recovery,
-        ratchetUpOnly: recovery,
+        skipEma: !calibrated.has(exId),
       });
       if (update !== null && update.definitive) {
         calibrated.add(exId);

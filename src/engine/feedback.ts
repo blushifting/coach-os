@@ -108,18 +108,6 @@ export interface UpdateE1rmOptions {
    * Défaut : `false` (comportement EMA standard, séances ≥ 2 d'un exo).
    */
   readonly skipEma?: boolean;
-
-  /**
-   * Semaine de RÉCUPÉRATION : la séance ne peut que faire MONTER le
-   * plafond, jamais le baisser. On travaille volontairement plus léger, donc une
-   * agrégation Epley plus basse ne mesure rien ; mais si l'user charge quand même
-   * et bat son plafond, c'est un vrai progrès qu'on doit enregistrer (snapshot →
-   * courbe Force) et afficher au bilan. Remplace l'ancien « on saute tout ».
-   * La montée passe par le même lissage qu'une séance normale.
-   *
-   * Exo jamais mesuré → aucune mise à jour (une semaine allégée ne calibre pas).
-   */
-  readonly ratchetUpOnly?: boolean;
 }
 
 /**
@@ -176,20 +164,6 @@ export function updateE1rmForExercise(
 
   // Bootstrap si vide : on pose old = e1rmAgg.
   const old = state.e1rm[exercise.id] ?? e1rmAgg;
-
-  // Récupération : le Plafond ne peut que monter. La mise à jour n'est
-  // « définitive » (⇒ snapshot ⇒ point sur la courbe Force) que si le plafond a
-  // réellement monté sur une série informative. Dump 2.4, étape 5 — la montée est
-  // lissée comme en semaine normale : adoptée telle quelle, elle faisait sauter la
-  // courbe (+0,9 kg en une séance sur l'élévation latérale d'Azur).
-  if (options.ratchetUpOnly) {
-    const known = state.e1rm[exercise.id];
-    if (known === undefined) return null;
-    const nextUp =
-      definitive && e1rmAgg > known ? smoothed(e1rmAgg, known) : known;
-    state.e1rm[exercise.id] = nextUp;
-    return { old: known, next: nextUp, definitive: nextUp > known };
-  }
 
   let next: number;
   if (!definitive) {

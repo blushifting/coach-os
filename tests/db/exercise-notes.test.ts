@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { deserializeUserState, serializeUserState } from '@/db/serialize';
-import { Level, makeProfile, makeUserState, Sex } from '@/engine/models';
+import { Level, makeProfile, makeUserState } from '@/engine/models';
 
 // Dump 2.4, n° 14 — note libre par exercice.
 describe('notes sur les exercices', () => {
   function state() {
     return makeUserState(
       makeProfile({
-        sex: Sex.HOMME,
-        age: 30,
         level: Level.INTERMEDIAIRE,
         sessions_per_week: 3,
         bodyweight_kg: 70,

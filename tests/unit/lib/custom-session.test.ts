@@ -4,12 +4,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { DayTemplate, SessionFeedback, SessionPlan } from '@/engine/models';
-import {
-  defaultProgressionForDay,
-  favoritesFirst,
-  musclesTrainedOn,
-} from '@/lib/custom-session';
+import type { SessionFeedback, SessionPlan } from '@/engine/models';
+import { favoritesFirst, musclesTrainedOn } from '@/lib/custom-session';
 
 describe('favoritesFirst', () => {
   it('remonte les favoris en tête, ordre interne préservé', () => {
@@ -27,43 +23,6 @@ describe('favoritesFirst', () => {
     const out = favoritesFirst(list, new Set());
     expect(out.map((x) => x.id)).toEqual(['a', 'b']);
     expect(out).not.toBe(list);
-  });
-});
-
-describe('defaultProgressionForDay', () => {
-  it('5 semaines par défaut (déload léger en dernière), sans voisin', () => {
-    expect(defaultProgressionForDay(undefined, 3)).toEqual([3, 3, 3, 3, 2]);
-  });
-
-  it('calque la longueur de progression d’un exo voisin du jour', () => {
-    const day = {
-      day_index: 0,
-      label: 'A',
-      target_muscles_focus: [],
-      exercises: [
-        {
-          exercise_id: 'x',
-          base_sets: 3,
-          progression: [3, 3, 4, 4],
-          role: null,
-          intensity_scheme: null,
-          progression_rule: null,
-        },
-      ],
-    } as DayTemplate;
-    const prog = defaultProgressionForDay(day, 3);
-    expect(prog).toHaveLength(4);
-    expect(prog[prog.length - 1]).toBe(2); // round(3 * 0.6) = 2
-  });
-
-  it('#73 A-2 — récup : jamais moins de 2 séries (2 → 2, pas 1)', () => {
-    const prog = defaultProgressionForDay(undefined, 2);
-    expect(prog[prog.length - 1]).toBe(2); // round(2 * 0.6) = 1, planché à 2
-  });
-
-  it('#73 A-2 — un exo à 1 série ne gagne pas de série en récup', () => {
-    const prog = defaultProgressionForDay(undefined, 1);
-    expect(prog[prog.length - 1]).toBe(1);
   });
 });
 

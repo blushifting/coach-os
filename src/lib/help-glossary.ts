@@ -2,7 +2,6 @@ export type HelpTopic =
   | 'plafond'
   | 'reserve'
   | 'cycle'
-  | 'deload'
   | 'poly'
   | 'iso'
   | 'etire'
@@ -37,21 +36,13 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
       "L'échelle : 4+ = encore facile, 3 = confortable, " +
       "2 = dur mais gérable, 1 = à la limite, " +
       "échec = plus aucune rep possible. " +
-      "Kotsh s'en sert pour ajuster ta charge à la séance suivante : " +
-      "plus tu es honnête, mieux il calibre. " +
+      "Kotsh s'en sert pour mesurer ton Plafond : " +
+      "plus tu es honnête, plus la mesure est juste. " +
       "(Aussi appelé RIR ou RPE dans la littérature.)",
   },
   cycle: {
     title: 'Cycle',
-    body: "Bloc de 4 semaines de progression + 1 semaine où Kotsh peut te proposer une récupération. Au bout de chaque cycle, tu fais le bilan.",
-  },
-  deload: {
-    title: 'Récupération (semaine allégée)',
-    body:
-      "En fin de cycle, si tu as bien suivi tes séances, Kotsh te propose une semaine allégée : moitié moins de séries et au moins 4 reps en réserve (rien de poussé). " +
-      "Sert à faire redescendre la fatigue accumulée sans perdre les gains. " +
-      "C'est volontairement facile — l'objectif est de récupérer pour repartir frais au cycle suivant. " +
-      "(Aussi appelée « déload » dans le jargon muscu.)",
+    body: "Période de 5 semaines, avec le même programme chaque semaine. À la fin, tu fais le bilan.",
   },
   poly: {
     title: 'Polyarticulaire',
@@ -79,7 +70,7 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
   },
   vsSem1: {
     title: 'Progression intra-cycle',
-    body: "Comparaison de la charge actuelle avec celle de la semaine 1 du cycle en cours. Mesure la progression nette sur le cycle, avant la semaine de récupération.",
+    body: "Comparaison de la charge actuelle avec celle de la semaine 1 du cycle en cours. Mesure la progression nette sur le cycle.",
   },
   prDuJour: {
     title: 'Record personnel',
@@ -89,8 +80,7 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
     title: 'Assiduité',
     body:
       "Pourcentage de séances effectivement faites sur les séances planifiées du cycle (5 semaines). " +
-      "Plus ton assiduité est haute, plus les ajustements de Kotsh (charges, volume, récupération) reflètent ta réalité — " +
-      "et plus tu progresses. C'est l'indicateur le plus simple pour suivre ta régularité.",
+      "C'est l'indicateur le plus simple pour suivre ta régularité.",
   },
   echec: {
     title: 'Échec',

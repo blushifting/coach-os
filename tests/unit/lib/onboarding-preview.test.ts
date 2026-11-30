@@ -3,7 +3,7 @@
  *
  * On vérifie que la preview est purement en mémoire, que le récap volume
  * accumule par muscle primaire, et que les remplacements de variantes
- * préservent les champs non touchés (`base_sets`, `progression`, etc.).
+ * préservent les champs non touchés (`base_sets`, `role`, etc.).
  */
 
 import { describe, expect, it } from 'vitest';
@@ -101,7 +101,6 @@ function makeDay(label: string, exercises: Array<{ id: string; sets: number }>):
     exercises: exercises.map((e) => ({
       exercise_id: e.id,
       base_sets: e.sets,
-      progression: [],
       role: null,
       intensity_scheme: null,
       progression_rule: null,

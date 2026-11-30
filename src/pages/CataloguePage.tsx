@@ -69,11 +69,8 @@ export default function CataloguePage() {
 
   // Conv #21bis — Plafond affiché = `state.e1rm[id]`, la dernière valeur
   // calculée par le moteur (EMA des mesures fiables). Aligné avec le
-  // dernier point de la courbe Force, qui correspond au snapshot inséré
-  // au moment de la dernière séance non-déload (= state.e1rm de l'époque).
-  // Les semaines de déload (S5) n'updatent plus state.e1rm côté engine —
-  // cf. `recordFeedback`. Donc une séance de déload ne crée plus d'écart
-  // visible entre les deux vues.
+  // dernier point de la courbe Force, qui correspond au snapshot de la dernière
+  // séance mesurée.
   const e1rmMap: Readonly<Record<string, number>> = userState?.e1rm ?? {};
 
   // Contexte pour les filtres "habituels" / "avec plafond mesuré".

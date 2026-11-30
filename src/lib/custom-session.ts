@@ -4,7 +4,7 @@
  * séance libre se compose à partir des exercices favoris.
  */
 
-import type { DayTemplate, SessionFeedback, SessionPlan } from '@/engine/models';
+import type { SessionFeedback, SessionPlan } from '@/engine/models';
 
 /**
  * Tri stable « favoris d'abord » (G4) : les exos favoris remontent en tête,
@@ -28,26 +28,6 @@ export function favoritesFirst<T extends { readonly id: string }>(
 export interface CustomSlot {
   readonly exerciseId: string;
   readonly nSets: number;
-}
-
-/**
- * Progression par défaut d'un exo ajouté manuellement à un
- * jour de cycle (G3). On calque la longueur de la progression d'un exo voisin
- * du jour (sinon 5 semaines), base = `nSets`, dernière semaine = déload léger
- * (~60 %). `generateSession` lit `progression[weekIdx]` pour le nb de séries.
- */
-export function defaultProgressionForDay(
-  day: DayTemplate | undefined,
-  nSets: number,
-): number[] {
-  const sibling = day?.exercises[0]?.progression;
-  const len = sibling !== undefined && sibling.length > 0 ? sibling.length : 5;
-  const out = Array.from({ length: len }, () => nSets);
-  // Plancher de 2 séries en récupération, comme `cycleSetProgression`
-  // (un exo à 2 ou 3 séries tombait à 1). Borné par `nSets` : un exo à 1 série
-  // reste à 1.
-  out[len - 1] = Math.min(nSets, Math.max(2, Math.round(nSets * 0.6)));
-  return out;
 }
 
 /**

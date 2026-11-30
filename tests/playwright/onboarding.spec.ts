@@ -26,8 +26,10 @@ test('parcours custom : préset → récap auto-fillé → /programme', async ({
   await page.goto('onboarding');
   await expect(page.getByTestId('onboarding-page')).toHaveAttribute('data-step', '1');
 
-  // Step 1 — défaut (sexe homme, etc.).
-  await page.getByTestId('sex-homme').click();
+  // Step 1 — défauts : le poids, plus ni sexe ni âge.
+  await expect(page.getByText('Poids', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sexe', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Âge', { exact: true })).toHaveCount(0);
   await page.getByTestId('btn-next').click();
   await expect(page.getByTestId('onboarding-page')).toHaveAttribute('data-step', '2');
 

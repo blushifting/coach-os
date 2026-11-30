@@ -1,14 +1,10 @@
 /**
- * Sheet d'édition du profil (sexe / âge / poids).
+ * Sheet d'édition du profil (poids, marque des machines). Le reste du profil
+ * (séances par semaine, durée, préférence de matériel) se règle dans
+ * « Priorités & programme » et n'est pas touché ici (`applyProfileDraft`).
  *
- * Simplifié : niveau et équipement retirés (cf. Step1Profile
- * onboarding). Le niveau était sujet à auto-déclaration imprécise et est
- * désormais auto-calibré cycle après cycle ; l'équipement est révélé
- * implicitement par les choix de variantes côté programme co-construit.
- *
- * Validation à la sauvegarde : `buildProfileFromDraft` qui appelle `makeProfile`
- * — toutes les bornes (âge 14-100, poids > 0) sont vérifiées.
- * En cas d'erreur, on affiche un message inline et on garde la sheet ouverte.
+ * En cas de valeur invalide (`makeProfile`), on affiche un message et on garde la
+ * sheet ouverte.
  */
 
 import { useState } from 'react';
@@ -16,28 +12,28 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
-import { GymBrand, Sex, type Profile } from '@/engine/models';
-import { cn } from '@/lib/cn';
+import type { GymBrand, Profile } from '@/engine/models';
 import { GYM_BRAND_LABEL_FR } from '@/lib/catalog-filter';
 import {
-  buildProfileFromDraft,
+  applyProfileDraft,
+  profileDraftOf,
   type ProfileDraft,
 } from '@/lib/profile-edit';
 
 interface EditProfileSheetProps {
   readonly open: boolean;
-  readonly initial: ProfileDraft;
+  readonly profile: Profile;
   readonly onClose: () => void;
   readonly onSave: (profile: Profile) => Promise<void> | void;
 }
 
 export function EditProfileSheet({
   open,
-  initial,
+  profile,
   onClose,
   onSave,
 }: EditProfileSheetProps) {
-  const [draft, setDraft] = useState<ProfileDraft>(initial);
+  const [draft, setDraft] = useState<ProfileDraft>(() => profileDraftOf(profile));
   const [error, setError] = useState<string | null>(null);
 
   // Réinitialise quand on ouvre (recharge depuis l'état courant)
@@ -45,7 +41,7 @@ export function EditProfileSheet({
   if (open !== seenOpen) {
     setSeenOpen(open);
     if (open) {
-      setDraft(initial);
+      setDraft(profileDraftOf(profile));
       setError(null);
     }
   }
@@ -56,8 +52,7 @@ export function EditProfileSheet({
 
   async function save() {
     try {
-      const profile = buildProfileFromDraft(draft);
-      await onSave(profile);
+      await onSave(applyProfileDraft(profile, draft));
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -68,35 +63,6 @@ export function EditProfileSheet({
     <Sheet open={open} onClose={onClose} title="Modifier mon profil">
       <div className="max-h-[75dvh] overflow-y-auto pr-1">
         <div className="flex flex-col gap-4">
-          <Card>
-            <div className="mb-3 text-sm font-medium text-white">Sexe</div>
-            <div className="flex gap-2" role="radiogroup" aria-label="Sexe">
-              <ChipRadio
-                label="Homme"
-                selected={draft.sex === Sex.HOMME}
-                onClick={() => patch({ sex: Sex.HOMME })}
-                testId="profil-sex-homme"
-              />
-              <ChipRadio
-                label="Femme"
-                selected={draft.sex === Sex.FEMME}
-                onClick={() => patch({ sex: Sex.FEMME })}
-                testId="profil-sex-femme"
-              />
-            </div>
-          </Card>
-
-          <Card>
-            <div className="mb-3 text-sm font-medium text-white">Âge</div>
-            <Stepper
-              value={draft.age}
-              onChange={(v) => patch({ age: v })}
-              min={14}
-              max={100}
-              suffix=" ans"
-            />
-          </Card>
-
           <Card>
             <div className="mb-3 text-sm font-medium text-white">Poids</div>
             <Stepper
@@ -162,32 +128,5 @@ export function EditProfileSheet({
         </div>
       </div>
     </Sheet>
-  );
-}
-
-interface ChipRadioProps {
-  readonly label: string;
-  readonly selected: boolean;
-  readonly onClick: () => void;
-  readonly testId?: string;
-}
-
-function ChipRadio({ label, selected, onClick, testId }: ChipRadioProps) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      data-testid={testId}
-      onClick={onClick}
-      className={cn(
-        'flex-1 rounded-xl border px-3 py-2 text-sm font-medium transition',
-        selected
-          ? 'border-sang-600 bg-sang-900/30 text-white'
-          : 'border-anthracite-700 bg-anthracite-900 text-anthracite-300 hover:text-white',
-      )}
-    >
-      {label}
-    </button>
   );
 }

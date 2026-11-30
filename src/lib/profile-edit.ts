@@ -3,10 +3,10 @@
  *
  * Convertit `UserState` ↔ drafts d'édition. Pas de side-effect, testable isolément.
  *
- * - `profileDraftFromState` : `UserState` → état des inputs de l'éditeur profil.
+ * - `profileDraftOf`        : `Profile` → état des inputs de l'éditeur profil.
  * - `goalsDraftFromState`   : `UserState` → muscles à développer (dans l'ordre
  *   de leur rang) et muscles à entretenir.
- * - `buildProfileFromDraft` : reconstruit un `Profile` valide depuis le draft.
+ * - `applyProfileDraft`     : `Profile` modifié, les autres réglages gardés.
  *
  * Les intentions se modifient par le parcours d'onboarding (redémarrage
  * partiel), pas ici.
@@ -16,19 +16,12 @@ import {
   GymBrand,
   MuscleIntention,
   makeProfile,
-  type Level,
   type Profile,
-  type Sex,
   type UserState,
 } from '@/engine/models';
 
 export interface ProfileDraft {
-  readonly sex: Sex;
-  readonly age: number;
   readonly bodyweightKg: number;
-  readonly level: Level;
-  readonly sessionsPerWeek: number;
-  readonly equipment: ReadonlySet<string>;
   /** Marque salle (libellés exos). Default NONE. */
   readonly gymBrand: GymBrand;
 }
@@ -44,15 +37,10 @@ export interface GoalsDraft {
 // UserState → drafts
 // =============================================================================
 
-export function profileDraftFromState(state: UserState): ProfileDraft {
+export function profileDraftOf(profile: Profile): ProfileDraft {
   return {
-    sex: state.profile.sex,
-    age: state.profile.age,
-    bodyweightKg: state.profile.bodyweight_kg,
-    level: state.profile.level,
-    sessionsPerWeek: state.profile.sessions_per_week,
-    equipment: new Set(state.profile.available_equip),
-    gymBrand: state.profile.gym_brand ?? GymBrand.NONE,
+    bodyweightKg: profile.bodyweight_kg,
+    gymBrand: profile.gym_brand ?? GymBrand.NONE,
   };
 }
 
@@ -72,14 +60,14 @@ export function goalsDraftFromState(state: UserState): GoalsDraft {
 // Drafts → entités moteur
 // =============================================================================
 
-export function buildProfileFromDraft(draft: ProfileDraft): Profile {
+/**
+ * Profil modifié. Part du profil actuel : ce que la feuille ne montre pas (durée
+ * des séances, préférence de matériel…) ne doit pas s'effacer.
+ */
+export function applyProfileDraft(profile: Profile, draft: ProfileDraft): Profile {
   return makeProfile({
-    sex: draft.sex,
-    age: draft.age,
-    level: draft.level,
-    sessions_per_week: draft.sessionsPerWeek,
+    ...profile,
     bodyweight_kg: draft.bodyweightKg,
-    available_equip: draft.equipment,
     gym_brand: draft.gymBrand,
   });
 }

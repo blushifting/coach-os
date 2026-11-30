@@ -34,8 +34,9 @@ import type {
  * Tout le reste de UserState est déjà JSON-sérialisable.
  */
 export interface SerializedProfile {
-  sex: string;
-  age: number;
+  /** Sexe et âge, supprimés en 2.5.5 : présents sur les anciens blobs, ignorés. */
+  sex?: string;
+  age?: number;
   level: string;
   /** Objectif global, supprimé en 2.4 : présent sur les anciens blobs, ignoré. */
   objective?: string;
@@ -83,7 +84,7 @@ export interface SerializedUserState {
   favorite_exercise_ids?: string[];
   /** Compteur d'ajouts ad-hoc/variante par exo (prompt favoris à 3). Absent sur anciens blobs. */
   exercise_pick_counts?: Record<string, number>;
-  /** Décision déload opt-in du cycle courant. Absent sur anciens blobs (default null). */
+  /** Récupération, supprimée en 2.5.5 : présente sur les anciens blobs, ignorée. */
   deload_decision?: 'accepted' | 'declined' | null;
   /** Version du calcul des Plafonds. Absent sur anciens blobs (= 1, à recalculer). */
   plafond_model?: number;

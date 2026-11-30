@@ -2,7 +2,7 @@
  * Orchestrateur du wizard d'onboarding (refonte Conv #28).
  *
  * Flow unifié 4 étapes pour les deux modes :
- *   1. Profil (sexe / âge / poids)
+ *   1. Profil (poids, marque des machines)
  *   2. Muscles + objectif par muscle (pinceau) — l'ancienne étape Équilibre
  *      R1-R4 est remplacée par une popin au passage à l'étape suivante :
  *      « Ajouter ces muscles » (défaut) / « Continuer sans » (refusable).
@@ -45,7 +45,6 @@ import {
   type OnboardingDraft,
 } from '@/lib/onboarding-state';
 import { buildEmptyManualPlan } from '@/lib/manual-plan';
-import { defaultProgressionForDay } from '@/lib/custom-session';
 import {
   applyChosenVariantsToSkeleton,
   autoFillSkeletonDefaults,
@@ -533,7 +532,6 @@ export default function OnboardingPage() {
                   makePlannedExercise({
                     exercise_id: exId,
                     base_sets: 3,
-                    progression: defaultProgressionForDay(d, 3),
                   }),
                 );
               })
@@ -554,7 +552,6 @@ export default function OnboardingPage() {
                 const slot = d.exercises[si];
                 if (slot === undefined) return;
                 slot.base_sets = n;
-                slot.progression = defaultProgressionForDay(d, n);
               })
             }
           />

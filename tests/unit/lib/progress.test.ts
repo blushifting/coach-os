@@ -33,7 +33,6 @@ import { MuscleIntention,
   ChargeType,
   ExType,
   Pattern,
-  Sex,
   SuggestedAction,
   exerciseFromDict } from '@/engine/models';
 
@@ -78,8 +77,6 @@ function makeCatalog(): Catalog {
 function makeState(overrides: Partial<UserState> = {}): UserState {
   return {
     profile: {
-      sex: Sex.HOMME,
-      age: 30,
       level: 'intermediaire' as Level,
       sessions_per_week: 4,
       bodyweight_kg: 75,
@@ -628,7 +625,7 @@ describe('computeCycleVolume', () => {
   // Cycle commencé le lundi 5 janvier 2026 : semaines du lundi au dimanche.
   const START = '2026-01-05';
   const musclesOf = buildMusclesOf(makeCatalog());
-  /** 10 séries de développé par semaine 1 à 4, 5 en semaine 5 (récupération). */
+  /** 10 séries de développé par semaine 1 à 4, 5 en semaine 5. */
   const fullCycle = [
     makeFb('2026-01-06', [{ exercise_id: 'bp', n: 10 }]),
     makeFb('2026-01-13', [{ exercise_id: 'bp', n: 10 }]),
@@ -636,40 +633,24 @@ describe('computeCycleVolume', () => {
     makeFb('2026-01-27', [{ exercise_id: 'bp', n: 10 }]),
     makeFb('2026-02-03', [{ exercise_id: 'bp', n: 5 }]),
   ];
-  const closed = (recoveryTaken: boolean | null) =>
+  const closed = () =>
     computeCycleVolume(
       makeState(),
       fullCycle,
       musclesOf,
-      { cycleIndex: 1, startDate: START, endDate: '2026-02-09', recoveryTaken },
+      { cycleIndex: 1, startDate: START, endDate: '2026-02-09' },
       '2026-02-20',
     );
   const pec = (v: ReturnType<typeof closed>) => v.muscles.find((m) => m.muscle === 'pectoraux')!;
 
-  it('toutes les séances faites, récupération prise → pile sur le repère moyen', () => {
-    const v = closed(true);
+  it('la semaine 5 compte comme les autres, avec le même repère', () => {
+    const v = closed();
     expect(v.weeks).toHaveLength(5);
-    expect(v.weeks[4]!.recovery).toBe(true);
     expect(v.countedWeeks).toEqual([1, 2, 3, 4, 5]);
     expect(pec(v).perWeek).toEqual([10, 10, 10, 10, 5]);
-    expect(pec(v).markPerWeek).toEqual([10, 10, 10, 10, 5]);
-    expect(pec(v).average).toBe(9);
-    expect(pec(v).averageMark).toBe(9); // (4 × 10 + 5) ÷ 5
-    expect(pec(v).averageStatus).toBe('ok');
-  });
-
-  it('récupération refusée → la semaine 5 compte comme une semaine normale', () => {
-    const v = closed(false);
-    expect(pec(v).averageMark).toBe(10);
-    expect(pec(v).averageStatus).toBe('sous_repere'); // 45 ÷ 5 = 9 < 10
-  });
-
-  it('récupération inconnue (cycle ancien) → la semaine 5 reste hors moyenne', () => {
-    const v = closed(null);
-    expect(v.countedWeeks).toEqual([1, 2, 3, 4]);
-    expect(pec(v).average).toBe(10);
-    expect(pec(v).averageMark).toBe(10);
-    expect(pec(v).averageStatus).toBe('ok');
+    expect(pec(v).mark).toBe(10);
+    expect(pec(v).average).toBe(9); // 45 ÷ 5
+    expect(pec(v).averageStatus).toBe('sous_repere');
   });
 
   it('cycle clos plus tôt → seules les semaines écoulées comptent', () => {
@@ -677,7 +658,7 @@ describe('computeCycleVolume', () => {
       makeState(),
       fullCycle.slice(0, 2),
       musclesOf,
-      { cycleIndex: 1, startDate: START, endDate: '2026-01-15', recoveryTaken: false },
+      { cycleIndex: 1, startDate: START, endDate: '2026-01-15' },
       '2026-02-20',
     );
     expect(v.weeks).toHaveLength(2);
@@ -689,7 +670,7 @@ describe('computeCycleVolume', () => {
       makeState(),
       fullCycle.slice(0, 3),
       musclesOf,
-      { cycleIndex: 1, startDate: START, endDate: null, recoveryTaken: false },
+      { cycleIndex: 1, startDate: START, endDate: null },
       '2026-01-21', // semaine 3
     );
     expect(v.weeks).toHaveLength(5);
@@ -703,7 +684,7 @@ describe('computeCycleVolume', () => {
       makeState(),
       [...fullCycle, makeFb('2026-02-10', [{ exercise_id: 'bp', n: 10 }])],
       musclesOf,
-      { cycleIndex: 1, startDate: START, endDate: null, recoveryTaken: true },
+      { cycleIndex: 1, startDate: START, endDate: null },
       '2026-02-11',
     );
     expect(v.weeks).toHaveLength(6);
@@ -722,12 +703,9 @@ describe('computeCycleVolume', () => {
     /** Moyennes lues le jour `today`, avant puis après une clôture ce jour-là. */
     function beforeAndAfter(feedbacks: FeedbackRow[], today: string) {
       const day = new Date(`${today}T12:00:00`);
-      const open = makeState({ current_cycle_plan: plan, deload_decision: 'declined' });
+      const open = makeState({ current_cycle_plan: plan });
       const openRow = makeCycleRow(1, START, null, null);
-      const review = {
-        ...makeReview({ cycle_index: 1, plafonds: {}, volume_total_kg: 0 }),
-        recovery_taken: false,
-      };
+      const review = makeReview({ cycle_index: 1, plafonds: {}, volume_total_kg: 0 });
       const closedRows = [
         makeCycleRow(1, START, today, review),
         makeCycleRow(2, today, null, null),
@@ -766,7 +744,7 @@ describe('computeCycleVolume', () => {
       expect(before.countedWeeks).toEqual(weeks);
       expect(after.countedWeeks).toEqual(weeks);
       expect(pec(before).average).toBe(pec(after).average);
-      expect(pec(before).averageMark).toBe(pec(after).averageMark);
+      expect(pec(before).mark).toBe(pec(after).mark);
     });
 
     it('cycle pas encore fini : la semaine entamée reste hors de la moyenne', () => {
@@ -783,10 +761,10 @@ describe('computeCycleVolume', () => {
   });
 
   it('un muscle sans objectif est compté, sans repère', () => {
-    const v = closed(true);
+    const v = closed();
     const tri = v.muscles.find((m) => m.muscle === 'triceps')!; // synergiste du bp
     expect(tri.intention).toBeNull();
-    expect(tri.averageMark).toBeNull();
+    expect(tri.mark).toBeNull();
     expect(tri.average).toBe(4.5);
     expect(tri.averageStatus).toBe('sans_objectif');
   });
@@ -797,7 +775,7 @@ describe('computeCycleVolume', () => {
       makeState(),
       [...fullCycle, other],
       musclesOf,
-      { cycleIndex: 1, startDate: START, endDate: '2026-02-09', recoveryTaken: true },
+      { cycleIndex: 1, startDate: START, endDate: '2026-02-09' },
       '2026-02-20',
     );
     expect(pec(v).perWeek[0]).toBe(10);

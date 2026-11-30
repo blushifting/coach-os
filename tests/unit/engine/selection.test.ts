@@ -10,7 +10,7 @@ import { Catalog } from '@/engine/catalog';
 import {
   candidatesForMuscle,
 } from '@/engine/selection';
-import { ExType, Level,  Sex, makeProfile } from '@/engine/models';
+import { ExType, Level,  makeProfile } from '@/engine/models';
 
 import { profileIntermediaireH } from './_helpers';
 
@@ -26,8 +26,6 @@ describe('candidatesForMuscle', () => {
 
   it('équipement haltère + bancs seulement → bench_bb exclu', () => {
     const p = makeProfile({
-      sex: Sex.HOMME,
-      age: 30,
       level: Level.INTERMEDIAIRE,
       sessions_per_week: 3,
       bodyweight_kg: 80,

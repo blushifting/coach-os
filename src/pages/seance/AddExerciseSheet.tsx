@@ -4,7 +4,7 @@
  * Liste les exos du catalog (défauts + customs), recherche fuzzy par nom_fr
  * et synonymes. L'user tape, choisit le nombre de séries (3 par défaut), et
  * l'app appelle `engine.addExerciseToCurrentSession` qui pose une prescription
- * via `buildPrescription`.
+ * via `buildPrescriptions`.
  *
  * UX volontairement plus light que `CataloguePage` (pas de filtres avancés,
  * pas de carte détaillée) — on est en plein milieu d'une séance, le user

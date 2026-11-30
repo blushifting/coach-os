@@ -76,11 +76,10 @@ const samePosition = (a: Position, b: Position): boolean =>
 /** Séries, repère et statut d'un muscle à une position. */
 function readAt(m: MuscleCycleVolume, week: number | 'moyenne') {
   if (week === 'moyenne') {
-    return { sets: m.average, mark: m.averageMark, status: m.averageStatus };
+    return { sets: m.average, mark: m.mark, status: m.averageStatus };
   }
   const sets = m.perWeek[week - 1] ?? 0;
-  const mark = m.markPerWeek[week - 1] ?? null;
-  return { sets, mark, status: classifyVolume(sets, mark) };
+  return { sets, mark: m.mark, status: classifyVolume(sets, m.mark) };
 }
 
 function formatDay(key: string): string {
@@ -308,12 +307,10 @@ function WeekNavigator({
   let subtitle: string;
   if (week === null) {
     const n = cycle.countedWeeks.length;
-    const hasRecovery = cycle.weeks.some((w) => w.recovery && cycle.countedWeeks.includes(w.week));
     title = `Moyenne du cycle ${cycle.cycleIndex}`;
-    subtitle =
-      `${n} semaine${n > 1 ? 's' : ''}` + (hasRecovery ? ', récupération comprise' : '');
+    subtitle = `${n} semaine${n > 1 ? 's' : ''}`;
   } else {
-    title = week.recovery ? `Semaine ${week.week} · récupération` : `Semaine ${week.week}`;
+    title = `Semaine ${week.week}`;
     const end = new Date(parseDateKey(week.start).getTime() + 6 * 86_400_000);
     subtitle =
       `du ${formatDay(week.start)} au ${end.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}` +
@@ -487,21 +484,20 @@ function WeekColumns({
   readonly scale: number;
   readonly onPick: (week: number) => void;
 }) {
-  const weeklyMark = data.markPerWeek.find((m, i) => m !== null && !cycle.weeks[i]!.recovery) ?? null;
   const px = (v: number): number => Math.min(COLUMNS_HEIGHT_PX, (v / scale) * COLUMNS_HEIGHT_PX);
 
   return (
     <div className="relative mt-1 flex items-end gap-2" data-testid={`volume-columns-${data.muscle}`}>
-      {weeklyMark !== null && (
+      {data.mark !== null && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 border-t-[1.5px] border-anthracite-300/70"
-          style={{ bottom: `${11 + px(weeklyMark)}px` }}
+          style={{ bottom: `${11 + px(data.mark)}px` }}
         />
       )}
       {cycle.weeks.map((w, i) => {
         const v = data.perWeek[i] ?? 0;
-        const status: CoverageStatus = classifyVolume(v, data.markPerWeek[i] ?? null);
+        const status: CoverageStatus = classifyVolume(v, data.mark);
         const isCurrent = week === w.week;
         return (
           <button
@@ -509,7 +505,7 @@ function WeekColumns({
             type="button"
             disabled={!w.started}
             onClick={() => onPick(w.week)}
-            aria-label={`Semaine ${w.week}${w.recovery ? ' (récupération)' : ''} : ${formatSets(v)} séries`}
+            aria-label={`Semaine ${w.week} : ${formatSets(v)} séries`}
             data-testid={`volume-column-${data.muscle}-${w.week}`}
             className="flex min-h-[44px] flex-1 flex-col items-center justify-end gap-0.5"
           >
@@ -531,7 +527,7 @@ function WeekColumns({
                 isCurrent ? 'text-anthracite-100' : 'text-anthracite-400',
               )}
             >
-              {w.recovery ? 'R' : `S${w.week}`}
+              {`S${w.week}`}
             </span>
           </button>
         );

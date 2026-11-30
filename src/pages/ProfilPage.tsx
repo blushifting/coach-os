@@ -2,7 +2,7 @@
  * Onglet Profil.
  *
  * Quatre sections empilées :
- *   1. **Identité** — sexe/âge/poids/niveau/objectif/équipement (sheet, cosmétique).
+ *   1. **Identité** — poids et marque des machines (sheet).
  *   2. **Priorités & programme** — ouvre l'onboarding partiel (Step2→5)
  *      qui refait priorités + équilibre + programme + aperçu, puis termine
  *      prématurément le cycle en cours et démarre un nouveau cycle.
@@ -26,11 +26,8 @@ import {
 } from '@/hooks/useEngine';
 import { ImportValidationError } from '@/io/import';
 import { exportToJsonString } from '@/io/export';
-import { Sex, type Profile } from '@/engine/models';
-import {
-  goalsDraftFromState,
-  profileDraftFromState,
-} from '@/lib/profile-edit';
+import type { Profile } from '@/engine/models';
+import { goalsDraftFromState } from '@/lib/profile-edit';
 import { gymBrandLabel } from '@/lib/catalog-filter';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode } from '@/store/selectors';
@@ -39,11 +36,6 @@ import { CompteSection } from './profil/CompteSection';
 import { EditProfileSheet } from './profil/EditProfileSheet';
 import { MusclesCard } from './profil/MusclesCard';
 import { ProgrammeCard } from './profil/ProgrammeCard';
-
-const SEX_LABEL: Record<Sex, string> = {
-  [Sex.HOMME]: 'Homme',
-  [Sex.FEMME]: 'Femme',
-};
 
 export default function ProfilPage() {
   const userState = useCoachOsStore((s) => s.userState);
@@ -68,7 +60,6 @@ export default function ProfilPage() {
     );
   }
 
-  const profileDraft = profileDraftFromState(userState);
   const goalsDraft = goalsDraftFromState(userState);
 
   // Édition Identité = save direct, jamais de reset cycle. Les
@@ -196,8 +187,6 @@ export default function ProfilPage() {
           className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm"
           data-testid="profil-identity-summary"
         >
-          <SummaryRow label="Sexe" value={SEX_LABEL[userState.profile.sex]} />
-          <SummaryRow label="Âge" value={`${userState.profile.age} ans`} />
           <SummaryRow
             label="Poids"
             value={`${userState.profile.bodyweight_kg} kg`}
@@ -308,7 +297,7 @@ export default function ProfilPage() {
 
       <EditProfileSheet
         open={profileOpen}
-        initial={profileDraft}
+        profile={userState.profile}
         onClose={() => setProfileOpen(false)}
         onSave={onSaveProfile}
       />

@@ -12,18 +12,11 @@ import type { StoredMuscleGoal } from './intentions';
 // Enums
 // =============================================================================
 
-export enum Sex {
-  HOMME = 'homme',
-  FEMME = 'femme',
-}
-
 /**
  * @deprecated Conv #22 — Le niveau (Débutant/Inter/Avancé) est retiré du
  * nouveau modèle de programmation. L'enum est conservé pour rétrocompat
- * des UserStates persistés et tests legacy. Le nouveau path
- * (skeleton_builder + sets_allocator) ne lit jamais `profile.level` ;
- * il utilise des valeurs standards uniques et laisse l'auto-calibration
- * (`adjust_volume_bounds_at_cycle_end`) ajuster cycle après cycle.
+ * des UserStates persistés et tests legacy. Seul `initialGrowthThresholds` le
+ * lit encore, et plus aucun écran ne le demande (INTERMEDIAIRE par défaut).
  */
 export enum Level {
   DEBUTANT = 'debutant',
@@ -298,8 +291,6 @@ export function exerciseSynergistes(ex: Exercise): string[] {
 // =============================================================================
 
 export interface Profile {
-  sex: Sex;
-  age: number;
   /** @deprecated Conv #22 — non lu par le nouveau path, conservé pour rétrocompat. */
   level: Level;
   /** 2..6 */
@@ -331,8 +322,6 @@ export interface Profile {
 }
 
 export interface ProfileInput {
-  sex: Sex;
-  age: number;
   level: Level;
   sessions_per_week: number;
   bodyweight_kg: number;
@@ -344,9 +333,6 @@ export interface ProfileInput {
 
 /** Construit un Profile en validant les invariants (port de `Profile.__post_init__`). */
 export function makeProfile(input: ProfileInput): Profile {
-  if (!(input.age >= 14 && input.age <= 100)) {
-    throw new Error(`Âge hors plage : ${input.age}`);
-  }
   if (!(input.sessions_per_week >= 2 && input.sessions_per_week <= 6)) {
     throw new Error(`Séances/sem hors plage : ${input.sessions_per_week}`);
   }
@@ -354,8 +340,6 @@ export function makeProfile(input: ProfileInput): Profile {
     throw new Error('Poids du corps doit être > 0');
   }
   const profile: Profile = {
-    sex: input.sex,
-    age: input.age,
     level: input.level,
     sessions_per_week: input.sessions_per_week,
     bodyweight_kg: input.bodyweight_kg,
@@ -467,15 +451,13 @@ export function makeMuscleGoal(input: MuscleGoalInput): MuscleGoal {
 // =============================================================================
 
 /**
- * Un exercice planifié sur 5 semaines.
- * `progression` : nb séries par semaine, longueur 5 ([w1, w2, w3, w4, w5_deload]).
+ * Un exercice planifié, au même nombre de séries (`base_sets`) chaque semaine.
  * `role` : non null pour exos de programmes guidés (ex. "main_squat").
  * `intensity_scheme` : non null si schéma d'intensité spécifique.
  */
 export interface PlannedExercise {
   exercise_id: string;
   base_sets: number;
-  progression: number[];
   role: string | null;
   intensity_scheme: string | null;
   progression_rule: ProgressionRule | null;
@@ -484,7 +466,6 @@ export interface PlannedExercise {
 export interface PlannedExerciseInput {
   exercise_id: string;
   base_sets: number;
-  progression: number[];
   role?: string | null;
   intensity_scheme?: string | null;
   progression_rule?: ProgressionRule | null;
@@ -494,7 +475,6 @@ export function makePlannedExercise(input: PlannedExerciseInput): PlannedExercis
   return {
     exercise_id: input.exercise_id,
     base_sets: input.base_sets,
-    progression: [...input.progression],
     role: input.role ?? null,
     intensity_scheme: input.intensity_scheme ?? null,
     progression_rule: input.progression_rule ?? null,
@@ -514,7 +494,7 @@ export interface DayTemplate {
   custom_name?: string | null;
 }
 
-/** Structure figée pour 1 cycle (4 progression + 1 déload) — cf. 09 §1.1. */
+/** Semaine type, répétée sur tout le cycle — cf. 09 §1.1. */
 export interface WeeklyTemplate {
   cycle_index: number;
   rationale: string;
@@ -639,13 +619,6 @@ export interface CycleReview {
    * portent dans l'ancien format : à lire via `migrateMuscleGoalList`.
    */
   muscle_goals_snapshot?: StoredMuscleGoal[];
-  /**
-   * La semaine de récupération a-t-elle été prise
-   * (`deload_decision === 'accepted'` à la clôture) ? La moyenne de volume du
-   * bilan compte cette semaine avec un repère divisé par deux. Absent sur les
-   * cycles clos avant la 2.3.2 : la semaine 5 est alors laissée hors moyenne.
-   */
-  recovery_taken?: boolean;
 }
 
 export interface CycleReviewInput {
@@ -661,7 +634,6 @@ export interface CycleReviewInput {
   suggested_action: SuggestedAction;
   warnings?: string[];
   muscle_goals_snapshot?: StoredMuscleGoal[];
-  recovery_taken?: boolean;
 }
 
 export function makeCycleReview(input: CycleReviewInput): CycleReview {
@@ -768,17 +740,6 @@ export interface UserState {
    */
   exercise_pick_counts?: Record<string, number>;
   /**
-   * Décision de l'utilisateur sur la semaine de
-   * récupération (déload opt-in) du cycle courant :
-   *  - `'accepted'` : semaine 5 allégée (volume ÷2, charge ×0,9, aucune
-   *    mesure) — cf. `isDeloadActive` (volume.ts).
-   *  - `'declined'` : semaine 5 = semaine NORMALE (progression + mesures actives).
-   *  - `null`       : pas encore décidé (défaut ; hors semaine 5, ou proposition
-   *    pas encore présentée). Reset à `null` à chaque nouveau cycle.
-   * Absent sur anciens blobs (default `null`).
-   */
-  deload_decision?: 'accepted' | 'declined' | null;
-  /**
    * Fourchette de reps choisie par exercice (fiche, ou
    * proposition de fin de séance). Absent = celle conseillée par le catalogue.
    * Un choix explicite (même identique à la conseillée) coupe les propositions
@@ -828,7 +789,6 @@ export function makeUserState(profile: Profile): UserState {
     favorite_exercise_per_pattern: {},
     favorite_exercise_ids: [],
     exercise_pick_counts: {},
-    deload_decision: null,
     rep_ranges: {},
     exercise_notes: {},
     plafond_model: PLAFOND_MODEL_VERSION,

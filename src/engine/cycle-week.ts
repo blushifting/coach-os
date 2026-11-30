@@ -14,11 +14,10 @@
  * programmée — n° 2 du dump).
  *
  * Pas de plafond à 5 : une séance faite après la fin prévue du cycle, avant que
- * l'utilisateur ne le clôture, tombe en semaine 6 (ou plus). C'est la
- * prescription, pas ce calcul, qui ramène la semaine dans 1..5.
+ * l'utilisateur ne le clôture, tombe en semaine 6 (ou plus).
  */
 
-/** Nombre de semaines prévues dans un cycle (4 de travail + 1 de récupération). */
+/** Nombre de semaines prévues dans un cycle, toutes identiques. */
 export const CYCLE_WEEKS = 5;
 
 /** Jours entiers entre deux dates `YYYY-MM-DD` (b − a), insensible aux heures d'été. */
@@ -43,11 +42,6 @@ export function weekOfCycle(dateKey: string, cycleStart: string): number {
   const diff = daysBetween(cycleStart, dateKey);
   if (diff < 0) return 1;
   return Math.floor(diff / 7) + 1;
-}
-
-/** Semaine ramenée dans 1..5, pour la prescription (tables indexées par semaine). */
-export function prescriptionWeek(week: number): number {
-  return Math.max(1, Math.min(CYCLE_WEEKS, week));
 }
 
 interface CycleStartRow {

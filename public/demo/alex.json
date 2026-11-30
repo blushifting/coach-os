@@ -7,8 +7,6 @@
   "generated_at": "2026-05-19",
   "user_state": {
     "profile": {
-      "sex": "homme",
-      "age": 30,
       "level": "intermediaire",
       "sessions_per_week": 4,
       "bodyweight_kg": 75,
@@ -26,15 +24,15 @@
       ]
     },
     "e1rm": {
-      "squat_bb_high": 100.5,
-      "deadlift_conv": 124.5,
-      "bench_bb": 77.3,
-      "ohp_bb_standing": 47.2,
-      "bb_row": 69.2,
-      "pullup_assisted": -27.4,
-      "bb_curl": 29.3,
-      "triceps_pushdown_rope": 22.9,
-      "leg_press_45": 169,
+      "squat_bb_high": 101.5,
+      "deadlift_conv": 127,
+      "bench_bb": 78.1,
+      "ohp_bb_standing": 47.7,
+      "bb_row": 69.9,
+      "pullup_assisted": -28,
+      "bb_curl": 29.6,
+      "triceps_pushdown_rope": 23.3,
+      "leg_press_45": 170.7,
       "front_squat": 77.4,
       "pullup": 79.8,
       "ohp_db_seated": 20.8
@@ -1180,186 +1178,6 @@
         "seance_date": "2026-04-20",
         "week_in_cycle": 5,
         "cycle_index": 1,
-        "rpe_target": 6,
-        "sets": [
-          {
-            "exercise_id": "bench_bb",
-            "reps_done": 5,
-            "load_kg": 44,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "bench_bb",
-            "reps_done": 5,
-            "load_kg": 44,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "pullup_assisted",
-            "reps_done": 5,
-            "load_kg": -16,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "pullup_assisted",
-            "reps_done": 5,
-            "load_kg": -16,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "ohp_bb_standing",
-            "reps_done": 5,
-            "load_kg": 28,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "ohp_bb_standing",
-            "reps_done": 5,
-            "load_kg": 28,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "triceps_pushdown_rope",
-            "reps_done": 5,
-            "load_kg": 13,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "triceps_pushdown_rope",
-            "reps_done": 5,
-            "load_kg": 13,
-            "rpe_perceived": 5.5
-          }
-        ],
-        "label": "Upper A"
-      },
-      {
-        "seance_date": "2026-04-22",
-        "week_in_cycle": 5,
-        "cycle_index": 1,
-        "rpe_target": 6,
-        "sets": [
-          {
-            "exercise_id": "squat_bb_high",
-            "reps_done": 5,
-            "load_kg": 60,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "squat_bb_high",
-            "reps_done": 5,
-            "load_kg": 60,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "deadlift_conv",
-            "reps_done": 5,
-            "load_kg": 71,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "deadlift_conv",
-            "reps_done": 5,
-            "load_kg": 71,
-            "rpe_perceived": 5.5
-          }
-        ],
-        "label": "Lower B"
-      },
-      {
-        "seance_date": "2026-04-24",
-        "week_in_cycle": 5,
-        "cycle_index": 1,
-        "rpe_target": 6,
-        "sets": [
-          {
-            "exercise_id": "bb_row",
-            "reps_done": 5,
-            "load_kg": 41,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "bb_row",
-            "reps_done": 5,
-            "load_kg": 41,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "pullup_assisted",
-            "reps_done": 5,
-            "load_kg": -16,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "pullup_assisted",
-            "reps_done": 5,
-            "load_kg": -16,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "bb_curl",
-            "reps_done": 5,
-            "load_kg": 17,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "bb_curl",
-            "reps_done": 5,
-            "load_kg": 17,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "triceps_pushdown_rope",
-            "reps_done": 5,
-            "load_kg": 13,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "triceps_pushdown_rope",
-            "reps_done": 5,
-            "load_kg": 13,
-            "rpe_perceived": 5.5
-          }
-        ],
-        "label": "Upper C"
-      },
-      {
-        "seance_date": "2026-04-25",
-        "week_in_cycle": 5,
-        "cycle_index": 1,
-        "rpe_target": 6,
-        "sets": [
-          {
-            "exercise_id": "deadlift_conv",
-            "reps_done": 5,
-            "load_kg": 71,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "deadlift_conv",
-            "reps_done": 5,
-            "load_kg": 71,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "leg_press_45",
-            "reps_done": 5,
-            "load_kg": 100,
-            "rpe_perceived": 5.5
-          },
-          {
-            "exercise_id": "leg_press_45",
-            "reps_done": 5,
-            "load_kg": 100,
-            "rpe_perceived": 5.5
-          }
-        ],
-        "label": "Lower D"
-      },
-      {
-        "seance_date": "2026-04-27",
-        "week_in_cycle": 1,
-        "cycle_index": 2,
         "rpe_target": 7.5,
         "sets": [
           {
@@ -1384,6 +1202,282 @@
             "exercise_id": "bench_bb",
             "reps_done": 5,
             "load_kg": 60,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "pullup_assisted",
+            "reps_done": 8,
+            "load_kg": -20,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "pullup_assisted",
+            "reps_done": 8,
+            "load_kg": -20,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "pullup_assisted",
+            "reps_done": 8,
+            "load_kg": -20,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "ohp_bb_standing",
+            "reps_done": 8,
+            "load_kg": 34,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "ohp_bb_standing",
+            "reps_done": 8,
+            "load_kg": 34,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "ohp_bb_standing",
+            "reps_done": 8,
+            "load_kg": 34,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "triceps_pushdown_rope",
+            "reps_done": 8,
+            "load_kg": 16,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "triceps_pushdown_rope",
+            "reps_done": 8,
+            "load_kg": 16,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "triceps_pushdown_rope",
+            "reps_done": 8,
+            "load_kg": 16,
+            "rpe_perceived": 7.5
+          }
+        ],
+        "label": "Upper A"
+      },
+      {
+        "seance_date": "2026-04-22",
+        "week_in_cycle": 5,
+        "cycle_index": 1,
+        "rpe_target": 7.5,
+        "sets": [
+          {
+            "exercise_id": "squat_bb_high",
+            "reps_done": 5,
+            "load_kg": 83,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "squat_bb_high",
+            "reps_done": 5,
+            "load_kg": 83,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "squat_bb_high",
+            "reps_done": 5,
+            "load_kg": 83,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "squat_bb_high",
+            "reps_done": 5,
+            "load_kg": 83,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "deadlift_conv",
+            "reps_done": 5,
+            "load_kg": 98,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "deadlift_conv",
+            "reps_done": 5,
+            "load_kg": 98,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "deadlift_conv",
+            "reps_done": 5,
+            "load_kg": 98,
+            "rpe_perceived": 7.5
+          }
+        ],
+        "label": "Lower B"
+      },
+      {
+        "seance_date": "2026-04-24",
+        "week_in_cycle": 5,
+        "cycle_index": 1,
+        "rpe_target": 7.5,
+        "sets": [
+          {
+            "exercise_id": "bb_row",
+            "reps_done": 5,
+            "load_kg": 56,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "bb_row",
+            "reps_done": 5,
+            "load_kg": 56,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "bb_row",
+            "reps_done": 5,
+            "load_kg": 56,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "bb_row",
+            "reps_done": 5,
+            "load_kg": 56,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "pullup_assisted",
+            "reps_done": 8,
+            "load_kg": -20,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "pullup_assisted",
+            "reps_done": 8,
+            "load_kg": -20,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "pullup_assisted",
+            "reps_done": 8,
+            "load_kg": -20,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "bb_curl",
+            "reps_done": 8,
+            "load_kg": 21,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "bb_curl",
+            "reps_done": 8,
+            "load_kg": 21,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "bb_curl",
+            "reps_done": 8,
+            "load_kg": 21,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "triceps_pushdown_rope",
+            "reps_done": 8,
+            "load_kg": 16,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "triceps_pushdown_rope",
+            "reps_done": 8,
+            "load_kg": 16,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "triceps_pushdown_rope",
+            "reps_done": 8,
+            "load_kg": 16,
+            "rpe_perceived": 7.5
+          }
+        ],
+        "label": "Upper C"
+      },
+      {
+        "seance_date": "2026-04-25",
+        "week_in_cycle": 5,
+        "cycle_index": 1,
+        "rpe_target": 7.5,
+        "sets": [
+          {
+            "exercise_id": "deadlift_conv",
+            "reps_done": 5,
+            "load_kg": 99,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "deadlift_conv",
+            "reps_done": 5,
+            "load_kg": 99,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "deadlift_conv",
+            "reps_done": 5,
+            "load_kg": 99,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "deadlift_conv",
+            "reps_done": 5,
+            "load_kg": 99,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "leg_press_45",
+            "reps_done": 8,
+            "load_kg": 120,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "leg_press_45",
+            "reps_done": 8,
+            "load_kg": 120,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "leg_press_45",
+            "reps_done": 8,
+            "load_kg": 120,
+            "rpe_perceived": 7.5
+          }
+        ],
+        "label": "Lower D"
+      },
+      {
+        "seance_date": "2026-04-27",
+        "week_in_cycle": 1,
+        "cycle_index": 2,
+        "rpe_target": 7.5,
+        "sets": [
+          {
+            "exercise_id": "bench_bb",
+            "reps_done": 5,
+            "load_kg": 61,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "bench_bb",
+            "reps_done": 5,
+            "load_kg": 61,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "bench_bb",
+            "reps_done": 5,
+            "load_kg": 61,
+            "rpe_perceived": 7.5
+          },
+          {
+            "exercise_id": "bench_bb",
+            "reps_done": 5,
+            "load_kg": 61,
             "rpe_perceived": 7.5
           },
           {
@@ -1476,19 +1570,19 @@
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 98,
+            "load_kg": 100,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 98,
+            "load_kg": 100,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 98,
+            "load_kg": 100,
             "rpe_perceived": 7.5
           }
         ],
@@ -1503,25 +1597,25 @@
           {
             "exercise_id": "bb_row",
             "reps_done": 5,
-            "load_kg": 56,
+            "load_kg": 57,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "bb_row",
             "reps_done": 5,
-            "load_kg": 56,
+            "load_kg": 57,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "bb_row",
             "reps_done": 5,
-            "load_kg": 56,
+            "load_kg": 57,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "bb_row",
             "reps_done": 5,
-            "load_kg": 56,
+            "load_kg": 57,
             "rpe_perceived": 7.5
           },
           {
@@ -1590,43 +1684,43 @@
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 99,
+            "load_kg": 101,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 99,
+            "load_kg": 101,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 99,
+            "load_kg": 101,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 99,
+            "load_kg": 101,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "leg_press_45",
             "reps_done": 8,
-            "load_kg": 120,
+            "load_kg": 121,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "leg_press_45",
             "reps_done": 8,
-            "load_kg": 120,
+            "load_kg": 121,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "leg_press_45",
             "reps_done": 8,
-            "load_kg": 120,
+            "load_kg": 121,
             "rpe_perceived": 7.5
           }
         ],
@@ -1641,25 +1735,25 @@
           {
             "exercise_id": "bench_bb",
             "reps_done": 7,
-            "load_kg": 61,
+            "load_kg": 62,
             "rpe_perceived": 9.5
           },
           {
             "exercise_id": "bench_bb",
             "reps_done": 7,
-            "load_kg": 61,
+            "load_kg": 62,
             "rpe_perceived": 9.5
           },
           {
             "exercise_id": "bench_bb",
             "reps_done": 7,
-            "load_kg": 61,
+            "load_kg": 62,
             "rpe_perceived": 9.5
           },
           {
             "exercise_id": "bench_bb",
             "reps_done": 7,
-            "load_kg": 61,
+            "load_kg": 62,
             "rpe_perceived": 9.5
           },
           {
@@ -1752,19 +1846,19 @@
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 100,
+            "load_kg": 102,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 100,
+            "load_kg": 102,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 100,
+            "load_kg": 102,
             "rpe_perceived": 7.5
           }
         ],
@@ -1866,43 +1960,43 @@
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 4,
-            "load_kg": 101,
+            "load_kg": 103,
             "rpe_perceived": 9
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 4,
-            "load_kg": 101,
+            "load_kg": 103,
             "rpe_perceived": 9
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 4,
-            "load_kg": 101,
+            "load_kg": 103,
             "rpe_perceived": 9
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 4,
-            "load_kg": 101,
+            "load_kg": 103,
             "rpe_perceived": 9
           },
           {
             "exercise_id": "leg_press_45",
             "reps_done": 7,
-            "load_kg": 121,
+            "load_kg": 122,
             "rpe_perceived": 9
           },
           {
             "exercise_id": "leg_press_45",
             "reps_done": 7,
-            "load_kg": 121,
+            "load_kg": 122,
             "rpe_perceived": 9
           },
           {
             "exercise_id": "leg_press_45",
             "reps_done": 7,
-            "load_kg": 121,
+            "load_kg": 122,
             "rpe_perceived": 9
           }
         ],
@@ -1917,25 +2011,25 @@
           {
             "exercise_id": "bench_bb",
             "reps_done": 5,
-            "load_kg": 62,
+            "load_kg": 63,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "bench_bb",
             "reps_done": 5,
-            "load_kg": 62,
+            "load_kg": 63,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "bench_bb",
             "reps_done": 5,
-            "load_kg": 62,
+            "load_kg": 63,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "bench_bb",
             "reps_done": 5,
-            "load_kg": 62,
+            "load_kg": 63,
             "rpe_perceived": 7.5
           },
           {
@@ -2028,19 +2122,19 @@
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 101,
+            "load_kg": 103,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 101,
+            "load_kg": 103,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 101,
+            "load_kg": 103,
             "rpe_perceived": 7.5
           }
         ],
@@ -2055,43 +2149,43 @@
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 102,
+            "load_kg": 104,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 102,
+            "load_kg": 104,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 102,
+            "load_kg": 104,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "deadlift_conv",
             "reps_done": 5,
-            "load_kg": 102,
+            "load_kg": 104,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "leg_press_45",
             "reps_done": 8,
-            "load_kg": 120,
+            "load_kg": 122,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "leg_press_45",
             "reps_done": 8,
-            "load_kg": 120,
+            "load_kg": 122,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "leg_press_45",
             "reps_done": 8,
-            "load_kg": 120,
+            "load_kg": 122,
             "rpe_perceived": 7.5
           }
         ],
@@ -2106,25 +2200,25 @@
           {
             "exercise_id": "bench_bb",
             "reps_done": 5,
-            "load_kg": 63,
+            "load_kg": 64,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "bench_bb",
             "reps_done": 5,
-            "load_kg": 63,
+            "load_kg": 64,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "bench_bb",
             "reps_done": 5,
-            "load_kg": 63,
+            "load_kg": 64,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "bench_bb",
             "reps_done": 5,
-            "load_kg": 63,
+            "load_kg": 64,
             "rpe_perceived": 7.5
           },
           {
@@ -2166,19 +2260,19 @@
           {
             "exercise_id": "triceps_pushdown_rope",
             "reps_done": 8,
-            "load_kg": 16,
+            "load_kg": 17,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "triceps_pushdown_rope",
             "reps_done": 8,
-            "load_kg": 16,
+            "load_kg": 17,
             "rpe_perceived": 7.5
           },
           {
             "exercise_id": "triceps_pushdown_rope",
             "reps_done": 8,
-            "load_kg": 16,
+            "load_kg": 17,
             "rpe_perceived": 7.5
           }
         ],
@@ -2264,13 +2358,6 @@
             {
               "exercise_id": "bench_bb",
               "base_sets": 4,
-              "progression": [
-                4,
-                4,
-                4,
-                4,
-                2
-              ],
               "role": "main_push_h",
               "intensity_scheme": "force",
               "progression_rule": "double_progression"
@@ -2278,13 +2365,6 @@
             {
               "exercise_id": "pullup",
               "base_sets": 3,
-              "progression": [
-                3,
-                3,
-                3,
-                3,
-                2
-              ],
               "role": "main_pull_v",
               "intensity_scheme": "hyp",
               "progression_rule": null
@@ -2292,13 +2372,6 @@
             {
               "exercise_id": "ohp_db_seated",
               "base_sets": 3,
-              "progression": [
-                3,
-                3,
-                3,
-                3,
-                2
-              ],
               "role": "main_push_v",
               "intensity_scheme": "hyp",
               "progression_rule": null
@@ -2306,13 +2379,6 @@
             {
               "exercise_id": "triceps_pushdown_rope",
               "base_sets": 3,
-              "progression": [
-                3,
-                3,
-                3,
-                3,
-                2
-              ],
               "role": null,
               "intensity_scheme": "hyp",
               "progression_rule": null
@@ -2331,13 +2397,6 @@
             {
               "exercise_id": "front_squat",
               "base_sets": 4,
-              "progression": [
-                4,
-                4,
-                4,
-                4,
-                2
-              ],
               "role": "main_squat",
               "intensity_scheme": "force",
               "progression_rule": "double_progression"
@@ -2345,13 +2404,6 @@
             {
               "exercise_id": "deadlift_conv",
               "base_sets": 3,
-              "progression": [
-                3,
-                3,
-                3,
-                3,
-                2
-              ],
               "role": "main_hinge",
               "intensity_scheme": "force",
               "progression_rule": null
@@ -2370,13 +2422,6 @@
             {
               "exercise_id": "bb_row",
               "base_sets": 4,
-              "progression": [
-                4,
-                4,
-                4,
-                4,
-                2
-              ],
               "role": "main_pull_h",
               "intensity_scheme": "force",
               "progression_rule": "double_progression"
@@ -2384,13 +2429,6 @@
             {
               "exercise_id": "pullup",
               "base_sets": 3,
-              "progression": [
-                3,
-                3,
-                3,
-                3,
-                2
-              ],
               "role": null,
               "intensity_scheme": "hyp",
               "progression_rule": null
@@ -2398,13 +2436,6 @@
             {
               "exercise_id": "bb_curl",
               "base_sets": 3,
-              "progression": [
-                3,
-                3,
-                3,
-                3,
-                2
-              ],
               "role": null,
               "intensity_scheme": "hyp",
               "progression_rule": null
@@ -2412,13 +2443,6 @@
             {
               "exercise_id": "triceps_pushdown_rope",
               "base_sets": 3,
-              "progression": [
-                3,
-                3,
-                3,
-                3,
-                2
-              ],
               "role": null,
               "intensity_scheme": "hyp",
               "progression_rule": null
@@ -2437,13 +2461,6 @@
             {
               "exercise_id": "deadlift_conv",
               "base_sets": 4,
-              "progression": [
-                4,
-                4,
-                4,
-                4,
-                2
-              ],
               "role": "main_hinge",
               "intensity_scheme": "force",
               "progression_rule": "double_progression"
@@ -2451,13 +2468,6 @@
             {
               "exercise_id": "leg_press_45",
               "base_sets": 3,
-              "progression": [
-                3,
-                3,
-                3,
-                3,
-                2
-              ],
               "role": null,
               "intensity_scheme": "hyp",
               "progression_rule": null
@@ -2473,7 +2483,6 @@
     "favorite_exercise_per_pattern": {},
     "favorite_exercise_ids": [],
     "exercise_pick_counts": {},
-    "deload_decision": null,
     "rep_ranges": {},
     "exercise_notes": {
       "leg_press_45": "Dossier cran 3, pieds au milieu du plateau.",
@@ -4124,302 +4133,6 @@
           "seance_date": "2026-04-20",
           "week_in_cycle": 5,
           "cycle_index": 1,
-          "rpe_target": 6,
-          "items": [
-            {
-              "exercise_id": "bench_bb",
-              "sets": [
-                {
-                  "exercise_id": "bench_bb",
-                  "reps": 5,
-                  "load_kg": 44,
-                  "rpe_target": 6,
-                  "rest_s": 180
-                },
-                {
-                  "exercise_id": "bench_bb",
-                  "reps": 5,
-                  "load_kg": 44,
-                  "rpe_target": 6,
-                  "rest_s": 180
-                }
-              ]
-            },
-            {
-              "exercise_id": "pullup_assisted",
-              "sets": [
-                {
-                  "exercise_id": "pullup_assisted",
-                  "reps": 5,
-                  "load_kg": -16,
-                  "rpe_target": 6,
-                  "rest_s": 150
-                },
-                {
-                  "exercise_id": "pullup_assisted",
-                  "reps": 5,
-                  "load_kg": -16,
-                  "rpe_target": 6,
-                  "rest_s": 150
-                }
-              ]
-            },
-            {
-              "exercise_id": "ohp_bb_standing",
-              "sets": [
-                {
-                  "exercise_id": "ohp_bb_standing",
-                  "reps": 5,
-                  "load_kg": 28,
-                  "rpe_target": 6,
-                  "rest_s": 180
-                },
-                {
-                  "exercise_id": "ohp_bb_standing",
-                  "reps": 5,
-                  "load_kg": 28,
-                  "rpe_target": 6,
-                  "rest_s": 180
-                }
-              ]
-            },
-            {
-              "exercise_id": "triceps_pushdown_rope",
-              "sets": [
-                {
-                  "exercise_id": "triceps_pushdown_rope",
-                  "reps": 5,
-                  "load_kg": 13,
-                  "rpe_target": 6,
-                  "rest_s": 60
-                },
-                {
-                  "exercise_id": "triceps_pushdown_rope",
-                  "reps": 5,
-                  "load_kg": 13,
-                  "rpe_target": 6,
-                  "rest_s": 60
-                }
-              ]
-            }
-          ],
-          "label": "Upper A"
-        },
-        "status": "completed",
-        "created_at": "2026-04-20T18:00:00.000Z"
-      },
-      {
-        "id": 18,
-        "seance_date": "2026-04-22",
-        "week_in_cycle": 5,
-        "cycle_index": 1,
-        "plan": {
-          "seance_date": "2026-04-22",
-          "week_in_cycle": 5,
-          "cycle_index": 1,
-          "rpe_target": 6,
-          "items": [
-            {
-              "exercise_id": "squat_bb_high",
-              "sets": [
-                {
-                  "exercise_id": "squat_bb_high",
-                  "reps": 5,
-                  "load_kg": 60,
-                  "rpe_target": 6,
-                  "rest_s": 240
-                },
-                {
-                  "exercise_id": "squat_bb_high",
-                  "reps": 5,
-                  "load_kg": 60,
-                  "rpe_target": 6,
-                  "rest_s": 240
-                }
-              ]
-            },
-            {
-              "exercise_id": "deadlift_conv",
-              "sets": [
-                {
-                  "exercise_id": "deadlift_conv",
-                  "reps": 5,
-                  "load_kg": 71,
-                  "rpe_target": 6,
-                  "rest_s": 240
-                },
-                {
-                  "exercise_id": "deadlift_conv",
-                  "reps": 5,
-                  "load_kg": 71,
-                  "rpe_target": 6,
-                  "rest_s": 240
-                }
-              ]
-            }
-          ],
-          "label": "Lower B"
-        },
-        "status": "completed",
-        "created_at": "2026-04-22T18:00:00.000Z"
-      },
-      {
-        "id": 19,
-        "seance_date": "2026-04-24",
-        "week_in_cycle": 5,
-        "cycle_index": 1,
-        "plan": {
-          "seance_date": "2026-04-24",
-          "week_in_cycle": 5,
-          "cycle_index": 1,
-          "rpe_target": 6,
-          "items": [
-            {
-              "exercise_id": "bb_row",
-              "sets": [
-                {
-                  "exercise_id": "bb_row",
-                  "reps": 5,
-                  "load_kg": 41,
-                  "rpe_target": 6,
-                  "rest_s": 180
-                },
-                {
-                  "exercise_id": "bb_row",
-                  "reps": 5,
-                  "load_kg": 41,
-                  "rpe_target": 6,
-                  "rest_s": 180
-                }
-              ]
-            },
-            {
-              "exercise_id": "pullup_assisted",
-              "sets": [
-                {
-                  "exercise_id": "pullup_assisted",
-                  "reps": 5,
-                  "load_kg": -16,
-                  "rpe_target": 6,
-                  "rest_s": 150
-                },
-                {
-                  "exercise_id": "pullup_assisted",
-                  "reps": 5,
-                  "load_kg": -16,
-                  "rpe_target": 6,
-                  "rest_s": 150
-                }
-              ]
-            },
-            {
-              "exercise_id": "bb_curl",
-              "sets": [
-                {
-                  "exercise_id": "bb_curl",
-                  "reps": 5,
-                  "load_kg": 17,
-                  "rpe_target": 6,
-                  "rest_s": 90
-                },
-                {
-                  "exercise_id": "bb_curl",
-                  "reps": 5,
-                  "load_kg": 17,
-                  "rpe_target": 6,
-                  "rest_s": 90
-                }
-              ]
-            },
-            {
-              "exercise_id": "triceps_pushdown_rope",
-              "sets": [
-                {
-                  "exercise_id": "triceps_pushdown_rope",
-                  "reps": 5,
-                  "load_kg": 13,
-                  "rpe_target": 6,
-                  "rest_s": 60
-                },
-                {
-                  "exercise_id": "triceps_pushdown_rope",
-                  "reps": 5,
-                  "load_kg": 13,
-                  "rpe_target": 6,
-                  "rest_s": 60
-                }
-              ]
-            }
-          ],
-          "label": "Upper C"
-        },
-        "status": "completed",
-        "created_at": "2026-04-24T18:00:00.000Z"
-      },
-      {
-        "id": 20,
-        "seance_date": "2026-04-25",
-        "week_in_cycle": 5,
-        "cycle_index": 1,
-        "plan": {
-          "seance_date": "2026-04-25",
-          "week_in_cycle": 5,
-          "cycle_index": 1,
-          "rpe_target": 6,
-          "items": [
-            {
-              "exercise_id": "deadlift_conv",
-              "sets": [
-                {
-                  "exercise_id": "deadlift_conv",
-                  "reps": 5,
-                  "load_kg": 71,
-                  "rpe_target": 6,
-                  "rest_s": 240
-                },
-                {
-                  "exercise_id": "deadlift_conv",
-                  "reps": 5,
-                  "load_kg": 71,
-                  "rpe_target": 6,
-                  "rest_s": 240
-                }
-              ]
-            },
-            {
-              "exercise_id": "leg_press_45",
-              "sets": [
-                {
-                  "exercise_id": "leg_press_45",
-                  "reps": 5,
-                  "load_kg": 100,
-                  "rpe_target": 6,
-                  "rest_s": 180
-                },
-                {
-                  "exercise_id": "leg_press_45",
-                  "reps": 5,
-                  "load_kg": 100,
-                  "rpe_target": 6,
-                  "rest_s": 180
-                }
-              ]
-            }
-          ],
-          "label": "Lower D"
-        },
-        "status": "completed",
-        "created_at": "2026-04-25T18:00:00.000Z"
-      },
-      {
-        "id": 21,
-        "seance_date": "2026-04-27",
-        "week_in_cycle": 1,
-        "cycle_index": 2,
-        "plan": {
-          "seance_date": "2026-04-27",
-          "week_in_cycle": 1,
-          "cycle_index": 2,
           "rpe_target": 7.5,
           "items": [
             {
@@ -4450,6 +4163,414 @@
                   "exercise_id": "bench_bb",
                   "reps": 5,
                   "load_kg": 60,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                }
+              ]
+            },
+            {
+              "exercise_id": "pullup_assisted",
+              "sets": [
+                {
+                  "exercise_id": "pullup_assisted",
+                  "reps": 8,
+                  "load_kg": -20,
+                  "rpe_target": 7.5,
+                  "rest_s": 150
+                },
+                {
+                  "exercise_id": "pullup_assisted",
+                  "reps": 8,
+                  "load_kg": -20,
+                  "rpe_target": 7.5,
+                  "rest_s": 150
+                },
+                {
+                  "exercise_id": "pullup_assisted",
+                  "reps": 8,
+                  "load_kg": -20,
+                  "rpe_target": 7.5,
+                  "rest_s": 150
+                }
+              ]
+            },
+            {
+              "exercise_id": "ohp_bb_standing",
+              "sets": [
+                {
+                  "exercise_id": "ohp_bb_standing",
+                  "reps": 8,
+                  "load_kg": 34,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "ohp_bb_standing",
+                  "reps": 8,
+                  "load_kg": 34,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "ohp_bb_standing",
+                  "reps": 8,
+                  "load_kg": 34,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                }
+              ]
+            },
+            {
+              "exercise_id": "triceps_pushdown_rope",
+              "sets": [
+                {
+                  "exercise_id": "triceps_pushdown_rope",
+                  "reps": 8,
+                  "load_kg": 16,
+                  "rpe_target": 7.5,
+                  "rest_s": 60
+                },
+                {
+                  "exercise_id": "triceps_pushdown_rope",
+                  "reps": 8,
+                  "load_kg": 16,
+                  "rpe_target": 7.5,
+                  "rest_s": 60
+                },
+                {
+                  "exercise_id": "triceps_pushdown_rope",
+                  "reps": 8,
+                  "load_kg": 16,
+                  "rpe_target": 7.5,
+                  "rest_s": 60
+                }
+              ]
+            }
+          ],
+          "label": "Upper A"
+        },
+        "status": "completed",
+        "created_at": "2026-04-20T18:00:00.000Z"
+      },
+      {
+        "id": 18,
+        "seance_date": "2026-04-22",
+        "week_in_cycle": 5,
+        "cycle_index": 1,
+        "plan": {
+          "seance_date": "2026-04-22",
+          "week_in_cycle": 5,
+          "cycle_index": 1,
+          "rpe_target": 7.5,
+          "items": [
+            {
+              "exercise_id": "squat_bb_high",
+              "sets": [
+                {
+                  "exercise_id": "squat_bb_high",
+                  "reps": 5,
+                  "load_kg": 83,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                },
+                {
+                  "exercise_id": "squat_bb_high",
+                  "reps": 5,
+                  "load_kg": 83,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                },
+                {
+                  "exercise_id": "squat_bb_high",
+                  "reps": 5,
+                  "load_kg": 83,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                },
+                {
+                  "exercise_id": "squat_bb_high",
+                  "reps": 5,
+                  "load_kg": 83,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                }
+              ]
+            },
+            {
+              "exercise_id": "deadlift_conv",
+              "sets": [
+                {
+                  "exercise_id": "deadlift_conv",
+                  "reps": 5,
+                  "load_kg": 98,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                },
+                {
+                  "exercise_id": "deadlift_conv",
+                  "reps": 5,
+                  "load_kg": 98,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                },
+                {
+                  "exercise_id": "deadlift_conv",
+                  "reps": 5,
+                  "load_kg": 98,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                }
+              ]
+            }
+          ],
+          "label": "Lower B"
+        },
+        "status": "completed",
+        "created_at": "2026-04-22T18:00:00.000Z"
+      },
+      {
+        "id": 19,
+        "seance_date": "2026-04-24",
+        "week_in_cycle": 5,
+        "cycle_index": 1,
+        "plan": {
+          "seance_date": "2026-04-24",
+          "week_in_cycle": 5,
+          "cycle_index": 1,
+          "rpe_target": 7.5,
+          "items": [
+            {
+              "exercise_id": "bb_row",
+              "sets": [
+                {
+                  "exercise_id": "bb_row",
+                  "reps": 5,
+                  "load_kg": 56,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "bb_row",
+                  "reps": 5,
+                  "load_kg": 56,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "bb_row",
+                  "reps": 5,
+                  "load_kg": 56,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "bb_row",
+                  "reps": 5,
+                  "load_kg": 56,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                }
+              ]
+            },
+            {
+              "exercise_id": "pullup_assisted",
+              "sets": [
+                {
+                  "exercise_id": "pullup_assisted",
+                  "reps": 8,
+                  "load_kg": -20,
+                  "rpe_target": 7.5,
+                  "rest_s": 150
+                },
+                {
+                  "exercise_id": "pullup_assisted",
+                  "reps": 8,
+                  "load_kg": -20,
+                  "rpe_target": 7.5,
+                  "rest_s": 150
+                },
+                {
+                  "exercise_id": "pullup_assisted",
+                  "reps": 8,
+                  "load_kg": -20,
+                  "rpe_target": 7.5,
+                  "rest_s": 150
+                }
+              ]
+            },
+            {
+              "exercise_id": "bb_curl",
+              "sets": [
+                {
+                  "exercise_id": "bb_curl",
+                  "reps": 8,
+                  "load_kg": 21,
+                  "rpe_target": 7.5,
+                  "rest_s": 90
+                },
+                {
+                  "exercise_id": "bb_curl",
+                  "reps": 8,
+                  "load_kg": 21,
+                  "rpe_target": 7.5,
+                  "rest_s": 90
+                },
+                {
+                  "exercise_id": "bb_curl",
+                  "reps": 8,
+                  "load_kg": 21,
+                  "rpe_target": 7.5,
+                  "rest_s": 90
+                }
+              ]
+            },
+            {
+              "exercise_id": "triceps_pushdown_rope",
+              "sets": [
+                {
+                  "exercise_id": "triceps_pushdown_rope",
+                  "reps": 8,
+                  "load_kg": 16,
+                  "rpe_target": 7.5,
+                  "rest_s": 60
+                },
+                {
+                  "exercise_id": "triceps_pushdown_rope",
+                  "reps": 8,
+                  "load_kg": 16,
+                  "rpe_target": 7.5,
+                  "rest_s": 60
+                },
+                {
+                  "exercise_id": "triceps_pushdown_rope",
+                  "reps": 8,
+                  "load_kg": 16,
+                  "rpe_target": 7.5,
+                  "rest_s": 60
+                }
+              ]
+            }
+          ],
+          "label": "Upper C"
+        },
+        "status": "completed",
+        "created_at": "2026-04-24T18:00:00.000Z"
+      },
+      {
+        "id": 20,
+        "seance_date": "2026-04-25",
+        "week_in_cycle": 5,
+        "cycle_index": 1,
+        "plan": {
+          "seance_date": "2026-04-25",
+          "week_in_cycle": 5,
+          "cycle_index": 1,
+          "rpe_target": 7.5,
+          "items": [
+            {
+              "exercise_id": "deadlift_conv",
+              "sets": [
+                {
+                  "exercise_id": "deadlift_conv",
+                  "reps": 5,
+                  "load_kg": 99,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                },
+                {
+                  "exercise_id": "deadlift_conv",
+                  "reps": 5,
+                  "load_kg": 99,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                },
+                {
+                  "exercise_id": "deadlift_conv",
+                  "reps": 5,
+                  "load_kg": 99,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                },
+                {
+                  "exercise_id": "deadlift_conv",
+                  "reps": 5,
+                  "load_kg": 99,
+                  "rpe_target": 7.5,
+                  "rest_s": 240
+                }
+              ]
+            },
+            {
+              "exercise_id": "leg_press_45",
+              "sets": [
+                {
+                  "exercise_id": "leg_press_45",
+                  "reps": 8,
+                  "load_kg": 120,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "leg_press_45",
+                  "reps": 8,
+                  "load_kg": 120,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "leg_press_45",
+                  "reps": 8,
+                  "load_kg": 120,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                }
+              ]
+            }
+          ],
+          "label": "Lower D"
+        },
+        "status": "completed",
+        "created_at": "2026-04-25T18:00:00.000Z"
+      },
+      {
+        "id": 21,
+        "seance_date": "2026-04-27",
+        "week_in_cycle": 1,
+        "cycle_index": 2,
+        "plan": {
+          "seance_date": "2026-04-27",
+          "week_in_cycle": 1,
+          "cycle_index": 2,
+          "rpe_target": 7.5,
+          "items": [
+            {
+              "exercise_id": "bench_bb",
+              "sets": [
+                {
+                  "exercise_id": "bench_bb",
+                  "reps": 5,
+                  "load_kg": 61,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "bench_bb",
+                  "reps": 5,
+                  "load_kg": 61,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "bench_bb",
+                  "reps": 5,
+                  "load_kg": 61,
+                  "rpe_target": 7.5,
+                  "rest_s": 180
+                },
+                {
+                  "exercise_id": "bench_bb",
+                  "reps": 5,
+                  "load_kg": 61,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -4589,21 +4710,21 @@
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 98,
+                  "load_kg": 100,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 98,
+                  "load_kg": 100,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 98,
+                  "load_kg": 100,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 }
@@ -4632,28 +4753,28 @@
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 56,
+                  "load_kg": 57,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 56,
+                  "load_kg": 57,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 56,
+                  "load_kg": 57,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 56,
+                  "load_kg": 57,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -4760,28 +4881,28 @@
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 99,
+                  "load_kg": 101,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 99,
+                  "load_kg": 101,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 99,
+                  "load_kg": 101,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 99,
+                  "load_kg": 101,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 }
@@ -4793,21 +4914,21 @@
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 120,
+                  "load_kg": 121,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 120,
+                  "load_kg": 121,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 120,
+                  "load_kg": 121,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -4836,28 +4957,28 @@
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 61,
+                  "load_kg": 62,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 61,
+                  "load_kg": 62,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 61,
+                  "load_kg": 62,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 61,
+                  "load_kg": 62,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -4997,21 +5118,21 @@
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 100,
+                  "load_kg": 102,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 100,
+                  "load_kg": 102,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 100,
+                  "load_kg": 102,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 }
@@ -5168,28 +5289,28 @@
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 101,
+                  "load_kg": 103,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 101,
+                  "load_kg": 103,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 101,
+                  "load_kg": 103,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 101,
+                  "load_kg": 103,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 }
@@ -5201,21 +5322,21 @@
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 121,
+                  "load_kg": 122,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 121,
+                  "load_kg": 122,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 121,
+                  "load_kg": 122,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -5244,28 +5365,28 @@
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 62,
+                  "load_kg": 63,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 62,
+                  "load_kg": 63,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 62,
+                  "load_kg": 63,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 62,
+                  "load_kg": 63,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -5405,21 +5526,21 @@
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 101,
+                  "load_kg": 103,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 101,
+                  "load_kg": 103,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 101,
+                  "load_kg": 103,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 }
@@ -5448,28 +5569,28 @@
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 57,
+                  "load_kg": 58,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 57,
+                  "load_kg": 58,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 57,
+                  "load_kg": 58,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 57,
+                  "load_kg": 58,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -5533,21 +5654,21 @@
                 {
                   "exercise_id": "triceps_pushdown_rope",
                   "reps": 8,
-                  "load_kg": 16,
+                  "load_kg": 17,
                   "rpe_target": 7.5,
                   "rest_s": 60
                 },
                 {
                   "exercise_id": "triceps_pushdown_rope",
                   "reps": 8,
-                  "load_kg": 16,
+                  "load_kg": 17,
                   "rpe_target": 7.5,
                   "rest_s": 60
                 },
                 {
                   "exercise_id": "triceps_pushdown_rope",
                   "reps": 8,
-                  "load_kg": 16,
+                  "load_kg": 17,
                   "rpe_target": 7.5,
                   "rest_s": 60
                 }
@@ -5576,28 +5697,28 @@
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 102,
+                  "load_kg": 104,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 102,
+                  "load_kg": 104,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 102,
+                  "load_kg": 104,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 102,
+                  "load_kg": 104,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 }
@@ -5609,21 +5730,21 @@
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 120,
+                  "load_kg": 122,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 120,
+                  "load_kg": 122,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 120,
+                  "load_kg": 122,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -5652,28 +5773,28 @@
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 63,
+                  "load_kg": 64,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 63,
+                  "load_kg": 64,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 63,
+                  "load_kg": 64,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bench_bb",
                   "reps": 5,
-                  "load_kg": 63,
+                  "load_kg": 64,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -5737,21 +5858,21 @@
                 {
                   "exercise_id": "triceps_pushdown_rope",
                   "reps": 8,
-                  "load_kg": 16,
+                  "load_kg": 17,
                   "rpe_target": 7.5,
                   "rest_s": 60
                 },
                 {
                   "exercise_id": "triceps_pushdown_rope",
                   "reps": 8,
-                  "load_kg": 16,
+                  "load_kg": 17,
                   "rpe_target": 7.5,
                   "rest_s": 60
                 },
                 {
                   "exercise_id": "triceps_pushdown_rope",
                   "reps": 8,
-                  "load_kg": 16,
+                  "load_kg": 17,
                   "rpe_target": 7.5,
                   "rest_s": 60
                 }
@@ -5780,28 +5901,28 @@
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 57,
+                  "load_kg": 58,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 57,
+                  "load_kg": 58,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 57,
+                  "load_kg": 58,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "bb_row",
                   "reps": 5,
-                  "load_kg": 57,
+                  "load_kg": 58,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -5865,21 +5986,21 @@
                 {
                   "exercise_id": "triceps_pushdown_rope",
                   "reps": 8,
-                  "load_kg": 16,
+                  "load_kg": 17,
                   "rpe_target": 7.5,
                   "rest_s": 60
                 },
                 {
                   "exercise_id": "triceps_pushdown_rope",
                   "reps": 8,
-                  "load_kg": 16,
+                  "load_kg": 17,
                   "rpe_target": 7.5,
                   "rest_s": 60
                 },
                 {
                   "exercise_id": "triceps_pushdown_rope",
                   "reps": 8,
-                  "load_kg": 16,
+                  "load_kg": 17,
                   "rpe_target": 7.5,
                   "rest_s": 60
                 }
@@ -5908,28 +6029,28 @@
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 103,
+                  "load_kg": 105,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 103,
+                  "load_kg": 105,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 103,
+                  "load_kg": 105,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 },
                 {
                   "exercise_id": "deadlift_conv",
                   "reps": 5,
-                  "load_kg": 103,
+                  "load_kg": 105,
                   "rpe_target": 7.5,
                   "rest_s": 240
                 }
@@ -5941,21 +6062,21 @@
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 122,
+                  "load_kg": 123,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 122,
+                  "load_kg": 123,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 },
                 {
                   "exercise_id": "leg_press_45",
                   "reps": 8,
-                  "load_kg": 122,
+                  "load_kg": 123,
                   "rpe_target": 7.5,
                   "rest_s": 180
                 }
@@ -7211,218 +7332,6 @@
           "seance_date": "2026-04-20",
           "week_in_cycle": 5,
           "cycle_index": 1,
-          "rpe_target": 6,
-          "sets": [
-            {
-              "exercise_id": "bench_bb",
-              "reps_done": 5,
-              "load_kg": 44,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "bench_bb",
-              "reps_done": 5,
-              "load_kg": 44,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "pullup_assisted",
-              "reps_done": 5,
-              "load_kg": -16,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "pullup_assisted",
-              "reps_done": 5,
-              "load_kg": -16,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "ohp_bb_standing",
-              "reps_done": 5,
-              "load_kg": 28,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "ohp_bb_standing",
-              "reps_done": 5,
-              "load_kg": 28,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "triceps_pushdown_rope",
-              "reps_done": 5,
-              "load_kg": 13,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "triceps_pushdown_rope",
-              "reps_done": 5,
-              "load_kg": 13,
-              "rpe_perceived": 5.5
-            }
-          ],
-          "label": "Upper A"
-        },
-        "created_at": "2026-04-20T18:00:00.000Z"
-      },
-      {
-        "id": 18,
-        "session_id": 18,
-        "seance_date": "2026-04-22",
-        "cycle_index": 1,
-        "week_in_cycle": 5,
-        "feedback": {
-          "seance_date": "2026-04-22",
-          "week_in_cycle": 5,
-          "cycle_index": 1,
-          "rpe_target": 6,
-          "sets": [
-            {
-              "exercise_id": "squat_bb_high",
-              "reps_done": 5,
-              "load_kg": 60,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "squat_bb_high",
-              "reps_done": 5,
-              "load_kg": 60,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "deadlift_conv",
-              "reps_done": 5,
-              "load_kg": 71,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "deadlift_conv",
-              "reps_done": 5,
-              "load_kg": 71,
-              "rpe_perceived": 5.5
-            }
-          ],
-          "label": "Lower B"
-        },
-        "created_at": "2026-04-22T18:00:00.000Z"
-      },
-      {
-        "id": 19,
-        "session_id": 19,
-        "seance_date": "2026-04-24",
-        "cycle_index": 1,
-        "week_in_cycle": 5,
-        "feedback": {
-          "seance_date": "2026-04-24",
-          "week_in_cycle": 5,
-          "cycle_index": 1,
-          "rpe_target": 6,
-          "sets": [
-            {
-              "exercise_id": "bb_row",
-              "reps_done": 5,
-              "load_kg": 41,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "bb_row",
-              "reps_done": 5,
-              "load_kg": 41,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "pullup_assisted",
-              "reps_done": 5,
-              "load_kg": -16,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "pullup_assisted",
-              "reps_done": 5,
-              "load_kg": -16,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "bb_curl",
-              "reps_done": 5,
-              "load_kg": 17,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "bb_curl",
-              "reps_done": 5,
-              "load_kg": 17,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "triceps_pushdown_rope",
-              "reps_done": 5,
-              "load_kg": 13,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "triceps_pushdown_rope",
-              "reps_done": 5,
-              "load_kg": 13,
-              "rpe_perceived": 5.5
-            }
-          ],
-          "label": "Upper C"
-        },
-        "created_at": "2026-04-24T18:00:00.000Z"
-      },
-      {
-        "id": 20,
-        "session_id": 20,
-        "seance_date": "2026-04-25",
-        "cycle_index": 1,
-        "week_in_cycle": 5,
-        "feedback": {
-          "seance_date": "2026-04-25",
-          "week_in_cycle": 5,
-          "cycle_index": 1,
-          "rpe_target": 6,
-          "sets": [
-            {
-              "exercise_id": "deadlift_conv",
-              "reps_done": 5,
-              "load_kg": 71,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "deadlift_conv",
-              "reps_done": 5,
-              "load_kg": 71,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "leg_press_45",
-              "reps_done": 5,
-              "load_kg": 100,
-              "rpe_perceived": 5.5
-            },
-            {
-              "exercise_id": "leg_press_45",
-              "reps_done": 5,
-              "load_kg": 100,
-              "rpe_perceived": 5.5
-            }
-          ],
-          "label": "Lower D"
-        },
-        "created_at": "2026-04-25T18:00:00.000Z"
-      },
-      {
-        "id": 21,
-        "session_id": 21,
-        "seance_date": "2026-04-27",
-        "cycle_index": 2,
-        "week_in_cycle": 1,
-        "feedback": {
-          "seance_date": "2026-04-27",
-          "week_in_cycle": 1,
-          "cycle_index": 2,
           "rpe_target": 7.5,
           "sets": [
             {
@@ -7447,6 +7356,314 @@
               "exercise_id": "bench_bb",
               "reps_done": 5,
               "load_kg": 60,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "pullup_assisted",
+              "reps_done": 8,
+              "load_kg": -20,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "pullup_assisted",
+              "reps_done": 8,
+              "load_kg": -20,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "pullup_assisted",
+              "reps_done": 8,
+              "load_kg": -20,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "ohp_bb_standing",
+              "reps_done": 8,
+              "load_kg": 34,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "ohp_bb_standing",
+              "reps_done": 8,
+              "load_kg": 34,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "ohp_bb_standing",
+              "reps_done": 8,
+              "load_kg": 34,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "triceps_pushdown_rope",
+              "reps_done": 8,
+              "load_kg": 16,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "triceps_pushdown_rope",
+              "reps_done": 8,
+              "load_kg": 16,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "triceps_pushdown_rope",
+              "reps_done": 8,
+              "load_kg": 16,
+              "rpe_perceived": 7.5
+            }
+          ],
+          "label": "Upper A"
+        },
+        "created_at": "2026-04-20T18:00:00.000Z"
+      },
+      {
+        "id": 18,
+        "session_id": 18,
+        "seance_date": "2026-04-22",
+        "cycle_index": 1,
+        "week_in_cycle": 5,
+        "feedback": {
+          "seance_date": "2026-04-22",
+          "week_in_cycle": 5,
+          "cycle_index": 1,
+          "rpe_target": 7.5,
+          "sets": [
+            {
+              "exercise_id": "squat_bb_high",
+              "reps_done": 5,
+              "load_kg": 83,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "squat_bb_high",
+              "reps_done": 5,
+              "load_kg": 83,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "squat_bb_high",
+              "reps_done": 5,
+              "load_kg": 83,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "squat_bb_high",
+              "reps_done": 5,
+              "load_kg": 83,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "deadlift_conv",
+              "reps_done": 5,
+              "load_kg": 98,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "deadlift_conv",
+              "reps_done": 5,
+              "load_kg": 98,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "deadlift_conv",
+              "reps_done": 5,
+              "load_kg": 98,
+              "rpe_perceived": 7.5
+            }
+          ],
+          "label": "Lower B"
+        },
+        "created_at": "2026-04-22T18:00:00.000Z"
+      },
+      {
+        "id": 19,
+        "session_id": 19,
+        "seance_date": "2026-04-24",
+        "cycle_index": 1,
+        "week_in_cycle": 5,
+        "feedback": {
+          "seance_date": "2026-04-24",
+          "week_in_cycle": 5,
+          "cycle_index": 1,
+          "rpe_target": 7.5,
+          "sets": [
+            {
+              "exercise_id": "bb_row",
+              "reps_done": 5,
+              "load_kg": 56,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "bb_row",
+              "reps_done": 5,
+              "load_kg": 56,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "bb_row",
+              "reps_done": 5,
+              "load_kg": 56,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "bb_row",
+              "reps_done": 5,
+              "load_kg": 56,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "pullup_assisted",
+              "reps_done": 8,
+              "load_kg": -20,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "pullup_assisted",
+              "reps_done": 8,
+              "load_kg": -20,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "pullup_assisted",
+              "reps_done": 8,
+              "load_kg": -20,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "bb_curl",
+              "reps_done": 8,
+              "load_kg": 21,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "bb_curl",
+              "reps_done": 8,
+              "load_kg": 21,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "bb_curl",
+              "reps_done": 8,
+              "load_kg": 21,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "triceps_pushdown_rope",
+              "reps_done": 8,
+              "load_kg": 16,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "triceps_pushdown_rope",
+              "reps_done": 8,
+              "load_kg": 16,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "triceps_pushdown_rope",
+              "reps_done": 8,
+              "load_kg": 16,
+              "rpe_perceived": 7.5
+            }
+          ],
+          "label": "Upper C"
+        },
+        "created_at": "2026-04-24T18:00:00.000Z"
+      },
+      {
+        "id": 20,
+        "session_id": 20,
+        "seance_date": "2026-04-25",
+        "cycle_index": 1,
+        "week_in_cycle": 5,
+        "feedback": {
+          "seance_date": "2026-04-25",
+          "week_in_cycle": 5,
+          "cycle_index": 1,
+          "rpe_target": 7.5,
+          "sets": [
+            {
+              "exercise_id": "deadlift_conv",
+              "reps_done": 5,
+              "load_kg": 99,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "deadlift_conv",
+              "reps_done": 5,
+              "load_kg": 99,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "deadlift_conv",
+              "reps_done": 5,
+              "load_kg": 99,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "deadlift_conv",
+              "reps_done": 5,
+              "load_kg": 99,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "leg_press_45",
+              "reps_done": 8,
+              "load_kg": 120,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "leg_press_45",
+              "reps_done": 8,
+              "load_kg": 120,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "leg_press_45",
+              "reps_done": 8,
+              "load_kg": 120,
+              "rpe_perceived": 7.5
+            }
+          ],
+          "label": "Lower D"
+        },
+        "created_at": "2026-04-25T18:00:00.000Z"
+      },
+      {
+        "id": 21,
+        "session_id": 21,
+        "seance_date": "2026-04-27",
+        "cycle_index": 2,
+        "week_in_cycle": 1,
+        "feedback": {
+          "seance_date": "2026-04-27",
+          "week_in_cycle": 1,
+          "cycle_index": 2,
+          "rpe_target": 7.5,
+          "sets": [
+            {
+              "exercise_id": "bench_bb",
+              "reps_done": 5,
+              "load_kg": 61,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "bench_bb",
+              "reps_done": 5,
+              "load_kg": 61,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "bench_bb",
+              "reps_done": 5,
+              "load_kg": 61,
+              "rpe_perceived": 7.5
+            },
+            {
+              "exercise_id": "bench_bb",
+              "reps_done": 5,
+              "load_kg": 61,
               "rpe_perceived": 7.5
             },
             {
@@ -7547,19 +7764,19 @@
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 98,
+              "load_kg": 100,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 98,
+              "load_kg": 100,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 98,
+              "load_kg": 100,
               "rpe_perceived": 7.5
             }
           ],
@@ -7582,25 +7799,25 @@
             {
               "exercise_id": "bb_row",
               "reps_done": 5,
-              "load_kg": 56,
+              "load_kg": 57,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "bb_row",
               "reps_done": 5,
-              "load_kg": 56,
+              "load_kg": 57,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "bb_row",
               "reps_done": 5,
-              "load_kg": 56,
+              "load_kg": 57,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "bb_row",
               "reps_done": 5,
-              "load_kg": 56,
+              "load_kg": 57,
               "rpe_perceived": 7.5
             },
             {
@@ -7677,43 +7894,43 @@
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 99,
+              "load_kg": 101,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 99,
+              "load_kg": 101,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 99,
+              "load_kg": 101,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 99,
+              "load_kg": 101,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "leg_press_45",
               "reps_done": 8,
-              "load_kg": 120,
+              "load_kg": 121,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "leg_press_45",
               "reps_done": 8,
-              "load_kg": 120,
+              "load_kg": 121,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "leg_press_45",
               "reps_done": 8,
-              "load_kg": 120,
+              "load_kg": 121,
               "rpe_perceived": 7.5
             }
           ],
@@ -7736,25 +7953,25 @@
             {
               "exercise_id": "bench_bb",
               "reps_done": 7,
-              "load_kg": 61,
+              "load_kg": 62,
               "rpe_perceived": 9.5
             },
             {
               "exercise_id": "bench_bb",
               "reps_done": 7,
-              "load_kg": 61,
+              "load_kg": 62,
               "rpe_perceived": 9.5
             },
             {
               "exercise_id": "bench_bb",
               "reps_done": 7,
-              "load_kg": 61,
+              "load_kg": 62,
               "rpe_perceived": 9.5
             },
             {
               "exercise_id": "bench_bb",
               "reps_done": 7,
-              "load_kg": 61,
+              "load_kg": 62,
               "rpe_perceived": 9.5
             },
             {
@@ -7855,19 +8072,19 @@
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 100,
+              "load_kg": 102,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 100,
+              "load_kg": 102,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 100,
+              "load_kg": 102,
               "rpe_perceived": 7.5
             }
           ],
@@ -7985,43 +8202,43 @@
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 4,
-              "load_kg": 101,
+              "load_kg": 103,
               "rpe_perceived": 9
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 4,
-              "load_kg": 101,
+              "load_kg": 103,
               "rpe_perceived": 9
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 4,
-              "load_kg": 101,
+              "load_kg": 103,
               "rpe_perceived": 9
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 4,
-              "load_kg": 101,
+              "load_kg": 103,
               "rpe_perceived": 9
             },
             {
               "exercise_id": "leg_press_45",
               "reps_done": 7,
-              "load_kg": 121,
+              "load_kg": 122,
               "rpe_perceived": 9
             },
             {
               "exercise_id": "leg_press_45",
               "reps_done": 7,
-              "load_kg": 121,
+              "load_kg": 122,
               "rpe_perceived": 9
             },
             {
               "exercise_id": "leg_press_45",
               "reps_done": 7,
-              "load_kg": 121,
+              "load_kg": 122,
               "rpe_perceived": 9
             }
           ],
@@ -8044,25 +8261,25 @@
             {
               "exercise_id": "bench_bb",
               "reps_done": 5,
-              "load_kg": 62,
+              "load_kg": 63,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "bench_bb",
               "reps_done": 5,
-              "load_kg": 62,
+              "load_kg": 63,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "bench_bb",
               "reps_done": 5,
-              "load_kg": 62,
+              "load_kg": 63,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "bench_bb",
               "reps_done": 5,
-              "load_kg": 62,
+              "load_kg": 63,
               "rpe_perceived": 7.5
             },
             {
@@ -8163,19 +8380,19 @@
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 101,
+              "load_kg": 103,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 101,
+              "load_kg": 103,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 101,
+              "load_kg": 103,
               "rpe_perceived": 7.5
             }
           ],
@@ -8198,43 +8415,43 @@
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 102,
+              "load_kg": 104,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 102,
+              "load_kg": 104,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 102,
+              "load_kg": 104,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "deadlift_conv",
               "reps_done": 5,
-              "load_kg": 102,
+              "load_kg": 104,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "leg_press_45",
               "reps_done": 8,
-              "load_kg": 120,
+              "load_kg": 122,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "leg_press_45",
               "reps_done": 8,
-              "load_kg": 120,
+              "load_kg": 122,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "leg_press_45",
               "reps_done": 8,
-              "load_kg": 120,
+              "load_kg": 122,
               "rpe_perceived": 7.5
             }
           ],
@@ -8257,25 +8474,25 @@
             {
               "exercise_id": "bench_bb",
               "reps_done": 5,
-              "load_kg": 63,
+              "load_kg": 64,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "bench_bb",
               "reps_done": 5,
-              "load_kg": 63,
+              "load_kg": 64,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "bench_bb",
               "reps_done": 5,
-              "load_kg": 63,
+              "load_kg": 64,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "bench_bb",
               "reps_done": 5,
-              "load_kg": 63,
+              "load_kg": 64,
               "rpe_perceived": 7.5
             },
             {
@@ -8317,19 +8534,19 @@
             {
               "exercise_id": "triceps_pushdown_rope",
               "reps_done": 8,
-              "load_kg": 16,
+              "load_kg": 17,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "triceps_pushdown_rope",
               "reps_done": 8,
-              "load_kg": 16,
+              "load_kg": 17,
               "rpe_perceived": 7.5
             },
             {
               "exercise_id": "triceps_pushdown_rope",
               "reps_done": 8,
-              "load_kg": 16,
+              "load_kg": 17,
               "rpe_perceived": 7.5
             }
           ],
@@ -9511,7 +9728,7 @@
         "id": 147,
         "date": "2026-04-20",
         "exercise_id": "bench_bb",
-        "e1rm": 73.2,
+        "e1rm": 73.9,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9519,7 +9736,7 @@
         "id": 148,
         "date": "2026-04-20",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9535,7 +9752,7 @@
         "id": 150,
         "date": "2026-04-20",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -27.7,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9551,7 +9768,7 @@
         "id": 152,
         "date": "2026-04-20",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 21.7,
+        "e1rm": 21.9,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9567,7 +9784,7 @@
         "id": 154,
         "date": "2026-04-22",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9575,7 +9792,7 @@
         "id": 155,
         "date": "2026-04-22",
         "exercise_id": "deadlift_conv",
-        "e1rm": 119.1,
+        "e1rm": 120.3,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9583,7 +9800,7 @@
         "id": 156,
         "date": "2026-04-22",
         "exercise_id": "bench_bb",
-        "e1rm": 73.2,
+        "e1rm": 73.9,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9591,7 +9808,7 @@
         "id": 157,
         "date": "2026-04-22",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9607,7 +9824,7 @@
         "id": 159,
         "date": "2026-04-22",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -27.7,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9623,7 +9840,7 @@
         "id": 161,
         "date": "2026-04-22",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 21.7,
+        "e1rm": 21.9,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9639,7 +9856,7 @@
         "id": 163,
         "date": "2026-04-24",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9647,7 +9864,7 @@
         "id": 164,
         "date": "2026-04-24",
         "exercise_id": "deadlift_conv",
-        "e1rm": 119.1,
+        "e1rm": 120.3,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9655,7 +9872,7 @@
         "id": 165,
         "date": "2026-04-24",
         "exercise_id": "bench_bb",
-        "e1rm": 73.2,
+        "e1rm": 73.9,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9663,7 +9880,7 @@
         "id": 166,
         "date": "2026-04-24",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9671,7 +9888,7 @@
         "id": 167,
         "date": "2026-04-24",
         "exercise_id": "bb_row",
-        "e1rm": 67.8,
+        "e1rm": 68.5,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9679,7 +9896,7 @@
         "id": 168,
         "date": "2026-04-24",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9687,7 +9904,7 @@
         "id": 169,
         "date": "2026-04-24",
         "exercise_id": "bb_curl",
-        "e1rm": 28.7,
+        "e1rm": 29,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9695,7 +9912,7 @@
         "id": 170,
         "date": "2026-04-24",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 21.7,
+        "e1rm": 22.1,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9711,7 +9928,7 @@
         "id": 172,
         "date": "2026-04-25",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9719,7 +9936,7 @@
         "id": 173,
         "date": "2026-04-25",
         "exercise_id": "deadlift_conv",
-        "e1rm": 119.1,
+        "e1rm": 121.5,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9727,7 +9944,7 @@
         "id": 174,
         "date": "2026-04-25",
         "exercise_id": "bench_bb",
-        "e1rm": 73.2,
+        "e1rm": 73.9,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9735,7 +9952,7 @@
         "id": 175,
         "date": "2026-04-25",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9743,7 +9960,7 @@
         "id": 176,
         "date": "2026-04-25",
         "exercise_id": "bb_row",
-        "e1rm": 67.8,
+        "e1rm": 68.5,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9751,7 +9968,7 @@
         "id": 177,
         "date": "2026-04-25",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9759,7 +9976,7 @@
         "id": 178,
         "date": "2026-04-25",
         "exercise_id": "bb_curl",
-        "e1rm": 28.7,
+        "e1rm": 29,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9767,7 +9984,7 @@
         "id": 179,
         "date": "2026-04-25",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 21.7,
+        "e1rm": 22.1,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9775,7 +9992,7 @@
         "id": 180,
         "date": "2026-04-25",
         "exercise_id": "leg_press_45",
-        "e1rm": 166.4,
+        "e1rm": 168.1,
         "cycle_index": 1,
         "week_in_cycle": 5
       },
@@ -9783,7 +10000,7 @@
         "id": 181,
         "date": "2026-04-27",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9791,7 +10008,7 @@
         "id": 182,
         "date": "2026-04-27",
         "exercise_id": "deadlift_conv",
-        "e1rm": 119.1,
+        "e1rm": 121.5,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9799,7 +10016,7 @@
         "id": 183,
         "date": "2026-04-27",
         "exercise_id": "bench_bb",
-        "e1rm": 73.9,
+        "e1rm": 74.6,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9807,7 +10024,7 @@
         "id": 184,
         "date": "2026-04-27",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9815,7 +10032,7 @@
         "id": 185,
         "date": "2026-04-27",
         "exercise_id": "bb_row",
-        "e1rm": 67.8,
+        "e1rm": 68.5,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9823,7 +10040,7 @@
         "id": 186,
         "date": "2026-04-27",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9831,7 +10048,7 @@
         "id": 187,
         "date": "2026-04-27",
         "exercise_id": "bb_curl",
-        "e1rm": 28.7,
+        "e1rm": 29,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9839,7 +10056,7 @@
         "id": 188,
         "date": "2026-04-27",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 21.9,
+        "e1rm": 22.3,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9847,7 +10064,7 @@
         "id": 189,
         "date": "2026-04-27",
         "exercise_id": "leg_press_45",
-        "e1rm": 166.4,
+        "e1rm": 168.1,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9879,7 +10096,7 @@
         "id": 193,
         "date": "2026-04-29",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9887,7 +10104,7 @@
         "id": 194,
         "date": "2026-04-29",
         "exercise_id": "deadlift_conv",
-        "e1rm": 120.3,
+        "e1rm": 122.7,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9895,7 +10112,7 @@
         "id": 195,
         "date": "2026-04-29",
         "exercise_id": "bench_bb",
-        "e1rm": 73.9,
+        "e1rm": 74.6,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9903,7 +10120,7 @@
         "id": 196,
         "date": "2026-04-29",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9911,7 +10128,7 @@
         "id": 197,
         "date": "2026-04-29",
         "exercise_id": "bb_row",
-        "e1rm": 67.8,
+        "e1rm": 68.5,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9919,7 +10136,7 @@
         "id": 198,
         "date": "2026-04-29",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9927,7 +10144,7 @@
         "id": 199,
         "date": "2026-04-29",
         "exercise_id": "bb_curl",
-        "e1rm": 28.7,
+        "e1rm": 29,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9935,7 +10152,7 @@
         "id": 200,
         "date": "2026-04-29",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 21.9,
+        "e1rm": 22.3,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9943,7 +10160,7 @@
         "id": 201,
         "date": "2026-04-29",
         "exercise_id": "leg_press_45",
-        "e1rm": 166.4,
+        "e1rm": 168.1,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9975,7 +10192,7 @@
         "id": 205,
         "date": "2026-05-01",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9983,7 +10200,7 @@
         "id": 206,
         "date": "2026-05-01",
         "exercise_id": "deadlift_conv",
-        "e1rm": 120.3,
+        "e1rm": 122.7,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9991,7 +10208,7 @@
         "id": 207,
         "date": "2026-05-01",
         "exercise_id": "bench_bb",
-        "e1rm": 73.9,
+        "e1rm": 74.6,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -9999,7 +10216,7 @@
         "id": 208,
         "date": "2026-05-01",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10007,7 +10224,7 @@
         "id": 209,
         "date": "2026-05-01",
         "exercise_id": "bb_row",
-        "e1rm": 68.5,
+        "e1rm": 69.2,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10015,7 +10232,7 @@
         "id": 210,
         "date": "2026-05-01",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10023,7 +10240,7 @@
         "id": 211,
         "date": "2026-05-01",
         "exercise_id": "bb_curl",
-        "e1rm": 29,
+        "e1rm": 29.3,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10031,7 +10248,7 @@
         "id": 212,
         "date": "2026-05-01",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.1,
+        "e1rm": 22.5,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10039,7 +10256,7 @@
         "id": 213,
         "date": "2026-05-01",
         "exercise_id": "leg_press_45",
-        "e1rm": 166.4,
+        "e1rm": 168.1,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10071,7 +10288,7 @@
         "id": 217,
         "date": "2026-05-02",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10079,7 +10296,7 @@
         "id": 218,
         "date": "2026-05-02",
         "exercise_id": "deadlift_conv",
-        "e1rm": 121.5,
+        "e1rm": 123.9,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10087,7 +10304,7 @@
         "id": 219,
         "date": "2026-05-02",
         "exercise_id": "bench_bb",
-        "e1rm": 73.9,
+        "e1rm": 74.6,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10095,7 +10312,7 @@
         "id": 220,
         "date": "2026-05-02",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10103,7 +10320,7 @@
         "id": 221,
         "date": "2026-05-02",
         "exercise_id": "bb_row",
-        "e1rm": 68.5,
+        "e1rm": 69.2,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10111,7 +10328,7 @@
         "id": 222,
         "date": "2026-05-02",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10119,7 +10336,7 @@
         "id": 223,
         "date": "2026-05-02",
         "exercise_id": "bb_curl",
-        "e1rm": 29,
+        "e1rm": 29.3,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10127,7 +10344,7 @@
         "id": 224,
         "date": "2026-05-02",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.1,
+        "e1rm": 22.5,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10135,7 +10352,7 @@
         "id": 225,
         "date": "2026-05-02",
         "exercise_id": "leg_press_45",
-        "e1rm": 168.1,
+        "e1rm": 169.8,
         "cycle_index": 2,
         "week_in_cycle": 1
       },
@@ -10167,7 +10384,7 @@
         "id": 229,
         "date": "2026-05-04",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10175,7 +10392,7 @@
         "id": 230,
         "date": "2026-05-04",
         "exercise_id": "deadlift_conv",
-        "e1rm": 121.5,
+        "e1rm": 123.9,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10183,7 +10400,7 @@
         "id": 231,
         "date": "2026-05-04",
         "exercise_id": "bench_bb",
-        "e1rm": 75.7,
+        "e1rm": 76.5,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10191,7 +10408,7 @@
         "id": 232,
         "date": "2026-05-04",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10199,7 +10416,7 @@
         "id": 233,
         "date": "2026-05-04",
         "exercise_id": "bb_row",
-        "e1rm": 68.5,
+        "e1rm": 69.2,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10207,7 +10424,7 @@
         "id": 234,
         "date": "2026-05-04",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10215,7 +10432,7 @@
         "id": 235,
         "date": "2026-05-04",
         "exercise_id": "bb_curl",
-        "e1rm": 29,
+        "e1rm": 29.3,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10223,7 +10440,7 @@
         "id": 236,
         "date": "2026-05-04",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.3,
+        "e1rm": 22.7,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10231,7 +10448,7 @@
         "id": 237,
         "date": "2026-05-04",
         "exercise_id": "leg_press_45",
-        "e1rm": 168.1,
+        "e1rm": 169.8,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10263,7 +10480,7 @@
         "id": 241,
         "date": "2026-05-06",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10271,7 +10488,7 @@
         "id": 242,
         "date": "2026-05-06",
         "exercise_id": "deadlift_conv",
-        "e1rm": 122.7,
+        "e1rm": 125.1,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10279,7 +10496,7 @@
         "id": 243,
         "date": "2026-05-06",
         "exercise_id": "bench_bb",
-        "e1rm": 75.7,
+        "e1rm": 76.5,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10287,7 +10504,7 @@
         "id": 244,
         "date": "2026-05-06",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10295,7 +10512,7 @@
         "id": 245,
         "date": "2026-05-06",
         "exercise_id": "bb_row",
-        "e1rm": 68.5,
+        "e1rm": 69.2,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10303,7 +10520,7 @@
         "id": 246,
         "date": "2026-05-06",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10311,7 +10528,7 @@
         "id": 247,
         "date": "2026-05-06",
         "exercise_id": "bb_curl",
-        "e1rm": 29,
+        "e1rm": 29.3,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10319,7 +10536,7 @@
         "id": 248,
         "date": "2026-05-06",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.3,
+        "e1rm": 22.7,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10327,7 +10544,7 @@
         "id": 249,
         "date": "2026-05-06",
         "exercise_id": "leg_press_45",
-        "e1rm": 168.1,
+        "e1rm": 169.8,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10359,7 +10576,7 @@
         "id": 253,
         "date": "2026-05-08",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10367,7 +10584,7 @@
         "id": 254,
         "date": "2026-05-08",
         "exercise_id": "deadlift_conv",
-        "e1rm": 122.7,
+        "e1rm": 125.1,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10375,7 +10592,7 @@
         "id": 255,
         "date": "2026-05-08",
         "exercise_id": "bench_bb",
-        "e1rm": 75.7,
+        "e1rm": 76.5,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10383,7 +10600,7 @@
         "id": 256,
         "date": "2026-05-08",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10391,7 +10608,7 @@
         "id": 257,
         "date": "2026-05-08",
         "exercise_id": "bb_row",
-        "e1rm": 69.2,
+        "e1rm": 69.9,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10399,7 +10616,7 @@
         "id": 258,
         "date": "2026-05-08",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10407,7 +10624,7 @@
         "id": 259,
         "date": "2026-05-08",
         "exercise_id": "bb_curl",
-        "e1rm": 29.3,
+        "e1rm": 29.6,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10415,7 +10632,7 @@
         "id": 260,
         "date": "2026-05-08",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.5,
+        "e1rm": 22.9,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10423,7 +10640,7 @@
         "id": 261,
         "date": "2026-05-08",
         "exercise_id": "leg_press_45",
-        "e1rm": 168.1,
+        "e1rm": 169.8,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10455,7 +10672,7 @@
         "id": 265,
         "date": "2026-05-09",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10463,7 +10680,7 @@
         "id": 266,
         "date": "2026-05-09",
         "exercise_id": "deadlift_conv",
-        "e1rm": 122.1,
+        "e1rm": 124.5,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10471,7 +10688,7 @@
         "id": 267,
         "date": "2026-05-09",
         "exercise_id": "bench_bb",
-        "e1rm": 75.7,
+        "e1rm": 76.5,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10479,7 +10696,7 @@
         "id": 268,
         "date": "2026-05-09",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10487,7 +10704,7 @@
         "id": 269,
         "date": "2026-05-09",
         "exercise_id": "bb_row",
-        "e1rm": 69.2,
+        "e1rm": 69.9,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10495,7 +10712,7 @@
         "id": 270,
         "date": "2026-05-09",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10503,7 +10720,7 @@
         "id": 271,
         "date": "2026-05-09",
         "exercise_id": "bb_curl",
-        "e1rm": 29.3,
+        "e1rm": 29.6,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10511,7 +10728,7 @@
         "id": 272,
         "date": "2026-05-09",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.5,
+        "e1rm": 22.9,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10519,7 +10736,7 @@
         "id": 273,
         "date": "2026-05-09",
         "exercise_id": "leg_press_45",
-        "e1rm": 167.3,
+        "e1rm": 169,
         "cycle_index": 2,
         "week_in_cycle": 2
       },
@@ -10551,7 +10768,7 @@
         "id": 277,
         "date": "2026-05-11",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10559,7 +10776,7 @@
         "id": 278,
         "date": "2026-05-11",
         "exercise_id": "deadlift_conv",
-        "e1rm": 122.1,
+        "e1rm": 124.5,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10567,7 +10784,7 @@
         "id": 279,
         "date": "2026-05-11",
         "exercise_id": "bench_bb",
-        "e1rm": 76.5,
+        "e1rm": 77.3,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10575,7 +10792,7 @@
         "id": 280,
         "date": "2026-05-11",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10583,7 +10800,7 @@
         "id": 281,
         "date": "2026-05-11",
         "exercise_id": "bb_row",
-        "e1rm": 69.2,
+        "e1rm": 69.9,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10591,7 +10808,7 @@
         "id": 282,
         "date": "2026-05-11",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10599,7 +10816,7 @@
         "id": 283,
         "date": "2026-05-11",
         "exercise_id": "bb_curl",
-        "e1rm": 29.3,
+        "e1rm": 29.6,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10607,7 +10824,7 @@
         "id": 284,
         "date": "2026-05-11",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.7,
+        "e1rm": 23.1,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10615,7 +10832,7 @@
         "id": 285,
         "date": "2026-05-11",
         "exercise_id": "leg_press_45",
-        "e1rm": 167.3,
+        "e1rm": 169,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10647,7 +10864,7 @@
         "id": 289,
         "date": "2026-05-13",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10655,7 +10872,7 @@
         "id": 290,
         "date": "2026-05-13",
         "exercise_id": "deadlift_conv",
-        "e1rm": 123.3,
+        "e1rm": 125.7,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10663,7 +10880,7 @@
         "id": 291,
         "date": "2026-05-13",
         "exercise_id": "bench_bb",
-        "e1rm": 76.5,
+        "e1rm": 77.3,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10671,7 +10888,7 @@
         "id": 292,
         "date": "2026-05-13",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10679,7 +10896,7 @@
         "id": 293,
         "date": "2026-05-13",
         "exercise_id": "bb_row",
-        "e1rm": 69.2,
+        "e1rm": 69.9,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10687,7 +10904,7 @@
         "id": 294,
         "date": "2026-05-13",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10695,7 +10912,7 @@
         "id": 295,
         "date": "2026-05-13",
         "exercise_id": "bb_curl",
-        "e1rm": 29.3,
+        "e1rm": 29.6,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10703,7 +10920,7 @@
         "id": 296,
         "date": "2026-05-13",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.7,
+        "e1rm": 23.1,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10711,7 +10928,7 @@
         "id": 297,
         "date": "2026-05-13",
         "exercise_id": "leg_press_45",
-        "e1rm": 167.3,
+        "e1rm": 169,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10743,7 +10960,7 @@
         "id": 301,
         "date": "2026-05-16",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10751,7 +10968,7 @@
         "id": 302,
         "date": "2026-05-16",
         "exercise_id": "deadlift_conv",
-        "e1rm": 124.5,
+        "e1rm": 127,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10759,7 +10976,7 @@
         "id": 303,
         "date": "2026-05-16",
         "exercise_id": "bench_bb",
-        "e1rm": 76.5,
+        "e1rm": 77.3,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10767,7 +10984,7 @@
         "id": 304,
         "date": "2026-05-16",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10775,7 +10992,7 @@
         "id": 305,
         "date": "2026-05-16",
         "exercise_id": "bb_row",
-        "e1rm": 69.2,
+        "e1rm": 69.9,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10783,7 +11000,7 @@
         "id": 306,
         "date": "2026-05-16",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10791,7 +11008,7 @@
         "id": 307,
         "date": "2026-05-16",
         "exercise_id": "bb_curl",
-        "e1rm": 29.3,
+        "e1rm": 29.6,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10799,7 +11016,7 @@
         "id": 308,
         "date": "2026-05-16",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.7,
+        "e1rm": 23.1,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10807,7 +11024,7 @@
         "id": 309,
         "date": "2026-05-16",
         "exercise_id": "leg_press_45",
-        "e1rm": 169,
+        "e1rm": 170.7,
         "cycle_index": 2,
         "week_in_cycle": 3
       },
@@ -10839,7 +11056,7 @@
         "id": 313,
         "date": "2026-05-18",
         "exercise_id": "squat_bb_high",
-        "e1rm": 100.5,
+        "e1rm": 101.5,
         "cycle_index": 2,
         "week_in_cycle": 4
       },
@@ -10847,7 +11064,7 @@
         "id": 314,
         "date": "2026-05-18",
         "exercise_id": "deadlift_conv",
-        "e1rm": 124.5,
+        "e1rm": 127,
         "cycle_index": 2,
         "week_in_cycle": 4
       },
@@ -10855,7 +11072,7 @@
         "id": 315,
         "date": "2026-05-18",
         "exercise_id": "bench_bb",
-        "e1rm": 77.3,
+        "e1rm": 78.1,
         "cycle_index": 2,
         "week_in_cycle": 4
       },
@@ -10863,7 +11080,7 @@
         "id": 316,
         "date": "2026-05-18",
         "exercise_id": "ohp_bb_standing",
-        "e1rm": 47.2,
+        "e1rm": 47.7,
         "cycle_index": 2,
         "week_in_cycle": 4
       },
@@ -10871,7 +11088,7 @@
         "id": 317,
         "date": "2026-05-18",
         "exercise_id": "bb_row",
-        "e1rm": 69.2,
+        "e1rm": 69.9,
         "cycle_index": 2,
         "week_in_cycle": 4
       },
@@ -10879,7 +11096,7 @@
         "id": 318,
         "date": "2026-05-18",
         "exercise_id": "pullup_assisted",
-        "e1rm": -27.4,
+        "e1rm": -28,
         "cycle_index": 2,
         "week_in_cycle": 4
       },
@@ -10887,7 +11104,7 @@
         "id": 319,
         "date": "2026-05-18",
         "exercise_id": "bb_curl",
-        "e1rm": 29.3,
+        "e1rm": 29.6,
         "cycle_index": 2,
         "week_in_cycle": 4
       },
@@ -10895,7 +11112,7 @@
         "id": 320,
         "date": "2026-05-18",
         "exercise_id": "triceps_pushdown_rope",
-        "e1rm": 22.9,
+        "e1rm": 23.3,
         "cycle_index": 2,
         "week_in_cycle": 4
       },
@@ -10903,7 +11120,7 @@
         "id": 321,
         "date": "2026-05-18",
         "exercise_id": "leg_press_45",
-        "e1rm": 169,
+        "e1rm": 170.7,
         "cycle_index": 2,
         "week_in_cycle": 4
       },
@@ -10940,15 +11157,15 @@
         "review": {
           "cycle_index": 1,
           "plafonds_progression": {
-            "squat_bb_high": 5.5,
-            "deadlift_conv": 9.1,
-            "bench_bb": 2.5,
-            "ohp_bb_standing": 1.7,
-            "bb_row": 2.8,
-            "pullup_assisted": -2.2,
-            "bb_curl": 1.2,
-            "triceps_pushdown_rope": 1.5,
-            "leg_press_45": 6.4
+            "squat_bb_high": 6.5,
+            "deadlift_conv": 11.5,
+            "bench_bb": 3.2,
+            "ohp_bb_standing": 2.2,
+            "bb_row": 3.5,
+            "pullup_assisted": -2.8,
+            "bb_curl": 1.5,
+            "triceps_pushdown_rope": 1.9,
+            "leg_press_45": 8.1
           },
           "muscles_progresses": [
             "pectoraux",
@@ -10965,32 +11182,35 @@
           ],
           "muscles_overshoot": [],
           "adherence_pct": 1,
-          "volume_total_kg": 49194,
+          "volume_total_kg": 56372,
           "PRs": [
             [
               "squat_bb_high",
-              5.5
+              6.5
             ],
             [
               "deadlift_conv",
-              9.1
+              11.5
             ],
             [
               "bench_bb",
-              2.5
+              3.2
+            ],
+            [
+              "ohp_bb_standing",
+              2.2
             ],
             [
               "bb_row",
-              2.8
+              3.5
             ],
             [
               "leg_press_45",
-              6.4
+              8.1
             ]
           ],
           "suggested_action": "continuer",
-          "warnings": [],
-          "recovery_taken": false
+          "warnings": []
         }
       },
       {
@@ -11048,21 +11268,21 @@
             {
               "exercise_id": "deadlift_conv",
               "reps": 5,
-              "load_kg": 103,
+              "load_kg": 105,
               "rpe_target": 7.5,
               "rest_s": 240
             },
             {
               "exercise_id": "deadlift_conv",
               "reps": 5,
-              "load_kg": 103,
+              "load_kg": 105,
               "rpe_target": 7.5,
               "rest_s": 240
             },
             {
               "exercise_id": "deadlift_conv",
               "reps": 5,
-              "load_kg": 103,
+              "load_kg": 105,
               "rpe_target": 7.5,
               "rest_s": 240
             }

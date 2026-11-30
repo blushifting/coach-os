@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { developGoals } from '@/test-utils/fixtures';
 import { Catalog } from '@/engine/catalog';
 import {
+  buildCustomSessionPlan,
   endOfCycle,
   endOfWeek,
   generateSession,
@@ -102,6 +103,79 @@ describe('Engine e2e', () => {
     expect(state.cycle_index).toBe(cycleAvant + 1);
     expect(state.current_cycle_plan).not.toBeNull();
     expect(state.current_week_in_cycle).toBe(1);
+  });
+});
+
+describe('toutes les semaines et toutes les séances suivent la même règle', () => {
+  function withPlan() {
+    const state = startUser(profile(), catalog, {
+      muscleGoals: developGoals(['pectoraux', 'dos_largeur', 'quadriceps']),
+    });
+    state.current_cycle_plan = autoGenerateCyclePlanV3(state, catalog);
+    return state;
+  }
+
+  it('mêmes exercices, séries, charges et reps de la semaine 1 à la semaine 6', () => {
+    const state = withPlan();
+    const items = [1, 2, 3, 4, 5, 6].map(
+      (week) => generateSession(state, catalog, 0, '2026-02-02', week).items,
+    );
+    for (const other of items) expect(other).toEqual(items[0]);
+  });
+
+  it('un ancien programme garde son nombre de séries : sa semaine 5 réduite est ignorée', () => {
+    const state = withPlan();
+    const expected = generateSession(state, catalog, 0, '2026-02-02', 5).items;
+    for (const day of state.current_cycle_plan!.days) {
+      // Champ des programmes enregistrés avant la 2.5.5.
+      for (const ex of day.exercises) Object.assign(ex, { progression: [3, 3, 3, 3, 1] });
+    }
+    expect(generateSession(state, catalog, 0, '2026-02-02', 5).items).toEqual(expected);
+  });
+
+  it('semaine 5 : le Plafond se mesure comme les autres semaines, à la hausse et à la baisse', () => {
+    const measure = (week: number, load: number) => {
+      const state = withPlan();
+      state.e1rm['bench_bb'] = 100;
+      recordFeedback(state, catalog, {
+        seance_date: '2026-02-02',
+        week_in_cycle: week,
+        cycle_index: 1,
+        rpe_target: 9,
+        label: 'A',
+        sets: [{ exercise_id: 'bench_bb', reps_done: 8, load_kg: load, rpe_perceived: 9 }],
+      });
+      return state.e1rm['bench_bb']!;
+    };
+    expect(measure(5, 100)).toBe(measure(2, 100));
+    expect(measure(5, 100)).toBeGreaterThan(100);
+    expect(measure(5, 50)).toBe(measure(2, 50));
+    expect(measure(5, 50)).toBeLessThan(100);
+  });
+
+  it('séance libre et séance du programme se suivent sans différence', () => {
+    const state = withPlan();
+    const { exercise_id, sets } = generateSession(state, catalog, 0, '2026-02-02').items[0]!;
+    recordFeedback(state, catalog, {
+      seance_date: '2026-02-02',
+      week_in_cycle: 1,
+      cycle_index: 1,
+      rpe_target: 9,
+      label: 'Séance libre',
+      sets: sets.map((_, i) => ({
+        exercise_id,
+        reps_done: 9 - i,
+        load_kg: 40,
+        rpe_perceived: 9,
+      })),
+    });
+    const program = generateSession(state, catalog, 0, '2026-02-04').items[0]!;
+    const custom = buildCustomSessionPlan(state, catalog, {
+      seanceDate: '2026-02-04',
+      slots: [{ exerciseId: exercise_id, nSets: sets.length }],
+    }).items[0]!;
+    expect(custom).toEqual(program);
+    expect(program.sets[0]!.load_kg).toBe(40);
   });
 });
 

@@ -46,12 +46,13 @@ import { SetInput } from './SetInput';
 const NO_KEYS: ReadonlySet<string> = new Set<string>();
 
 /**
- * Clés `${itemIdx}-${setIdx}` des séries dont la charge a été changée
- * par l'ALGO. Se calcule en comparant les entries avant / après le recalibrage :
+ * Clés `${itemIdx}-${setIdx}-${champ}` des cases (reps ou charge) changées par
+ * l'ALGO. Se calcule en comparant les entries avant / après son passage :
  * `before` contient déjà la saisie de l'utilisateur, donc tout écart restant est
- * l'œuvre du moteur. C'est ce qui permet de ne PAS flasher sa propre saisie.
+ * l'œuvre du moteur. C'est ce qui permet de ne PAS flasher sa propre saisie. Une
+ * case de reps vide qui se remplit (calibration) n'est pas un changement.
  */
-function diffChangedLoads(
+function diffChangedFields(
   before: SessionEntries,
   after: SessionEntries,
 ): Set<string> {
@@ -63,7 +64,8 @@ function diffChangedLoads(
       const a = rowAfter[j];
       const b = rowBefore[j];
       if (!a || !b) continue;
-      if (a.load_kg !== b.load_kg) out.add(`${i}-${j}`);
+      if (a.load_kg !== b.load_kg) out.add(`${i}-${j}-load`);
+      if (b.reps !== null && a.reps !== b.reps) out.add(`${i}-${j}-reps`);
     }
   }
   return out;
@@ -139,7 +141,7 @@ export function SessionRunner({
   const reducedMotion = useReducedMotion();
   const today = useToday();
 
-  // Signal ponctuel « l'algo vient de changer cette charge ».
+  // Signal ponctuel « l'algo vient de changer cette case ».
   const [recalibratedKeys, setRecalibratedKeys] = useState<ReadonlySet<string>>(NO_KEYS);
   useEffect(() => {
     if (recalibratedKeys.size === 0) return;
@@ -224,9 +226,8 @@ export function SessionRunner({
   // Wrap onEntriesChange : à chaque fois qu'une série devient "fiable pour
   // calibration" (cf. `isCountableForLiveE1rm`), on déclenche le recalibrage
   // **uniquement pour les exos en mode calibration** (`confidence !==
-  // 'measured'`, Conv #16). Pour les exos déjà calibrés, on laisse les charges
-  // prescrites intactes en cours de séance — l'algo fin de séance s'occupera
-  // de la mise à jour stable du plafond.
+  // 'measured'`, Conv #16). Les exos déjà mesurés suivent
+  // `applyProgressionToUpcomingSets`.
   // Le trigger ne dépend plus de la seule transition `done`. Le
   // workflow réel est : reps+kg → cocher (done=true) → RPE après coche. Si
   // on déclenchait sur done false→true uniquement, on rateait la mesure car
@@ -270,9 +271,9 @@ export function SessionRunner({
         const isCalibrating =
           exId !== undefined &&
           (confidenceByExo[exId] ?? 'measured') !== 'measured';
-        // État AVANT les réécritures automatiques de charge : sert de
-        // référence pour savoir ce que l'algo a touché (cf. `diffChangedLoads`).
-        const beforeAutoLoads = next;
+        // État AVANT les réécritures automatiques : sert de référence pour
+        // savoir ce que l'algo a touché (cf. `diffChangedFields`).
+        const beforeAuto = next;
         if (isCalibrating) {
           next = recalibrateUpcomingSets({
             entries: next,
@@ -282,9 +283,8 @@ export function SessionRunner({
             itemIdx: triggeredIdx,
           });
         } else if (userState !== null && exId !== undefined && catalog.has(exId)) {
-          // Exo déjà mesuré : la règle de progression,
-          // série après série (cran suivant au haut de la fourchette, cran
-          // inférieur sous le bas, sinon la charge faite est reportée).
+          // Exo déjà mesuré : cran inférieur après une série sous le bas,
+          // sinon la charge faite est reportée avec ses reps. Jamais de hausse.
           next = applyProgressionToUpcomingSets({
             entries: next,
             plan,
@@ -294,7 +294,7 @@ export function SessionRunner({
             exercise: catalog.get(exId),
           });
         }
-        const touched = diffChangedLoads(beforeAutoLoads, next);
+        const touched = diffChangedFields(beforeAuto, next);
         if (touched.size > 0) setRecalibratedKeys(touched);
       }
       // Compléter toutes les séries d'un exo force le repli, MÊME si
@@ -600,7 +600,8 @@ export function SessionRunner({
                           chargeType={chargeType}
                           pdcOnly={pdcOnly}
                           unilateral={ex?.uni ?? false}
-                          recalibrated={recalibratedKeys.has(`${i}-${j}`)}
+                          loadRecalibrated={recalibratedKeys.has(`${i}-${j}-load`)}
+                          repsRecalibrated={recalibratedKeys.has(`${i}-${j}-reps`)}
                           onChange={(patch) =>
                             handleEntriesChange(updateSetEntry(entries, i, j, patch))
                           }

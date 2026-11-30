@@ -7,7 +7,7 @@
  * (skeleton_builder → sets_allocator), suivis des post-passes ci-dessous
  * (lengthened bias, fusion d'équivalents, rééquilibrage durées, préférence
  * d'équipement, étiquetage A/B/C). L'algo NE calcule PAS les charges live ;
- * ça reste à `buildPrescription` à chaque instanciation de séance.
+ * ça reste à `buildPrescriptions` à chaque instanciation de séance.
  */
 
 import type {
@@ -30,50 +30,8 @@ import {
   makePlannedExercise,
   makeWeeklyTemplate,
 } from './models';
-import {
-  MAX_SETS_PER_EXERCISE_PER_SESSION,
-  DELOAD_FACTOR,
-} from './volume';
+import { MAX_SETS_PER_EXERCISE_PER_SESSION } from './volume';
 import { pickIsolationsForMuscle } from './selection';
-
-// =============================================================================
-// 2. Progression de séries sur le cycle (Bloc L — séries fixes)
-// =============================================================================
-
-/**
- * Nombre de séries par semaine pour 1 exo, sur 5 semaines (4 + déload).
- *
- * **séries FIXES** sur les 4 semaines de travail, puis
- * déload. On a abandonné l'ancien bump hebdo « +1 série/sem/exo » (algo Coach OS
- * custom, infidèle aux sources : Israetel ajoute des séries par MUSCLE et SI
- * l'user progresse — synthèse experte, évidence faible — pas par exo et pas
- * inconditionnellement ; et au-delà de 5-6 séries/exo le rendement décroît,
- * Schoenfeld 2017). La progression intra-cycle passe désormais par l'intensité
- * (charge via recalibration e1RM + RPE cible qui monte) et les reps ; le volume
- * monte d'un cycle à l'autre via la recalibration de fin de cycle.
- *
- *   - w1-w4 : baseSets (plafonné au plafond DUR par-exo, 5)
- *   - w5    : déload, environ 50 % de base
- */
-export function cycleSetProgression(
-  baseSets: number,
-  vMaxPerExo: number = MAX_SETS_PER_EXERCISE_PER_SESSION,
-): number[] {
-  // Plafond DUR par-exo uniquement (pas de plancher ici : le maintien à 2
-  // séries doit pouvoir descendre sous 3 ; le plancher 3 des muscles travaillés
-  // est garanti en amont, au moment où `baseSets` est déterminé).
-  const sets = Math.min(vMaxPerExo, baseSets);
-  const progression: number[] = [sets, sets, sets, sets];
-  // Plancher de 2 séries : on ne prescrit jamais moins de 2 séries,
-  // même en récupération (un exo à 3 séries tombait à 1). Le déload reste réel
-  // via la charge (×0,9) et le RPE 6, pas seulement via le nombre de séries.
-  // …sans jamais dépasser le compte des semaines normales : un exo
-  // volontairement à 1 série resterait à 1 en récup, il ne doit pas y gagner
-  // une série.
-  const deload = Math.min(sets, Math.max(2, Math.trunc(sets * DELOAD_FACTOR)));
-  progression.push(deload);
-  return progression;
-}
 
 // =============================================================================
 // 6b. Garantie lengthened_bias cycle-level (cf. 09 §6.4, D2 Conv #7)
@@ -150,7 +108,6 @@ export function enforceLengthenedBias(
     weeklyTemplate.days[di]!.exercises[pi] = makePlannedExercise({
       exercise_id: replacement.id,
       base_sets: old.base_sets,
-      progression: old.progression,
       progression_rule: old.progression_rule,
     });
   }
@@ -177,7 +134,7 @@ function equivalenceKey(ex: Exercise): string {
 
 /**
  * Fusionne dans un jour les exos équivalents (cf. `equivalenceKey`) en
- * additionnant `base_sets` et `progression`. Le 1er exo rencontré sert d'ancre
+ * additionnant leurs `base_sets`. Le 1er exo rencontré sert d'ancre
  * (conserve son `exercise_id`, `role`, `intensity_scheme`, `progression_rule`).
  *
  * Cas typique : après `applyVariantReplacements` (Step5 onboarding), 2 slots
@@ -185,8 +142,7 @@ function equivalenceKey(ex: Exercise): string {
  * équivalents (ex: compound + isolation choisis par l'algo se retrouvent en
  * 2× bench_db si l'user remplace l'isolation par un compound équivalent).
  *
- * Cap : la somme de `base_sets` et chaque point de `progression` est cappée au
- * plafond DUR par-exo (`MAX_SETS_PER_EXERCISE_PER_SESSION` = 5) — la fusion
+ * Cap : la somme de `base_sets` est cappée au plafond DUR par-exo (`MAX_SETS_PER_EXERCISE_PER_SESSION` = 5) — la fusion
  * produit UN exercice, qui doit respecter la règle 3-5.
  */
 export function mergeEquivalentExercises(
@@ -211,17 +167,9 @@ export function mergeEquivalentExercises(
     const existing = merged[existingIdx]!;
     const cap = MAX_SETS_PER_EXERCISE_PER_SESSION;
     const fusedSets = Math.min(cap, existing.base_sets + planned.base_sets);
-    const len = Math.max(existing.progression.length, planned.progression.length);
-    const fusedProg: number[] = [];
-    for (let i = 0; i < len; i++) {
-      const a = existing.progression[i] ?? existing.base_sets;
-      const b = planned.progression[i] ?? planned.base_sets;
-      fusedProg.push(Math.min(cap, a + b));
-    }
     merged[existingIdx] = {
       ...existing,
       base_sets: fusedSets,
-      progression: fusedProg,
       role: existing.role ?? planned.role,
       intensity_scheme: existing.intensity_scheme ?? planned.intensity_scheme,
       progression_rule: existing.progression_rule ?? planned.progression_rule,
@@ -309,7 +257,6 @@ export function enforceEquipmentPreference(
       day.exercises[pi] = makePlannedExercise({
         exercise_id: pick.id,
         base_sets: planned.base_sets,
-        progression: planned.progression,
         progression_rule: planned.progression_rule,
         role: planned.role,
         intensity_scheme: planned.intensity_scheme,

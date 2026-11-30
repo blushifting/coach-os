@@ -3,9 +3,7 @@
  *
  * N° 2 : les séances programmées d'avance gardaient la semaine du jour où on
  * les programmait ; le compteur et le bilan de séance les rangeaient dans la
- * mauvaise semaine. Une séance programmée pour la semaine de récupération avant
- * la décision reçoit le nombre de séries d'une semaine normale, puis est ajustée
- * dès que la récupération est acceptée.
+ * mauvaise semaine.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -14,7 +12,6 @@ import {
   generateInitialCyclePlan,
   planSessionForDay,
   refreshHistory,
-  setDeloadDecision,
   startUser,
 } from '@/hooks/useEngine';
 import { getDb } from '@/db';
@@ -33,10 +30,6 @@ async function userWithCycleStartedDaysAgo(daysAgo: number): Promise<string> {
   await getDb().cycles.update(state.cycle_index, { start_date: start });
   await refreshHistory();
   return start;
-}
-
-function totalSets(plan: { items: ReadonlyArray<{ sets: readonly unknown[] }> }): number {
-  return plan.items.reduce((n, it) => n + it.sets.length, 0);
 }
 
 describe('e2e — semaine par dates (dump 2.4, étape 1)', () => {
@@ -69,20 +62,5 @@ describe('e2e — semaine par dates (dump 2.4, étape 1)', () => {
       .history.sessions.find((s) => s.seance_date === inNineDays)!;
     expect(row.week_in_cycle).toBe(2);
     expect(row.plan.week_in_cycle).toBe(2);
-  });
-
-  it('la récupération acceptée ajuste les séances déjà programmées dans sa semaine', async () => {
-    // Cycle commencé il y a 22 jours : on est en semaine 4.
-    const start = await userWithCycleStartedDaysAgo(22);
-    const week5Day = dateKey(addDays(new Date(start + 'T00:00:00'), 30));
-    const { plan: before } = await planSessionForDay({ dayIndex: 0, seanceDate: week5Day });
-    expect(before.week_in_cycle).toBe(5);
-
-    await setDeloadDecision('accepted');
-    const after = useCoachOsStore
-      .getState()
-      .history.sessions.find((s) => s.seance_date === week5Day)!;
-    expect(after.plan.week_in_cycle).toBe(5);
-    expect(totalSets(after.plan)).toBeLessThan(totalSets(before));
   });
 });

@@ -6,7 +6,6 @@
 import {
   Level,
   MuscleIntention,
-  Sex,
   makeMuscleGoal,
   makeProfile,
   type MuscleGoal,
@@ -25,8 +24,6 @@ export const EQUIP_FULL: ReadonlySet<string> = new Set([
 
 export function makeTestProfile(overrides: Partial<Profile> = {}): Profile {
   const base = makeProfile({
-    sex: Sex.HOMME,
-    age: 30,
     level: Level.INTERMEDIAIRE,
     sessions_per_week: 4,
     bodyweight_kg: 80,

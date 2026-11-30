@@ -1,5 +1,5 @@
 /**
- * Modèle de volume Israetel simplifié, détection de plateau et déload.
+ * Modèle de volume Israetel simplifié.
  *
  * Référence :
  *   - recherche/03_modele_mathematique.md, §5, §7, §8.1 (legacy)
@@ -12,7 +12,8 @@ import type {
   SessionFeedback,
   Muscle,
 } from './models';
-import { Sex, Level, MuscleIntention } from './models';
+import { Level, MuscleIntention } from './models';
+import { CYCLE_WEEKS } from './cycle-week';
 
 // =============================================================================
 // 1. V_min par muscle, niveau (cf. 03_§8.1)
@@ -41,20 +42,6 @@ export const V_MIN_BASE: Readonly<Record<string, Record<Level, number>>> = {
   lombaires: { [Level.DEBUTANT]: 4, [Level.INTERMEDIAIRE]: 6, [Level.AVANCE]: 8 },
 };
 
-export const FEMALE_BONUS_MUSCLES: ReadonlySet<string> = new Set([
-  'pectoraux',
-  'dos_largeur',
-  'dos_epaisseur',
-  'deltos_lateraux',
-  'deltos_posterieurs',
-  'biceps',
-  'triceps',
-]);
-export const FEMALE_BONUS_FACTOR = 1.15;
-
-export const SENIOR_AGE_THRESHOLD = 50;
-export const SENIOR_FACTOR = 0.8;
-
 /**
  * **zone haute** : un repère unique, commun à tous les
  * muscles, en séries pondérées par semaine. Au-delà, le volume est dit « élevé »
@@ -72,14 +59,6 @@ export const SENIOR_FACTOR = 0.8;
  */
 export const VOLUME_HIGH_MARK = 20;
 
-export const DELOAD_FACTOR = 0.5;
-/**
- * Conv #21bis — Semaine du cycle dédiée au déload (5/5 par convention).
- * Dupliqué côté `lib/dashboard.ts` (`DELOAD_WEEK_INDEX`) mais le moteur
- * reste pur (pas d'import depuis lib/). Toute relecture doit se baser
- * sur cette constante plutôt qu'un `=== 5` magique.
- */
-export const DELOAD_WEEK_IN_CYCLE = 5;
 
 // Cf. 09 §5.1 — rendement décroissant >5-6 séries/exo (Schoenfeld 2017).
 export const SETS_PER_SESSION_OPTIMAL = 5;
@@ -94,20 +73,17 @@ export const MAINTENANCE_FACTOR = 0.4;
 // 3. Initialisation des bornes
 // =============================================================================
 
-/** Seuil de croissance (V_min) par muscle pour ce profil. */
+/**
+ * Seuil de croissance (V_min) par muscle pour ce profil. Ni le sexe ni l'âge ne
+ * le changent : les gains relatifs sont similaires entre femmes et hommes
+ * (Refalo et al. 2025, méta-analyse, résumé lu), et baisser le volume après
+ * 50 ans va à l'inverse de Bickel et al. 2011 (résumé lu) : les plus âgés ont
+ * besoin de plus de travail pour conserver leur muscle.
+ */
 export function initialGrowthThresholds(profile: Profile): Record<string, number> {
-  const vMin: Record<string, number> = {};
-  for (const [muscle, byLevel] of Object.entries(V_MIN_BASE)) {
-    let base = byLevel[profile.level];
-    if (profile.sex === Sex.FEMME && FEMALE_BONUS_MUSCLES.has(muscle)) {
-      base *= FEMALE_BONUS_FACTOR;
-    }
-    if (profile.age >= SENIOR_AGE_THRESHOLD) {
-      base *= SENIOR_FACTOR;
-    }
-    vMin[muscle] = base;
-  }
-  return vMin;
+  return Object.fromEntries(
+    Object.entries(V_MIN_BASE).map(([muscle, byLevel]) => [muscle, byLevel[profile.level]]),
+  );
 }
 
 // =============================================================================
@@ -169,9 +145,8 @@ export const DEVELOP_TARGET_FACTOR = 1.16;
 /**
  * Volume cible du cycle pour ce muscle (séries pondérées).
  *
- * Nb de séries par exo FIXE sur les 4 semaines de travail.
- * La progression intra-cycle passe par l'intensité (charge/RPE) et les reps ;
- * le volume monte d'un cycle à l'autre via la recalibration de fin de cycle.
+ * Nb de séries par exo identique chaque semaine : la progression passe par la
+ * charge et les reps (`progression.ts`), pas par le volume.
  *
  *   - sans objectif → 0 (suivi, mais aucune cible : D1)
  *   - Entretenir    → le plancher d'entretien
@@ -203,45 +178,13 @@ export function targetFrequencyV2(muscle: string, state: UserState): number {
 }
 
 // =============================================================================
-// Déload opt-in (chantier B, plan 11) — cf. recherche/09c_deload_optin.md
-// =============================================================================
-
-/**
- * Seuil d'assiduité (semaines 1-4) au-dessus duquel l'app PROPOSE la semaine de
- * récupération. En-dessous, peu de charge encaissée → pas de fatigue accumulée
- * → pas de proposition (semaine 5 = semaine normale). Proxy de fatigue = nombre
- * de séances réellement faites (cf. 09c §3.1).
- */
-export const PROPOSE_DELOAD_MIN_ADHERENCE = 0.75;
-
-/**
- * La semaine de récupération est-elle EFFECTIVE (semaine 5 + acceptée par
- * l'utilisateur) ? Pilote l'allègement volume/charge/RPE et le gel des mesures.
- * Semaine 5 refusée (ou non décidée) → semaine normale, ce helper renvoie false.
- */
-export function isDeloadActive(state: UserState): boolean {
-  return isDeloadWeek(state, state.current_week_in_cycle);
-}
-
-/**
- * Même question pour une semaine donnée (celle de la date
- * d'une séance programmée d'avance, qui n'est pas forcément la semaine en cours).
- */
-export function isDeloadWeek(state: UserState, weekInCycle: number): boolean {
-  return (
-    weekInCycle === DELOAD_WEEK_IN_CYCLE && state.deload_decision === 'accepted'
-  );
-}
-
-// =============================================================================
 // Plafond unique séries/séance (remplace table par niveau)
 // =============================================================================
 
 /**
  * Plafond total séries/séance unique pour le nouveau path.
- * Remplace `MAX_TOTAL_SETS_PER_SESSION[level]` du legacy. L'auto-calibration
- * (cycle 1 → cycle 2) ajuste les volumes par muscle si overshoot, donc un
- * plafond unique haut (30) suffit, secondé par la contrainte durée séance.
+ * Remplace `MAX_TOTAL_SETS_PER_SESSION[level]` du legacy. Un plafond unique haut
+ * (30) suffit, secondé par la contrainte durée séance.
  */
 export const MAX_TOTAL_SETS_PER_SESSION_V2 = 30;
 
@@ -292,48 +235,38 @@ export function countWeeklyVolume(
 // 7. Avancement hebdomadaire
 //    (Chantier B — plus de détection de plateau ici : le plateau est désormais
 //     purement indicatif, calculé au bilan de cycle via le Δe1RM moyen, cf.
-//     lifecycle.classifyMusclesOutcome. Ni déload anticipé, ni saut de semaine.)
+//     lifecycle.classifyMusclesOutcome. Pas de saut de semaine.)
 // =============================================================================
 
 /**
  * Décide la semaine suivante. Renvoie un libellé d'événement.
  *
- * Forme finale (plus de plateau ni de stratégie de déload) :
- *   w ∈ [1..3] → w+1
- *   w === 4    → 5 (entrée en semaine de récupération potentielle, opt-in)
- *   w === 5    → no-op : la bascule de cycle est faite exclusivement par
- *               `endOfCycle` (bilan validé par l'user, bump `cycle_index`) ;
- *               `tickWeekIfNeeded` plafonne à 5 → branche jamais atteinte en
- *               flux réel.
+ * Avance d'une semaine jusqu'à la dernière du cycle. Ensuite, rien : la bascule
+ * de cycle est faite exclusivement par `endOfCycle` (bilan validé par
+ * l'utilisateur, bump `cycle_index`).
  */
 export function advanceWeek(state: UserState): string {
   const w = state.current_week_in_cycle;
-  if (w === 5) {
-    return 'semaine_5_stable';
-  }
-  if (w === 4) {
-    state.current_week_in_cycle = 5;
-    return 'deload_fin_de_cycle';
-  }
+  if (w >= CYCLE_WEEKS) return `semaine_${CYCLE_WEEKS}_stable`;
   state.current_week_in_cycle = w + 1;
   return `semaine_suivante_${state.current_week_in_cycle}`;
 }
 
 /**
  * Assiduité du cycle courant (Conv A, plan 11) — métrique UNIFIÉE pour toute
- * l'app : séances faites (TOUTES, séances libres comprises — on mesure un
- * épuisement global) / séances prévues sur les semaines 1..`throughWeek`.
+ * l'app : séances faites (TOUTES, séances libres comprises) / séances prévues sur
+ * les `CYCLE_WEEKS` semaines du cycle.
  *
  * La valeur brute peut dépasser 1 (séances libres qui gonflent le numérateur) ;
  * c'est voulu au niveau du calcul, l'affichage plafonne à 100 %.
  */
-export function cycleAdherence(state: UserState, throughWeek: number): number {
+export function cycleAdherence(state: UserState): number {
   const plan = state.current_cycle_plan;
   if (plan === null || plan.days.length === 0) return 0;
   const done = state.history.filter(
-    (s) => s.cycle_index === state.cycle_index && s.week_in_cycle <= throughWeek,
+    (s) => s.cycle_index === state.cycle_index && s.week_in_cycle <= CYCLE_WEEKS,
   ).length;
-  return done / (plan.days.length * throughWeek);
+  return done / (plan.days.length * CYCLE_WEEKS);
 }
 
 // Re-export (Muscle est défini dans models).

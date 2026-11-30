@@ -4,7 +4,7 @@
  * On vérifie que le snapshot commité parse via Zod (garantit que la forme du
  * JSON reste alignée avec les types lus par les selectors), et qu'il contient
  * effectivement les phénomènes pédagogiques requis par le backlog persona Alex
- * (≥2 PR, déload visible, séance ratée, 3 swaps durables).
+ * (≥2 PR, séance ratée, 3 swaps durables).
  */
 
 import { describe, expect, it } from 'vitest';
@@ -90,16 +90,19 @@ describe('snapshot Alex — forme attendue', () => {
     expect(c2!.review).toBeNull();
   });
 
-  it("contient un déload (sem 5 cycle 1) avec un RPE moyen ≤ 7", () => {
-    const deload = snap.history.feedbacks.filter(
-      (f) => f.cycle_index === 1 && f.week_in_cycle === 5,
-    );
-    expect(deload.length).toBeGreaterThan(0);
-    const allRpes = deload.flatMap((f) =>
-      f.feedback.sets.map((s) => s.rpe_perceived),
-    );
-    const avg = allRpes.reduce((a, b) => a + b, 0) / allRpes.length;
-    expect(avg).toBeLessThanOrEqual(7);
+  it('la semaine 5 du cycle 1 est une semaine normale : autant de séries, des charges au moins égales', () => {
+    const benchLoads = (week: number) =>
+      snap.history.feedbacks
+        .filter((f) => f.cycle_index === 1 && f.week_in_cycle === week)
+        .flatMap((f) => f.feedback.sets)
+        .filter((s) => s.exercise_id === 'bench_bb')
+        .map((s) => s.load_kg);
+    const setsIn = (week: number) =>
+      snap.history.feedbacks
+        .filter((f) => f.cycle_index === 1 && f.week_in_cycle === week)
+        .reduce((n, f) => n + f.feedback.sets.length, 0);
+    expect(setsIn(5)).toBe(setsIn(4));
+    expect(Math.min(...benchLoads(5))).toBeGreaterThanOrEqual(Math.max(...benchLoads(4)));
   });
 
   it('a des swaps durables au cycle 2 (front_squat, pullup libre, ohp_db_seated)', () => {

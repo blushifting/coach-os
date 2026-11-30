@@ -71,7 +71,6 @@ const sessionFeedbackSchema = z.object({
 const plannedExerciseSchema = z.object({
   exercise_id: z.string(),
   base_sets: z.number().int(),
-  progression: z.array(z.number().int()),
   role: z.string().nullable(),
   intensity_scheme: z.string().nullable(),
   progression_rule: z
@@ -113,8 +112,6 @@ const cycleReviewSchema = z.object({
   warnings: z.array(z.string()),
   // 7 — snapshot des objectifs au moment du bilan (optionnel).
   muscle_goals_snapshot: z.array(muscleGoalSchema).optional(),
-  // Récupération prise sur ce cycle (optionnel).
-  recovery_taken: z.boolean().optional(),
 });
 
 const equipmentOverrideSchema = z.object({
@@ -130,8 +127,6 @@ const equipmentOverrideSchema = z.object({
 // =============================================================================
 
 const serializedProfileSchema = z.object({
-  sex: z.string(),
-  age: z.number().int(),
   level: z.string(),
   objective: z.string().optional(),
   sessions_per_week: z.number().int(),
@@ -159,8 +154,6 @@ const serializedUserStateSchema = z.object({
   rep_ranges: z.record(z.string(), z.string()).optional(),
   exercise_notes: z.record(z.string(), z.string()).optional(),
   plafond_model: z.number().int().optional(),
-  // Déload opt-in (absent des anciens snapshots, default null).
-  deload_decision: z.enum(['accepted', 'declined']).nullable().optional(),
 });
 
 // =============================================================================

@@ -11,7 +11,7 @@ import { runOnboardingMinimal } from './_helpers';
  *  - modification post-export (poids différent)
  *  - import du buffer → poids revient à la valeur d'origine
  *  - bouton Réinitialiser → dialog confirmation → /welcome → /onboarding (DB vide)
- *  - sheet Aide affiche les 14 entrées du glossaire
+ *  - sheet Aide affiche les 13 entrées du glossaire
  */
 
 test.beforeEach(async ({ context }) => {
@@ -135,7 +135,7 @@ test('profil : réinitialisation + dialog → /welcome → /onboarding', async (
   await expect(page).toHaveURL(/\/onboarding$/);
 });
 
-test('profil : sheet Aide affiche les 15 entrées du glossaire', async ({
+test('profil : sheet Aide affiche les 13 entrées du glossaire', async ({
   page,
 }) => {
   await runOnboardingMinimal(page);
@@ -150,7 +150,6 @@ test('profil : sheet Aide affiche les 15 entrées du glossaire', async ({
     'reserve',
     'echec',
     'cycle',
-    'deload',
     'poly',
     'iso',
     'etire',

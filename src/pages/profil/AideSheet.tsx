@@ -3,7 +3,7 @@
  *
  * Sections :
  *  1. Prise en main : relance de la démo Alex + mini-guides (première séance,
- *     après-séance, cycle 4+1).
+ *     après-séance, cycle).
  *  2. Glossaire : entrées de `HELP_GLOSSARY` listées dans `GLOSSARY_ORDER`.
  *  3. Questions fréquentes : comportements contre-intuitifs du modèle.
  *  4. Sources scientifiques : références du moteur de prescription.
@@ -42,15 +42,14 @@ const TUTORIALS: readonly Tutorial[] = [
     title: 'Après chaque séance',
     body:
       "En fin de séance, Kotsh récapitule tes séries et recalcule ton Plafond. " +
-      "Tes charges suivantes en découlent : une série facile (Réserve élevée) " +
-      "fait monter la charge, une série où tu cales tôt la fait baisser. " +
-      "Rien à régler à la main.",
+      "La prochaine fois, tes charges et tes reps partiront de ce que tu viens " +
+      "de faire. Rien à régler à la main.",
   },
   {
     id: 'cycle',
-    title: 'Comprendre le cycle 4+1',
+    title: 'Comprendre le cycle',
     body:
-      'Un cycle = 4 semaines de progression en intensité (le volume reste fixe) + 1 semaine où Kotsh peut proposer une récupération. ' +
+      'Un cycle dure 5 semaines, avec le même programme chaque semaine. ' +
       'À la fin du cycle, Kotsh te propose un bilan : muscles qui ont progressé, ' +
       "ceux qui ont plafonné, et te suggère de continuer ou d'ajuster tes " +
       'objectifs.',
@@ -116,16 +115,6 @@ const FAQ: readonly FaqItem[] = [
       "au-delà, monte la charge.",
   },
   {
-    id: 'semaine5-deload',
-    question: 'Pourquoi la semaine 5 du cycle est en récupération ?',
-    answer:
-      "Modèle supercompensation / gestion de la fatigue (Israetel 2017, modèle " +
-      "MEV/MAV/MRV). Sur 4 semaines de montée progressive en intensité, " +
-      "la fatigue résiduelle s'accumule et finit par masquer les gains. Une semaine " +
-      "à ~50 % du volume habituel laisse la récupération rattraper, et tu repars " +
-      "frais pour le cycle suivant — souvent avec un Plafond plus haut. Kotsh ne te l'impose plus — il te la propose seulement si tu as bien suivi tes séances, et tu choisis de l'accepter ou de continuer.",
-  },
-  {
     id: 'plafond-baisse',
     question: "Mon Plafond a baissé après une mauvaise séance, c'est normal ?",
     answer:
@@ -169,7 +158,7 @@ const SOURCES: readonly SourceItem[] = [
   {
     id: 'israetel-2017',
     cite: 'Israetel, Hoffmann, Smith (2017). Scientific Principles of Hypertrophy.',
-    topic: 'Volume MEV/MAV/MRV, cycles 4+1, récupération.',
+    topic: 'Repères de volume hebdomadaire (MEV, MAV, MRV).',
   },
   {
     id: 'epley-1985',
@@ -208,7 +197,6 @@ const GLOSSARY_ORDER: readonly HelpTopic[] = [
   'reserve',
   'echec',
   'cycle',
-  'deload',
   'poly',
   'iso',
   'etire',

@@ -411,8 +411,7 @@ describe('buildCalendarMatrix', () => {
 
   it('grille 5 × 7 alignée sur cycle.start_date (S1J1 en première case)', () => {
     // Conv #11h — anchor = start_date directement (pas le lundi ISO), pour
-    // que la 5e ligne corresponde exactement à la semaine de déload selon
-    // l'engine. La 1re colonne porte le jour de démarrage (mer/jeu/...).
+    // que la 5e ligne corresponde exactement à la semaine 5 selon l'engine. La 1re colonne porte le jour de démarrage (mer/jeu/...).
     const state = makeState({ cycle_index: 1 });
     const cycles: CycleRow[] = [
       // 2026-05-13 = mercredi → 1re case = mercredi (anchor)

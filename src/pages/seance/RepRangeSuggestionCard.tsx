@@ -15,8 +15,7 @@ function fmtLoad(v: number): string {
 
 /**
  * Fin de séance : la fourchette de cet exercice est trop
- * étroite pour ses crans (deux séances de suite, une montée a fait tomber sous
- * le bas). On l'explique avec les charges réelles et on propose la fourchette
+ * étroite pour ses crans (les deux dernières montées sont tombées sous le bas). On l'explique avec les charges réelles et on propose la fourchette
  * plus large. Jamais sur la fiche : la proposition arrive quand le problème est
  * constaté (Azur, conv #82). Information neutre → bleu.
  */

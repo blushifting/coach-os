@@ -7,7 +7,7 @@
  */
 
 import type { Profile, ProfileInput, UserState } from '@/engine/models';
-import { Level, makeProfile, makeUserState,  Sex } from '@/engine/models';
+import { Level, makeProfile, makeUserState } from '@/engine/models';
 import { initialGrowthThresholds } from '@/engine/volume';
 
 export const EQUIP_FULL = new Set([
@@ -46,8 +46,6 @@ export const EQUIP_FULL = new Set([
 
 export function profileIntermediaireH(): Profile {
   return makeProfile({
-    sex: Sex.HOMME,
-    age: 30,
     level: Level.INTERMEDIAIRE,
     sessions_per_week: 4,
     bodyweight_kg: 80,
@@ -57,8 +55,6 @@ export function profileIntermediaireH(): Profile {
 
 export function profileDebutantH(): Profile {
   return makeProfile({
-    sex: Sex.HOMME,
-    age: 22,
     level: Level.DEBUTANT,
     sessions_per_week: 3,
     bodyweight_kg: 70,
@@ -69,8 +65,6 @@ export function profileDebutantH(): Profile {
 /** Fabrique un Profile à la volée, équipement complet par défaut. */
 export function profile(overrides: Partial<ProfileInput> = {}): Profile {
   return makeProfile({
-    sex: Sex.HOMME,
-    age: 30,
     level: Level.INTERMEDIAIRE,
     sessions_per_week: 4,
     bodyweight_kg: 80,

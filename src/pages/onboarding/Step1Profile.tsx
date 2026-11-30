@@ -1,8 +1,10 @@
 /**
  * Étape 1 de l'onboarding : profil utilisateur.
  *
- * Simplifié : sexe, âge, poids uniquement.
- *  - Niveau retiré (auto-calibration cycle après cycle via `adjustVolumeBoundsAtCycleEnd`).
+ * Poids et marque des machines uniquement.
+ *  - Sexe et âge retirés : ils ne servaient qu'à modifier le seuil de volume, sans
+ *    justification solide (cf. `initialGrowthThresholds`).
+ *  - Niveau retiré.
  *  - Équipement retiré (le mode custom co-construit révèle l'équipement
  *    implicitement par les choix d'exos ; le mode guidé tombe sur le
  *    preset salle complète par défaut, suffisant pour 95 % des cas).
@@ -10,10 +12,9 @@
  * `sessions_per_week` est en Step4.
  */
 
-import { GymBrand, Sex } from '@/engine/models';
+import type { GymBrand } from '@/engine/models';
 import { Card } from '@/components/Card';
 import { Stepper } from '@/components/Stepper';
-import { cn } from '@/lib/cn';
 import { GYM_BRAND_LABEL_FR } from '@/lib/catalog-filter';
 import type { OnboardingDraft } from '@/lib/onboarding-state';
 
@@ -32,47 +33,6 @@ export function Step1Profile({ draft, onChange }: Step1Props) {
           Commençons par toi
         </h1>
       </header>
-
-      <Card>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-medium text-white">Sexe</span>
-          <div className="flex gap-2" role="radiogroup" aria-label="Sexe">
-            <ChipRadio
-              label="Homme"
-              selected={draft.sex === Sex.HOMME}
-              onClick={() => onChange({ sex: Sex.HOMME })}
-              testId="sex-homme"
-            />
-            <ChipRadio
-              label="Femme"
-              selected={draft.sex === Sex.FEMME}
-              onClick={() => onChange({ sex: Sex.FEMME })}
-              testId="sex-femme"
-            />
-          </div>
-        </div>
-        <p className="mt-2 text-xs leading-relaxed text-anthracite-300">
-          Pour ajuster le volume recommandé.
-        </p>
-      </Card>
-
-      <Card>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-medium text-white">Âge</span>
-          <div className="w-44">
-            <Stepper
-              value={draft.age}
-              onChange={(v) => onChange({ age: v })}
-              min={14}
-              max={100}
-              suffix=" ans"
-            />
-          </div>
-        </div>
-        <p className="mt-2 text-xs leading-relaxed text-anthracite-300">
-          Pour adapter ta récupération.
-        </p>
-      </Card>
 
       <Card>
         <div className="flex items-center justify-between gap-3">
@@ -120,32 +80,5 @@ export function Step1Profile({ draft, onChange }: Step1Props) {
         </select>
       </Card>
     </div>
-  );
-}
-
-interface ChipRadioProps {
-  readonly label: string;
-  readonly selected: boolean;
-  readonly onClick: () => void;
-  readonly testId?: string;
-}
-
-function ChipRadio({ label, selected, onClick, testId }: ChipRadioProps) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      data-testid={testId}
-      onClick={onClick}
-      className={cn(
-        'rounded-xl border px-3 py-2 text-sm font-medium transition',
-        selected
-          ? 'border-sang-600 bg-sang-900/30 text-white'
-          : 'border-anthracite-700 bg-anthracite-900 text-anthracite-300 hover:text-white',
-      )}
-    >
-      {label}
-    </button>
   );
 }

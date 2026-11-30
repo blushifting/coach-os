@@ -59,9 +59,6 @@ export function RepRangePicker({ exercise }: { readonly exercise: Exercise }) {
           );
         })}
       </div>
-      <p className="text-justify text-[11px] leading-snug text-anthracite-400">
-        En haut de la fourchette, on passe à la charge suivante.
-      </p>
     </div>
   );
 }

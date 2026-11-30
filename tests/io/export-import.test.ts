@@ -150,6 +150,23 @@ describe('io/import — validation Zod', () => {
   });
 });
 
+describe('io — anciens exports', () => {
+  it('un export avec sexe, âge et récupération s’importe, ces champs disparaissent', async () => {
+    await seedDb();
+    const payload = JSON.parse(await exportToJsonString());
+    expect(payload.data.userState.profile).not.toHaveProperty('sex');
+    payload.data.userState.profile.sex = 'homme';
+    payload.data.userState.profile.age = 35;
+    payload.data.userState.deload_decision = 'declined';
+
+    await importPayload(parseExportJson(JSON.stringify(payload)));
+    const restored = (await loadUserState())!;
+    expect(restored.profile).not.toHaveProperty('sex');
+    expect(restored.profile).not.toHaveProperty('age');
+    expect(restored).not.toHaveProperty('deload_decision');
+  });
+});
+
 describe('io — round-trip export → import → réimport', () => {
   it('réimport restaure exactement le même contenu DB', async () => {
     await seedDb();

@@ -174,8 +174,7 @@ function ReviewKeyMetrics({
 
 /**
  * Volume moyen par semaine sur le
- * cycle, sur la barre commune. La moyenne compte la semaine de récupération
- * avec un repère divisé par deux (`computeCycleVolume`) : qui a fait toutes ses
+ * cycle (`computeCycleVolume`), sur la barre commune : qui a fait toutes ses
  * séances tombe pile sur le repère.
  *
  * Par défaut, les muscles engagés (à développer, puis à entretenir) ; un repli
@@ -200,20 +199,10 @@ function ReviewVolume({ volume }: { volume: CycleVolume | null }) {
   if (engaged.length === 0 && othersWorked.length === 0) return null;
 
   const scale = volumeScale(volume.muscles.map((m) => m.average));
-  const recoveryCounted = volume.weeks.some(
-    (w) => w.recovery && volume.countedWeeks.includes(w.week),
-  );
 
   return (
     <Card data-testid="bilan-volume" className="flex flex-col gap-2.5">
-      <div>
-        <h2 className="text-sm font-semibold text-white">Volume moyen par semaine</h2>
-        {recoveryCounted && (
-          <p className="text-[11px] text-anthracite-400">
-            La semaine de récupération compte avec un repère réduit de moitié.
-          </p>
-        )}
-      </div>
+      <h2 className="text-sm font-semibold text-white">Volume moyen par semaine</h2>
       {engaged.map((m, i) => (
         <CycleVolumeRow key={m.muscle} data={m} scale={scale} index={i} />
       ))}
@@ -262,7 +251,7 @@ function CycleVolumeRow({
   index: number;
 }) {
   const revealDelay = 120 + index * MOTION.stagger;
-  const mark = markLabel(data.intention, data.averageMark);
+  const mark = markLabel(data.intention, data.mark);
   return (
     <div
       className="flex flex-col gap-1 motion-safe:animate-reveal-up"
@@ -281,7 +270,7 @@ function CycleVolumeRow({
       </div>
       <VolumeBar
         sets={data.average}
-        mark={data.averageMark}
+        mark={data.mark}
         status={data.averageStatus}
         scale={scale}
         fillOnMount

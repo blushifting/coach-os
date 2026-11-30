@@ -13,7 +13,6 @@ import {
   type DayTemplate,
   type WeeklyTemplate,
 } from '@/engine/models';
-import { defaultProgressionForDay } from '@/lib/custom-session';
 
 /** Labels de rotation des jours nus (A, B, C, …). */
 const DAY_LETTERS = 'ABCDEFGH';
@@ -49,9 +48,7 @@ export function buildEmptyManualPlan(
 
 /**
  * Reconduit un plan « à la main » pour le cycle suivant : mêmes jours / exos /
- * séries, progression recalculée (schéma 5 semaines + déload), `cycle_index`
- * mis à jour. Les charges montent via la recalibration moteur (fait à part),
- * pas ici. On ne régénère donc PAS la sélection d'exos — c'est le choix de
+ * séries, `cycle_index` mis à jour. Les charges ne sont pas stockées dans le plan. On ne régénère donc PAS la sélection d'exos — c'est le choix de
  * l'utilisateur, on le conserve.
  */
 export function carryOverManualPlan(
@@ -70,7 +67,6 @@ export function carryOverManualPlan(
       makePlannedExercise({
         exercise_id: ex.exercise_id,
         base_sets: ex.base_sets,
-        progression: defaultProgressionForDay(rebuilt, ex.base_sets),
         role: ex.role,
         intensity_scheme: ex.intensity_scheme,
         progression_rule: ex.progression_rule,

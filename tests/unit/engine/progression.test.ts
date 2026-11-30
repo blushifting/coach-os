@@ -1,34 +1,35 @@
 /**
- * Dump 2.4, étape 4 — la règle unique de progression (double progression dans
- * la fourchette de l'exercice, crans appris sur les charges réellement saisies).
- * Conception : Kotsh/recherche/14_progression_charge.md.
+ * La règle unique de progression : double progression série par série dans la
+ * fourchette de l'exercice, crans appris sur les charges réellement saisies.
+ * Conception : Kotsh/recherche/14_progression_charge.md. Les cas datés sont les
+ * séances d'Azur (export du 30/11).
  */
 
 import { describe, expect, it } from 'vitest';
 
 import { Catalog } from '@/engine/catalog';
 import { makeEquipmentOverride, makeUserState } from '@/engine/models';
-import type { SessionFeedback, SetFeedback, UserState } from '@/engine/models';
+import type { Exercise, SessionFeedback, SetFeedback, UserState } from '@/engine/models';
 import {
   BODYWEIGHT_REPS_CAP,
   INTERNAL_RPE,
-  RECOVERY_RPE,
-  buildPrescription,
+  buildPrescriptions,
+  convertReps,
   knownLoads,
   lastSessionSets,
   nextLoadDown,
   nextLoadUp,
   nextSetTarget,
-  predictedReps,
   progressesByReps,
-  rangeTrapIn,
+  rangeAttemptIn,
   repRangeSuggestion,
   referenceOf,
   REP_RANGES,
   catalogRepRangeKey,
   repRangeKeyOf,
   repRangeOf,
-  sessionTarget,
+  sessionTargets,
+  stepsUp,
 } from '@/engine/progression';
 
 import { deserializeUserState, serializeUserState } from '@/db/serialize';
@@ -61,6 +62,18 @@ function stateWith(history: SessionFeedback[]): UserState {
   const st = makeUserState(profile());
   st.history = history;
   return st;
+}
+
+/** Séries d'un exercice à une même charge. */
+function at(exercise_id: string, load_kg: number, reps: number[]): SetFeedback[] {
+  return reps.map((r) => set(exercise_id, r, load_kg));
+}
+
+/** Cibles de la prochaine séance, en clair : « 16/14/12 × 73 ». */
+function targets(st: UserState, exercise: Exercise, nSets: number): string {
+  const t = sessionTargets({ state: st, exercise, e1rmTotal: 90, nSets });
+  const loads = [...new Set(t.map((x) => x.load_kg))];
+  return `${t.map((x) => x.reps).join('/')} × ${loads.join(' et ')}`;
 }
 
 /** Historique d'Azur au pec deck : pile à 52, 59, 66 kg. */
@@ -119,11 +132,14 @@ describe('historique : dernière séance et charges connues', () => {
     expect(lastSessionSets([late, early], 'pec_deck')).toEqual([set('pec_deck', 10, 66)]);
   });
 
-  it('une séance de semaine 5 (récupération possible) ne sert de référence que faute d’autre', () => {
-    const normal = session('2026-10-01', [set('pec_deck', 12, 66)], 4);
-    const recovery = session('2026-10-08', [set('pec_deck', 14, 59)], 5);
-    expect(lastSessionSets([normal, recovery], 'pec_deck')).toEqual([set('pec_deck', 12, 66)]);
-    expect(lastSessionSets([recovery], 'pec_deck')).toEqual([set('pec_deck', 14, 59)]);
+  it('toutes les séances comptent pareil : semaine 5, séance libre, quel que soit l’effort visé', () => {
+    const before = session('2026-11-07', at('seated_row_machine', 43, [13, 13, 12]), 3);
+    const last = {
+      ...session('2026-11-17', at('seated_row_machine', 45, [12, 10, 11]), 5),
+      label: 'Séance libre',
+      rpe_target: 6,
+    };
+    expect(lastSessionSets([before, last], 'seated_row_machine')).toEqual(last.sets);
   });
 
   it('jamais fait → null', () => {
@@ -160,219 +176,277 @@ describe('crans', () => {
 });
 
 describe('référence d’une séance', () => {
-  it('charge la plus lourde ayant atteint le bas de la fourchette, et ses meilleures reps', () => {
-    const sets = [set('pec_deck', 16, 59), set('pec_deck', 12, 66), set('pec_deck', 13, 66)];
-    expect(referenceOf(pecDeck, sets, repRangeOf(null, pecDeck))).toEqual({ load_kg: 66, reps: 13 });
+  const ref = (exercise: Exercise, sets: SetFeedback[]) =>
+    referenceOf(exercise, sets, repRangeOf(null, exercise));
+
+  it('charge la plus lourde ayant atteint le bas, et ses reps de la plus haute à la plus basse', () => {
+    const sets = [set('pec_deck', 16, 59), ...at('pec_deck', 66, [12, 13])];
+    expect(ref(pecDeck, sets)).toEqual({ load_kg: 66, reps: [13, 12] });
   });
 
-  it('une série lourde sous le bas ne fait pas référence', () => {
+  it('une série sous le bas à cette charge en fait partie', () => {
+    const sets = [set('pec_deck', 16, 45), ...at('pec_deck', 52, [12, 9])];
+    expect(ref(pecDeck, sets)).toEqual({ load_kg: 52, reps: [12, 9] });
+  });
+
+  it('une charge où aucune série n’atteint le bas ne fait pas référence', () => {
     const sets = [set('pec_deck', 12, 59), set('pec_deck', 7, 66)];
-    expect(referenceOf(pecDeck, sets, repRangeOf(null, pecDeck))).toEqual({ load_kg: 59, reps: 12 });
+    expect(ref(pecDeck, sets)).toEqual({ load_kg: 59, reps: [12] });
   });
 
   it('aucune série au bas : la charge la plus lourde', () => {
-    const sets = [set('pec_deck', 8, 66), set('pec_deck', 7, 66)];
-    expect(referenceOf(pecDeck, sets, repRangeOf(null, pecDeck))).toEqual({ load_kg: 66, reps: 8 });
+    expect(ref(pecDeck, at('pec_deck', 66, [8, 7]))).toEqual({ load_kg: 66, reps: [8, 7] });
   });
 
   it('assisté : la référence est la MOINDRE assistance', () => {
     const sets = [set('dips_assisted', 10, 30), set('dips_assisted', 8, 20)];
-    expect(referenceOf(dips, sets, repRangeOf(null, dips))).toEqual({ load_kg: 20, reps: 8 });
+    expect(ref(dips, sets)).toEqual({ load_kg: 20, reps: [8] });
+  });
+
+  it('une charge plus dure essayée sur une série, puis abandonnée, ne compte pas', () => {
+    const sets = [set('pec_deck', 16, 9), set('pec_deck', 10, 11), set('pec_deck', 14, 9)];
+    expect(ref(pecDeck, sets)).toEqual({ load_kg: 9, reps: [16, 14] });
+    const assisted = [8, 8, 8].map((r, i) => set('dips_assisted', r, i === 1 ? 20 : 30));
+    expect(ref(dips, assisted)).toEqual({ load_kg: 30, reps: [8, 8] });
+  });
+
+  it('mais une première ou une dernière série plus lourde compte', () => {
+    const first = [set('pec_deck', 12, 73), ...at('pec_deck', 66, [12, 12])];
+    expect(ref(pecDeck, first)?.load_kg).toBe(73);
+    const last = [...at('pec_deck', 66, [12, 12]), set('pec_deck', 12, 73)];
+    expect(ref(pecDeck, last)?.load_kg).toBe(73);
   });
 });
 
-describe('prescription de la séance suivante', () => {
-  const e1rm = 90;
+describe('quand monter : une série en haut, aucune sous le milieu', () => {
+  const up = (exercise: Exercise, sets: SetFeedback[]) =>
+    stepsUp(exercise, sets, repRangeOf(null, exercise));
 
-  it('dans la fourchette : même charge, une rep de plus', () => {
-    const st = stateWith(PEC_HISTORY); // dernière : 13 × 66
-    expect(sessionTarget({ state: st, exercise: pecDeck, e1rmTotal: e1rm, recovery: false })).toEqual({
-      load_kg: 66,
-      reps: 14,
-    });
+  it('fourchette 8–13, milieu 11', () => {
+    expect(up(pulldown, at('lat_pulldown', 46, [13, 11, 12]))).toBe(true);
+    expect(up(pulldown, at('lat_pulldown', 46, [13, 11, 9]))).toBe(false);
+    expect(up(pulldown, at('lat_pulldown', 46, [12, 12, 12]))).toBe(false);
   });
 
-  it('jamais au-dessus du haut de la fourchette', () => {
-    const st = stateWith([session('2026-10-01', [set('pec_deck', 14, 66)])]);
-    expect(sessionTarget({ state: st, exercise: pecDeck, e1rmTotal: e1rm, recovery: false }).reps).toBe(15);
+  it('la série en haut n’est pas forcément la première', () => {
+    expect(up(pulldown, at('lat_pulldown', 46, [12, 14, 15]))).toBe(true);
   });
 
-  it('haut atteint : cran suivant, reps prévues par le Plafond et bornées à la fourchette', () => {
-    const st = stateWith([...PEC_HISTORY, session('2026-10-02', [set('pec_deck', 16, 66)])]);
-    const t = sessionTarget({ state: st, exercise: pecDeck, e1rmTotal: e1rm, recovery: false });
-    expect(t.load_kg).toBe(73);
-    expect(t.reps).toBeGreaterThanOrEqual(10);
-    expect(t.reps).toBeLessThanOrEqual(16);
+  it('une seule série à la charge ne suffit pas, sauf si l’exercice n’en a qu’une', () => {
+    const last = [...at('lat_pulldown', 52, [13, 13]), set('lat_pulldown', 13, 54)];
+    expect(up(pulldown, last)).toBe(false);
+    expect(up(pulldown, at('lat_pulldown', 54, [13]))).toBe(true);
   });
 
-  it('sous le bas : cran inférieur', () => {
-    const st = stateWith([...PEC_HISTORY, session('2026-10-02', [set('pec_deck', 8, 66)])]);
-    expect(sessionTarget({ state: st, exercise: pecDeck, e1rmTotal: e1rm, recovery: false }).load_kg).toBe(59);
+  it('la montée en charge du début ne compte pas, une charge baissée ensuite bloque', () => {
+    expect(up(pulldown, [set('lat_pulldown', 9, 40), ...at('lat_pulldown', 54, [13, 12])])).toBe(true);
+    const dropped = [...at('lat_pulldown', 54, [13, 12]), set('lat_pulldown', 12, 50)];
+    expect(up(pulldown, dropped)).toBe(false);
   });
 
-  it('suit la charge choisie par l’utilisateur la dernière fois (plus de prescription en retard)', () => {
+  it('un essai plus lourd abandonné, sous le milieu, bloque', () => {
+    const sets = [set('pec_deck', 16, 9), set('pec_deck', 10, 11), set('pec_deck', 14, 9)];
+    expect(up(pecDeck, sets)).toBe(false);
+  });
+});
+
+describe('reps converties à une autre charge', () => {
+  it('relation reps–charge du Plafond, bornée à la fourchette', () => {
+    const range = repRangeOf(null, pecDeck);
+    expect(convertReps(pecDeck, 16, 73, 80, 65, range)).toBe(13);
+    expect(convertReps(pecDeck, 10, 73, 80, 65, range)).toBe(10); // borné au bas
+    expect(convertReps(pecDeck, 16, 73, 66, 65, range)).toBe(16); // borné au haut
+    expect(convertReps(pecDeck, 12, 73, 73, 65, range)).toBe(12);
+  });
+
+  it('compte le poids du corps d’un exercice assisté', () => {
+    const range = repRangeOf(null, dips);
+    // 65 kg de poids du corps : 25 → 20 kg d'assistance = 40 → 45 kg déplacés.
+    expect(convertReps(dips, 10, 25, 20, 65, range)).toBe(6);
+    expect(convertReps(dips, 10, 25, 65, 65, range)).toBe(10); // plus rien à déplacer
+  });
+});
+
+describe('cibles de la séance suivante, série par série', () => {
+  it('même charge, une rep de plus à chaque série, sans dépasser le haut', () => {
+    const st = stateWith([session('2026-11-27', at('pec_deck', 73, [15, 13, 11]))]);
+    expect(targets(st, pecDeck, 3)).toBe('16/14/12 × 73');
+    st.history = [session('2026-12-01', at('pec_deck', 73, [16, 14, 12]))];
+    expect(targets(st, pecDeck, 3)).toBe('16/15/13 × 73');
+  });
+
+  it('de la plus haute à la plus basse, quel que soit l’ordre fait', () => {
+    const st = stateWith([session('2026-11-27', at('lat_pulldown', 56, [10, 11, 8]))]);
+    expect(targets(st, pulldown, 3)).toBe('12/11/9 × 56');
+  });
+
+  it('plus de séries que la dernière fois : elles reprennent la dernière cible ; moins : les premières', () => {
+    const st = stateWith([session('2026-11-29', at('pec_deck', 73, [15, 14, 13]))]);
+    expect(targets(st, pecDeck, 4)).toBe('16/15/14/14 × 73');
+    expect(targets(st, pecDeck, 2)).toBe('16/15 × 73');
+  });
+
+  it('montée : un seul cran, reps de chaque série converties', () => {
+    const history = [
+      session('2026-11-06', at('pec_deck', 66, [12, 12])),
+      session('2026-12-03', at('pec_deck', 73, [16, 15, 13])),
+    ];
+    expect(targets(stateWith(history), pecDeck, 3)).toBe('13/12/10 × 80');
+    // Très au-dessus du haut : un seul cran quand même.
+    history[1] = session('2026-12-03', at('pec_deck', 73, [17, 18, 18]));
+    expect(targets(stateWith(history), pecDeck, 3)).toBe('15/15/14 × 80');
+  });
+
+  it('une série en haut mais une sous le milieu : on garde la charge', () => {
+    const st = stateWith([session('2026-11-17', at('lat_pulldown', 46, [13, 11, 9]))]);
+    expect(targets(st, pulldown, 3)).toBe('13/12/10 × 46');
+  });
+
+  it('aucune série au bas : cran inférieur, reps converties', () => {
     const st = stateWith([
-      session('2026-10-01', [set('lat_pulldown', 10, 52)]),
-      session('2026-10-05', [set('lat_pulldown', 11, 54), set('lat_pulldown', 10, 54)]),
+      session('2026-10-01', at('lat_pulldown', 46, [13, 12])),
+      session('2026-10-05', at('lat_pulldown', 49, [7, 6, 6])),
     ]);
-    expect(sessionTarget({ state: st, exercise: pulldown, e1rmTotal: 70, recovery: false })).toEqual({
-      load_kg: 54,
-      reps: 12,
-    });
+    expect(targets(st, pulldown, 3)).toBe('9/8/8 × 46');
+  });
+
+  it('suit la charge choisie par l’utilisateur la dernière fois', () => {
+    const st = stateWith([
+      session('2026-11-07', at('pec_deck', 45, [14, 14, 14])),
+      session('2026-11-27', [set('pec_deck', 16, 45), ...at('pec_deck', 52, [12, 9])]),
+    ]);
+    expect(targets(st, pecDeck, 3)).toBe('13/10/10 × 52');
+  });
+
+  it('un essai abandonné ne fait pas monter', () => {
+    const sets = [set('pec_deck', 16, 9), set('pec_deck', 10, 11), set('pec_deck', 14, 9)];
+    expect(targets(stateWith([session('2026-11-22', sets)]), pecDeck, 4)).toBe('16/15/15/15 × 9');
   });
 
   it('ne prescrit qu’une charge déjà utilisée (pas de 53 kg entre 52 et 54)', () => {
     const st = stateWith([
-      session('2026-10-01', [set('lat_pulldown', 13, 52)]),
-      session('2026-10-03', [set('lat_pulldown', 9, 54)]),
-      session('2026-10-05', [set('lat_pulldown', 13, 52)]),
+      session('2026-10-03', at('lat_pulldown', 54, [9])),
+      session('2026-10-05', at('lat_pulldown', 52, [13, 12])),
     ]);
-    expect(sessionTarget({ state: st, exercise: pulldown, e1rmTotal: 70, recovery: false }).load_kg).toBe(54);
+    expect(targets(st, pulldown, 2)).toBe('11/10 × 54');
   });
 
   it('jamais fait : charge estimée depuis le Plafond, au milieu de la fourchette', () => {
-    const st = stateWith([]);
-    const t = sessionTarget({ state: st, exercise: pecDeck, e1rmTotal: 100, recovery: false });
-    expect(t.reps).toBe(13);
-    expect(t.load_kg).toBeGreaterThan(0);
-    expect(t.load_kg).toBeLessThan(100);
-  });
-
-  it('récupération : charge connue sous 90 %, mêmes reps', () => {
-    const st = stateWith(PEC_HISTORY); // normal : 66 × 14
-    expect(sessionTarget({ state: st, exercise: pecDeck, e1rmTotal: e1rm, recovery: true })).toEqual({
-      load_kg: 59,
-      reps: 14,
+    const t = sessionTargets({
+      state: stateWith([]), exercise: pecDeck, e1rmTotal: 100, nSets: 2,
     });
+    expect(t.map((x) => x.reps)).toEqual([13, 13]);
+    expect(t[0]!.load_kg).toBeGreaterThan(0);
+    expect(t[0]!.load_kg).toBeLessThan(100);
   });
 
-  it('la prescription ne dépend ni de l’intention ni du Plafond quand l’exercice a été fait', () => {
+  it('ne dépend ni du Plafond ni de la Réserve quand l’exercice a été fait', () => {
+    const base = { exercise: pecDeck, nSets: 3 };
     const st = stateWith(PEC_HISTORY);
-    const a = sessionTarget({ state: st, exercise: pecDeck, e1rmTotal: 50, recovery: false });
-    const b = sessionTarget({ state: st, exercise: pecDeck, e1rmTotal: 150, recovery: false });
-    expect(a).toEqual(b);
+    const a = sessionTargets({ ...base, state: st, e1rmTotal: 50 });
+    expect(sessionTargets({ ...base, state: st, e1rmTotal: 150 })).toEqual(a);
+    const easy = stateWith(
+      PEC_HISTORY.map((s) => ({ ...s, sets: s.sets.map((x) => ({ ...x, rpe_perceived: 6 })) })),
+    );
+    expect(sessionTargets({ ...base, state: easy, e1rmTotal: 50 })).toEqual(a);
   });
 });
 
 describe('poids du corps : seules les reps progressent, jamais de lest imposé', () => {
-  it('une rep de plus que la meilleure série de la dernière fois, charge 0', () => {
-    const st = stateWith([session('2026-10-01', [set('pushup', 20, 0), set('pushup', 18, 0)])]);
-    expect(sessionTarget({ state: st, exercise: pushup, e1rmTotal: 100, recovery: false })).toEqual({
-      load_kg: 0,
-      reps: 21,
-    });
+  it('une rep de plus à chaque série, charge 0', () => {
+    const st = stateWith([session('2026-11-15', at('hanging_leg_raise', 0, [24, 20]))]);
+    expect(targets(st, legRaise, 3)).toBe('25/21/21 × 0');
   });
 
   it('au-delà du haut de la fourchette on continue en reps (pas de passage au lest)', () => {
-    const st = stateWith([session('2026-10-01', [set('hanging_leg_raise', 22, 0)])]);
-    expect(sessionTarget({ state: st, exercise: legRaise, e1rmTotal: 100, recovery: false })).toEqual({
-      load_kg: 0,
-      reps: 23,
-    });
+    const st = stateWith([session('2026-10-01', at('pushup', 0, [22]))]);
+    expect(targets(st, pushup, 1)).toBe('23 × 0');
   });
 
   it('plafonné à BODYWEIGHT_REPS_CAP', () => {
-    const st = stateWith([session('2026-10-01', [set('pushup', 35, 0)])]);
-    expect(sessionTarget({ state: st, exercise: pushup, e1rmTotal: 100, recovery: false }).reps).toBe(
-      BODYWEIGHT_REPS_CAP,
-    );
+    const st = stateWith([session('2026-10-01', at('pushup', 0, [35, 20]))]);
+    expect(targets(st, pushup, 2)).toBe(`${BODYWEIGHT_REPS_CAP}/21 × 0`);
   });
 
   it('jamais fait : bas de la fourchette', () => {
-    const st = stateWith([]);
-    expect(sessionTarget({ state: st, exercise: pushup, e1rmTotal: 100, recovery: false })).toEqual({
-      load_kg: 0,
-      reps: 10,
-    });
+    expect(targets(stateWith([]), pushup, 2)).toBe('10/10 × 0');
   });
 
   it('avec du lest choisi : règle des charges', () => {
     const st = stateWith([session('2026-10-01', [set('hanging_leg_raise', 15, 5)])]);
     st.equipment_overrides['hanging_leg_raise'] = makeEquipmentOverride({ pdc_only: false });
-    const t = sessionTarget({ state: st, exercise: legRaise, e1rmTotal: 120, recovery: false });
-    expect(t.load_kg).toBeGreaterThan(5);
+    const t = sessionTargets({
+      state: st, exercise: legRaise, e1rmTotal: 120, nSets: 1,
+    });
+    expect(t[0]!.load_kg).toBeGreaterThan(5);
   });
 });
 
 describe('assisté : le cran plus dur est une assistance plus faible', () => {
   it('haut atteint → moins d’assistance', () => {
     const st = stateWith([
-      session('2026-09-01', [set('dips_assisted', 8, 30)]),
-      session('2026-10-01', [set('dips_assisted', 12, 25)]),
+      session('2026-09-01', at('dips_assisted', 30, [8])),
+      session('2026-10-01', at('dips_assisted', 25, [12, 10])),
     ]);
-    const t = sessionTarget({ state: st, exercise: dips, e1rmTotal: 70, recovery: false });
-    expect(t.load_kg).toBeLessThan(25);
+    const t = sessionTargets({
+      state: st, exercise: dips, e1rmTotal: 70, nSets: 2,
+    });
+    expect(t[0]!.load_kg).toBeLessThan(25);
   });
 });
 
-describe('prévision de reps depuis le Plafond', () => {
-  it('à l’effort de référence, bornée à la fourchette', () => {
-    const range = repRangeOf(null, pecDeck);
-    // Plafond 100 : à 75 kg, n_équiv ≈ 10, reps à RPE 9 ≈ 9 → bornées à 10.
-    expect(predictedReps(pecDeck, 100, 75, 80, range)).toBe(10);
-    expect(predictedReps(pecDeck, 100, 30, 80, range)).toBe(16);
-    expect(predictedReps(pecDeck, null, 30, 80, range)).toBe(10);
-  });
-});
-
-describe('en séance : la même règle série après série', () => {
+describe('en séance : ce qu’une série change pour les suivantes', () => {
   const st = stateWith(PEC_HISTORY);
 
-  it('haut atteint → cran suivant pour les séries d’après', () => {
-    const t = nextSetTarget({ state: st, exercise: pecDeck, e1rmTotal: 90, load_kg: 59, reps: 16 });
-    expect(t?.load_kg).toBe(66);
-    expect(t?.reps).not.toBeNull();
+  it('en haut de la fourchette ou au-delà : la charge ne monte pas', () => {
+    expect(nextSetTarget({ state: st, exercise: pecDeck, load_kg: 59, reps: 16 })).toEqual({
+      load_kg: 59,
+      reps: 16,
+    });
+    expect(nextSetTarget({ state: st, exercise: pecDeck, load_kg: 59, reps: 19 })).toEqual({
+      load_kg: 59,
+      reps: 16,
+    });
   });
 
-  it('sous le bas → cran inférieur', () => {
-    const t = nextSetTarget({ state: st, exercise: pecDeck, e1rmTotal: 90, load_kg: 66, reps: 8 });
-    expect(t?.load_kg).toBe(59);
+  it('sous le bas → cran inférieur, reps converties', () => {
+    expect(nextSetTarget({ state: st, exercise: pecDeck, load_kg: 66, reps: 8 })).toEqual({
+      load_kg: 59,
+      reps: 11,
+    });
   });
 
-  it('dans la fourchette → même charge, reps inchangées', () => {
-    expect(nextSetTarget({ state: st, exercise: pecDeck, e1rmTotal: 90, load_kg: 66, reps: 12 })).toEqual({
+  it('dans la fourchette → charge et reps de la série faite', () => {
+    expect(nextSetTarget({ state: st, exercise: pecDeck, load_kg: 66, reps: 12 })).toEqual({
       load_kg: 66,
-      reps: null,
+      reps: 12,
     });
   });
 
   it('une charge saisie dans la séance compte comme connue', () => {
     const t = nextSetTarget({
-      state: st,
-      exercise: pecDeck,
-      e1rmTotal: 90,
-      load_kg: 66,
-      reps: 16,
-      sessionLoads: [69],
+      state: st, exercise: pecDeck, load_kg: 66, reps: 8, sessionLoads: [63],
     });
-    expect(t?.load_kg).toBe(69);
+    expect(t?.load_kg).toBe(63);
   });
 
   it('poids du corps → rien ne change', () => {
-    expect(nextSetTarget({ state: st, exercise: pushup, e1rmTotal: 90, load_kg: 0, reps: 25 })).toBeNull();
+    expect(nextSetTarget({ state: st, exercise: pushup, load_kg: 0, reps: 25 })).toBeNull();
   });
 });
 
-describe('buildPrescription', () => {
-  it('effort interne 9 en semaine normale, 6 en récupération ; repos du catalogue', () => {
-    const st = stateWith(PEC_HISTORY);
-    const normal = buildPrescription(pecDeck, 90, st.profile, { state: st });
-    expect(normal).toEqual({
+describe('buildPrescriptions', () => {
+  it('une prescription par série, effort interne et repos du catalogue', () => {
+    const common = {
       exercise_id: 'pec_deck',
-      reps: 14,
-      load_kg: 66,
-      rpe_target: INTERNAL_RPE,
       rest_s: pecDeck.repos_s,
-    });
-    const rec = buildPrescription(pecDeck, 90, st.profile, { state: st, deloadActive: true });
-    expect(rec.rpe_target).toBe(RECOVERY_RPE);
-    expect(rec.load_kg).toBe(59);
-  });
-
-  it('sans état : exercice traité comme jamais fait', () => {
-    const p = buildPrescription(pecDeck, 100, profile());
-    expect(p.reps).toBe(13);
-    expect(p.load_kg).toBeGreaterThan(0);
+      rpe_target: INTERNAL_RPE,
+      load_kg: 66,
+    };
+    expect(buildPrescriptions(stateWith(PEC_HISTORY), pecDeck, 90, 2)).toEqual([
+      { ...common, reps: 14 },
+      { ...common, reps: 13 },
+    ]);
   });
 });
 
@@ -380,20 +454,25 @@ describe('fourchette trop étroite pour les crans : proposition de fin de séanc
   const raise = catalog.get('cable_lateral_raise');
   const range = REP_RANGES.medium; // 8–13
 
-  it('piège dans une séance : le haut atteint, puis une série plus lourde sous le bas', () => {
+  it('montée tentée en séance, juste après une série en haut', () => {
     const sets = [set('cable_lateral_raise', 13, 9), set('cable_lateral_raise', 7, 11)];
-    expect(rangeTrapIn(raise, sets, null, range)).toEqual({ fromLoad: 9, fromReps: 13, toLoad: 11, toReps: 7 });
+    expect(rangeAttemptIn(raise, sets, null, range)).toEqual({
+      fromLoad: 9, fromReps: 13, toLoad: 11, toReps: 7,
+    });
   });
 
-  it('piège d’une séance à l’autre : terminé en haut, la suivante démarre plus lourd sous le bas', () => {
-    const prev = [set('cable_lateral_raise', 13, 9)];
+  it('montée tentée d’une séance à l’autre, après une séance qui la méritait', () => {
     const cur = [set('cable_lateral_raise', 7, 11), set('cable_lateral_raise', 12, 9)];
-    expect(rangeTrapIn(raise, cur, prev, range)?.toLoad).toBe(11);
+    const prev = at('cable_lateral_raise', 9, [13, 12]);
+    expect(rangeAttemptIn(raise, cur, prev, range)).toEqual({
+      fromLoad: 9, fromReps: 13, toLoad: 11, toReps: 7,
+    });
+    expect(rangeAttemptIn(raise, cur, at('cable_lateral_raise', 9, [13, 9]), range)).toBeNull();
   });
 
-  it('pas de piège si la série plus lourde reste dans la fourchette', () => {
-    const sets = [set('cable_lateral_raise', 13, 9), set('cable_lateral_raise', 9, 11)];
-    expect(rangeTrapIn(raise, sets, null, range)).toBeNull();
+  it('seule la première série à la nouvelle charge compte : la suite, c’est la fatigue', () => {
+    const sets = [set('pec_deck', 16, 45), ...at('pec_deck', 52, [12, 9])];
+    expect(rangeAttemptIn(pecDeck, sets, null, REP_RANGES.light)?.toReps).toBe(12);
   });
 
   /** Élévation latérale piégée deux fois… mais déjà en 10–16 (rangement du catalogue). */
@@ -404,25 +483,30 @@ describe('fourchette trop étroite pour les crans : proposition de fin de séanc
     ]);
   }
 
-  it('deux séances de suite piégées → proposer la fourchette plus large', () => {
-    const pulldownTrap = stateWith([
-      session('2026-10-01', [set('lat_pulldown', 13, 52), set('lat_pulldown', 7, 60)]),
-      session('2026-10-04', [set('lat_pulldown', 13, 52), set('lat_pulldown', 6, 60)]),
+  it('deux montées ratées de suite, même séparées par d’autres séances → proposer', () => {
+    const st = stateWith([
+      session('2026-10-01', at('lat_pulldown', 52, [13, 12])),
+      session('2026-10-04', [set('lat_pulldown', 7, 60), set('lat_pulldown', 12, 52)]),
+      session('2026-10-08', at('lat_pulldown', 52, [13, 12])),
+      session('2026-10-11', [set('lat_pulldown', 6, 60), set('lat_pulldown', 12, 52)]),
     ]);
-    const sg = repRangeSuggestion(pulldownTrap, pulldown);
-    expect(sg).toEqual({
+    expect(repRangeSuggestion(st, pulldown)).toEqual({
       exercise_id: 'lat_pulldown',
       from: 'medium',
       to: 'light',
       trap: { fromLoad: 52, fromReps: 13, toLoad: 60, toReps: 6 },
     });
+    // La proposition n'arrive que le jour où la montée rate.
+    st.history = [...st.history, session('2026-10-15', at('lat_pulldown', 52, [12, 12]))];
+    expect(repRangeSuggestion(st, pulldown)).toBeNull();
   });
 
-  it('une seule séance piégée ne suffit pas', () => {
-    const st = stateWith([
-      session('2026-10-01', [set('lat_pulldown', 12, 52)]),
-      session('2026-10-04', [set('lat_pulldown', 13, 52), set('lat_pulldown', 6, 60)]),
-    ]);
+  it('une seule montée ratée, ou une montée réussie entre deux : rien', () => {
+    const failed = (date: string) =>
+      session(date, [set('lat_pulldown', 13, 52), set('lat_pulldown', 6, 60)]);
+    const passed = session('2026-10-04', [set('lat_pulldown', 13, 52), set('lat_pulldown', 9, 60)]);
+    expect(repRangeSuggestion(stateWith([failed('2026-10-08')]), pulldown)).toBeNull();
+    const st = stateWith([failed('2026-10-01'), passed, failed('2026-10-08')]);
     expect(repRangeSuggestion(st, pulldown)).toBeNull();
   });
 

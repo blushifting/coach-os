@@ -4,6 +4,7 @@ import { Button } from '@/components/Button';
 import { ChargeMechanicNote } from '@/components/ChargeMechanicNote';
 import { ExerciseNoteField } from '@/components/ExerciseNoteField';
 import type { Catalog } from '@/engine/catalog';
+import { progressesByReps, repRangeKeyOf, repRangeLabel } from '@/engine/progression';
 import { alternativeVariantsFor } from '@/lib/calibration';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode } from '@/store/selectors';
@@ -40,9 +41,8 @@ export function ExerciseDetailSheet({
   onClose,
   onReplace,
 }: ExerciseDetailSheetProps) {
-  const equipment = useCoachOsStore(
-    (s) => s.userState?.profile.available_equip ?? null,
-  );
+  const userState = useCoachOsStore((s) => s.userState);
+  const equipment = userState?.profile.available_equip ?? null;
   // Protection démo : le remplacement d'exo écrit en DB
   // (replaceSessionExercise) donc on désactive le bouton en mode démo.
   const demoActive = useDemoMode();
@@ -86,6 +86,12 @@ export function ExerciseDetailSheet({
   }
 
   const displayName = displayExerciseName(exercise, brand ?? undefined);
+  // Lecture seule : la fourchette se règle dans la fiche du catalogue. Rien au
+  // poids du corps, dont les reps n'en suivent pas.
+  const repRange =
+    userState !== null && !progressesByReps(userState, exercise)
+      ? repRangeLabel(repRangeKeyOf(userState, exercise))
+      : null;
 
   return (
     <>
@@ -98,6 +104,18 @@ export function ExerciseDetailSheet({
       >
         <div className="flex flex-col gap-4" data-testid="exercise-detail-content">
           <ExerciseVisual exercise={exercise} testIdPrefix="exercise-detail" />
+
+          {repRange !== null && (
+            <p
+              className="flex items-baseline justify-between"
+              data-testid="exercise-detail-rep-range"
+            >
+              <span className="text-xs uppercase tracking-wide text-anthracite-300">
+                Reps par série
+              </span>
+              <span className="font-display text-base tabular-nums text-white">{repRange}</span>
+            </p>
+          )}
 
           <ExerciseNoteField exerciseId={exercise.id} />
 

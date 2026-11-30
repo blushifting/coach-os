@@ -3,7 +3,7 @@
  *
  * `generateSession(state, catalog, day_index, date)` lit
  * `state.current_cycle_plan.days[day_index]` et calcule les charges live via
- * `buildPrescription` (state).
+ * `buildPrescriptions` (state).
  */
 
 import type { Catalog } from './catalog';
@@ -16,7 +16,6 @@ import type {
   SessionItem,
   SessionPlan,
   SetFeedback,
-  SetPrescription,
   UserState,
 } from './models';
 import {
@@ -25,16 +24,12 @@ import {
   exercisePrimaires,
   makeUserState,
 } from './models';
-import { buildPrescription } from './progression';
+import { buildPrescriptions, INTERNAL_RPE } from './progression';
 import { updateE1rmForExercise, type E1rmUpdate } from './feedback';
 import {
   advanceWeek,
-  DELOAD_WEEK_IN_CYCLE,
   initialGrowthThresholds,
-  isDeloadActive,
-  isDeloadWeek,
 } from './volume';
-import { prescriptionWeek } from './cycle-week';
 import { generateCycleReview } from './lifecycle';
 
 // =============================================================================
@@ -155,34 +150,8 @@ export function generateSession(
   const day: DayTemplate = days[dayIndex]!;
   const items: SessionItem[] = [];
 
-  // Nb de séries par exo selon la phase du cycle (lit progression[]).
-  // Semaine 5 REFUSÉE (déload non actif) = semaine NORMALE : on
-  // retombe sur le compte de séries de la semaine 4 (progression[3]) au lieu du
-  // compte déload (progression[4], ÷2). Semaine 5 acceptée → compte déload.
-  // Une semaine 6 (séance faite après la fin prévue du cycle) se prescrit comme
-  // une semaine 4 : jamais allégée.
-  const deloadActive = isDeloadWeek(state, weekInCycle);
-  const weekIdx = prescriptionWeek(weekInCycle) - 1;
-  const effWeekIdx = weekIdx === 4 && !deloadActive ? 3 : weekIdx;
-
-  const rpeTargets: number[] = [];
   for (const planned of day.exercises) {
     const ex = catalog.get(planned.exercise_id);
-    let nSets =
-      planned.progression && planned.progression.length > effWeekIdx
-        ? planned.progression[effWeekIdx]!
-        : planned.base_sets;
-    nSets = Math.max(1, nSets);
-    // Plancher de 2 séries en récupération appliqué aussi à la
-    // LECTURE du plan : les cycles générés avant le correctif portent encore un
-    // `progression[4]` à 1 série et ne se régénèrent qu'au cycle suivant. On ne
-    // remonte jamais au-dessus du compte de semaine normale (un exo
-    // volontairement à 1 série reste à 1).
-    if (effWeekIdx === 4) {
-      const normalSets = planned.progression?.[3] ?? planned.base_sets;
-      nSets = Math.max(nSets, Math.min(2, Math.max(1, normalSets)));
-    }
-
     // Bootstrap purement transitoire. Avant : on persistait le
     // résultat dans state.e1rm[ex.id], ce qui faisait apparaître un "plafond
     // enregistré" dans le Catalogue pour des exos jamais réellement faits.
@@ -192,29 +161,19 @@ export function generateSession(
     // génération.
     const e1rmTotal = bootstrapE1rmIfMissing(state, ex);
 
-    const prescription: SetPrescription = buildPrescription(ex, e1rmTotal, state.profile, {
-      deloadActive,
-      state,
-    });
-    const sets: SetPrescription[] = [];
-    for (let i = 0; i < nSets; i++) sets.push(prescription);
+    const sets = buildPrescriptions(state, ex, e1rmTotal, Math.max(1, planned.base_sets));
     items.push({ exercise_id: ex.id, sets });
-    rpeTargets.push(prescription.rpe_target);
 
     for (const m of exercisePrimaires(ex)) {
       state.last_used_for_muscle[m] = ex.id;
     }
   }
 
-  const rpeAvg = rpeTargets.length > 0
-    ? rpeTargets.reduce((a, b) => a + b, 0) / rpeTargets.length
-    : 7.0;
-
   const planOut: SessionPlan = {
     seance_date: seanceDate,
     week_in_cycle: weekInCycle,
     cycle_index: state.cycle_index,
-    rpe_target: rpeAvg,
+    rpe_target: INTERNAL_RPE,
     items,
     label: day.label,
     // La séance générée hérite du nom custom du jour de cycle (la
@@ -223,6 +182,29 @@ export function generateSession(
   };
 
   return planOut;
+}
+
+/**
+ * Recalcule les charges et les reps d'une séance programmée, sans toucher à ses
+ * exercices ni à leur nombre de séries. Appelé à l'ouverture : des séances ont pu
+ * être faites depuis qu'elle a été programmée. Un exercice absent du catalogue
+ * garde ses cibles. Retourne un nouveau plan.
+ */
+export function refreshSessionTargets(
+  plan: SessionPlan,
+  state: UserState,
+  catalog: Catalog,
+): SessionPlan {
+  const items = plan.items.map((item) => {
+    if (!catalog.has(item.exercise_id)) return item;
+    const ex = catalog.get(item.exercise_id);
+    const e1rmTotal = bootstrapE1rmIfMissing(state, ex);
+    return {
+      exercise_id: item.exercise_id,
+      sets: buildPrescriptions(state, ex, e1rmTotal, item.sets.length),
+    };
+  });
+  return { ...plan, items, rpe_target: INTERNAL_RPE };
 }
 
 export interface BuildCustomSessionArgs {
@@ -238,7 +220,7 @@ export interface BuildCustomSessionArgs {
 /**
  * Construit le `SessionPlan` d'une séance custom
  * (hors-rotation) à partir de slots déjà choisis. Pose une prescription par
- * série via `buildPrescription` (+ bootstrap e1RM transitoire NON persisté,
+ * série via `buildPrescriptions` (+ bootstrap e1RM transitoire NON persisté,
  * comme `generateSession`/`replaceSessionItem`).
  *
  * `label` reste `'Séance libre'` : une séance custom n'entre jamais dans la
@@ -255,13 +237,8 @@ export function buildCustomSessionPlan(
   for (const slot of args.slots) {
     const ex = catalog.get(slot.exerciseId);
     const e1rmTotal = bootstrapE1rmIfMissing(state, ex);
-    const prescription = buildPrescription(ex, e1rmTotal, state.profile, {
-      deloadActive: isDeloadWeek(state, week),
-      state,
-    });
     const n = Math.max(1, Math.min(10, Math.round(slot.nSets)));
-    const sets: SetPrescription[] = [];
-    for (let i = 0; i < n; i++) sets.push({ ...prescription });
+    const sets = buildPrescriptions(state, ex, e1rmTotal, n);
     items.push({ exercise_id: slot.exerciseId, sets });
   }
   const name = args.displayName?.trim();
@@ -269,7 +246,7 @@ export function buildCustomSessionPlan(
     seance_date: args.seanceDate,
     week_in_cycle: week,
     cycle_index: state.cycle_index,
-    rpe_target: 8,
+    rpe_target: INTERNAL_RPE,
     items,
     label: 'Séance libre',
     custom_name: name !== undefined && name.length > 0 ? name : null,
@@ -278,7 +255,7 @@ export function buildCustomSessionPlan(
 
 /**
  * Remplace l'exo à `itemIndex` d'un `SessionPlan` existant par `newExerciseId`,
- * en recalculant la prescription (charges / reps / RPE) avec `buildPrescription`
+ * en recalculant la prescription (charges / reps / RPE) avec `buildPrescriptions`
  * pour le nouvel exo et en conservant le nombre de séries.
  *
  * Mute `state` pour bootstrapper `state.e1rm[newExerciseId]` si absent (même
@@ -306,22 +283,11 @@ export function replaceSessionItem(
 
   // Bootstrap transitoire, pas de persistance (cf. generateSession).
   const e1rmTotal = bootstrapE1rmIfMissing(state, newEx);
-  const prescription: SetPrescription = buildPrescription(newEx, e1rmTotal, state.profile, {
-    deloadActive: isDeloadActive(state),
-    state,
-  });
-  const newSets: SetPrescription[] = [];
-  for (let i = 0; i < nSets; i++) newSets.push(prescription);
+  const newSets = buildPrescriptions(state, newEx, e1rmTotal, nSets);
 
   const newItems = plan.items.map((it, i) =>
     i === itemIndex ? { exercise_id: newEx.id, sets: newSets } : it,
   );
-
-  // RPE moyen ré-agrégé (en cas de cible RPE différente entre exos).
-  const rpeAvg = newItems.length === 0
-    ? plan.rpe_target
-    : newItems.reduce((acc, it) => acc + (it.sets[0]?.rpe_target ?? plan.rpe_target), 0) /
-      newItems.length;
 
   for (const m of exercisePrimaires(newEx)) {
     state.last_used_for_muscle[m] = newEx.id;
@@ -330,7 +296,7 @@ export function replaceSessionItem(
   return {
     ...plan,
     items: newItems,
-    rpe_target: rpeAvg,
+    rpe_target: INTERNAL_RPE,
   };
 }
 
@@ -364,37 +330,13 @@ export function recordFeedback(
     (byEx[f.exercise_id] ??= []).push(f);
   }
 
-  // Conv #21bis — Une semaine de déload (S5) ne mesure pas un plafond :
-  // l'utilisateur travaille volontairement à charge réduite et RPE ~6 pour
-  // décharger la fatigue (Israetel). Mécaniquement, Epley donnerait un e1RM
-  // plus bas (charge basse × peu de reps × RPE peu informatif) ; passer
-  // cette valeur dans l'EMA tire `state.e1rm` vers le bas → la prescription
-  // post-déload partirait d'un plafond artificiellement réduit, et le
-  // Catalogue afficherait une "régression" qui n'en est pas une.
-  // Déload opt-in : ce régime ne s'applique QUE si la récup a été
-  // ACCEPTÉE. Une semaine 5 refusée est une semaine normale.
-  // On ne saute plus tout : la récup passe en cliquet MONTANT.
-  // Le plafond ne peut pas baisser à cause d'une charge allégée, mais s'il monte
-  // (l'user a chargé de son propre chef), le gain est mesuré, enregistré
-  // (snapshot → courbe Force) et affiché au bilan. S'il ne bouge pas, il reste
-  // affiché à Δ 0 au lieu de disparaître du bilan.
-  const recoveryWeek =
-    sessionFeedback.week_in_cycle === DELOAD_WEEK_IN_CYCLE &&
-    state.deload_decision === 'accepted';
-
   const calibrated = options.calibratedExoIds ?? null;
 
   const summary: RecordFeedbackResult = {};
   for (const [exId, fbs] of Object.entries(byEx)) {
     const ex = catalog.get(exId);
-    // En récup, un exo jamais mesuré n'est pas calibré par une séance allégée :
-    // `updateE1rmForExercise` renvoie `null` et le bilan saute l'entrée.
     const skipEma = calibrated !== null && !calibrated.has(exId);
-    const e1rmUpdate = updateE1rmForExercise(state, ex, fbs, {
-      skipEma: skipEma && !recoveryWeek,
-      ratchetUpOnly: recoveryWeek,
-    });
-    summary[exId] = e1rmUpdate;
+    summary[exId] = updateE1rmForExercise(state, ex, fbs, { skipEma });
   }
 
   state.history.push(sessionFeedback);
@@ -414,9 +356,8 @@ export interface EndOfWeekResult {
 }
 
 /**
- * Passe à la semaine suivante du cycle. Chantier B — plus de détection de
- * plateau ni de mode récupération : la bascule est un simple `advanceWeek`
- * (le plateau est indicatif, calculé au bilan de cycle).
+ * Passe à la semaine suivante du cycle : un simple `advanceWeek` (le plateau
+ * est indicatif, calculé au bilan de cycle).
  */
 export function endOfWeek(state: UserState): EndOfWeekResult {
   const weekBefore = state.current_week_in_cycle;

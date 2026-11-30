@@ -112,6 +112,8 @@ export interface SetEntry {
    * édition manuelle de la charge (via le stepper) repasse ce flag à `false`.
    */
   readonly loadAuto?: boolean;
+  /** Même rôle que `loadAuto`, pour les reps à viser. */
+  readonly repsAuto?: boolean;
 }
 
 export type SessionEntries = ReadonlyArray<ReadonlyArray<SetEntry>>;
@@ -154,12 +156,13 @@ export function updateSetEntry(
   setIdx: number,
   patch: Partial<SetEntry>,
 ): SessionEntries {
-  // Une édition explicite de la charge (sans flag explicite) est
-  // forcément le fait de l'user → on coupe le pilotage algo de cette série.
-  const effectivePatch =
-    'load_kg' in patch && !('loadAuto' in patch)
-      ? { ...patch, loadAuto: false }
-      : patch;
+  // Une édition explicite de la charge ou des reps (sans flag explicite) est
+  // forcément le fait de l'user → on coupe le pilotage algo de cette valeur.
+  const effectivePatch: Partial<SetEntry> = {
+    ...('load_kg' in patch ? { loadAuto: false } : {}),
+    ...('reps' in patch ? { repsAuto: false } : {}),
+    ...patch,
+  };
   return entries.map((sets, i) => {
     if (i !== itemIdx) return sets;
     return sets.map((s, j) => (j === setIdx ? { ...s, ...effectivePatch } : s));
@@ -257,7 +260,7 @@ export function suggestNextLoadAfterTooEasy(args: {
  *  - **Voie 1** — au moins une série INFORMATIVE (vrai effort) cochée fournit un
  *    e1RM live (`computeLiveE1rmFromEntries`, `informativeOnly`) : on RE-DÉRIVE la
  *    charge de chaque série suivante encore pilotée par l'algo, exactement comme
- *    `buildPrescription` : `targetLoad(e1rm, reps, rpe)` décline le plafond estimé
+ *    `buildPrescriptions` : `targetLoad(e1rm, reps, rpe)` décline le plafond estimé
  *    au % de 1RM visé (reps + RPE cibles de CHAQUE série du plan),
  *    `externalLoadFromE1rm` retire le poids du corps, puis arrondi au cran.
  *  - **Voie 2** — pas encore de série informative mais la dernière cochée est
@@ -386,12 +389,10 @@ export function recalibrateUpcomingSets(args: {
  * (exercices déjà mesurés ; la calibration garde `recalibrateUpcomingSets`).
  *
  * Après la série `fromSetIdx` :
- *  - haut de la fourchette atteint → les séries suivantes passent au cran
- *    suivant, avec les reps prévues par le Plafond ;
- *  - sous le bas → cran inférieur ;
- *  - sinon → même charge que la série faite (reporte une charge modifiée par
- *    l'utilisateur, comme le faisait le report du Bloc S).
- * Au poids du corps, rien ne change.
+ *  - sous le bas → cran inférieur, reps converties à la nouvelle charge ;
+ *  - sinon → la charge de la série faite. Si l'utilisateur l'avait changée, les
+ *    suivantes la prennent, avec les reps qu'il vient de faire.
+ * Les reps ne changent qu'avec la charge. Au poids du corps, rien ne change.
  *
  * Garde-fous : seules les séries suivantes non cochées et encore « pilotées par
  * l'algo » (charge = prescription d'origine, ou déjà posée automatiquement)
@@ -417,7 +418,6 @@ export function applyProgressionToUpcomingSets(args: {
   const target = nextSetTarget({
     state,
     exercise,
-    e1rmTotal: state.e1rm[exercise.id] ?? null,
     load_kg: src.load_kg,
     reps: src.reps,
     sessionLoads,
@@ -434,16 +434,14 @@ export function applyProgressionToUpcomingSets(args: {
       const planReps = planSet?.reps ?? null;
       const algoOwned = s.load_kg === planLoad || s.loadAuto === true;
       if (!algoOwned) return s;
-      const repsOwned = s.reps === null || s.reps === planReps || s.loadAuto === true;
-      const nextReps = target.reps !== null && repsOwned ? target.reps : s.reps;
-      const loadMoves = s.load_kg !== target.load_kg;
-      if (!loadMoves && nextReps === s.reps) return s;
+      if (s.load_kg === target.load_kg) return s;
       changed = true;
+      const repsOwned = s.reps === null || s.reps === planReps || s.repsAuto === true;
       return {
         ...s,
         load_kg: target.load_kg,
-        reps: nextReps,
-        loadAuto: loadMoves ? true : s.loadAuto,
+        loadAuto: true,
+        ...(repsOwned ? { reps: target.reps, repsAuto: true } : {}),
       };
     });
   });
@@ -457,11 +455,12 @@ export function applyProgressionToUpcomingSets(args: {
  * La série ajoutée suit la même prescription que les autres :
  *  - dernière série pas encore faite → copie conforme (elle porte déjà la
  *    prescription à jour) ;
- *  - dernière série faite → charge de cette série, reps prévues par le plan,
- *    puis, pour un exercice déjà mesuré, la règle de progression série après
- *    série (cran suivant si le haut de la fourchette a été atteint, etc.).
- * Exercice en calibration : les reps faites sont reprises (le plan n'a pas
- * encore de reps fiables), la calibration reprendra la main à la coche.
+ *  - dernière série faite, exercice déjà mesuré → cible de la dernière série
+ *    prévue, puis `applyProgressionToUpcomingSets` (charge changée en cours de
+ *    route, ou série sous le bas) ;
+ *  - dernière série faite, exercice en calibration → charge et reps de cette
+ *    série (le plan n'a pas encore de reps fiables) ; la calibration reprendra
+ *    la main à la coche.
  *
  * Pas de retrait : une série non cochée ne compte pas. Aucune mutation.
  * `null` si l'exercice n'existe pas ou n'a aucune série.
@@ -486,10 +485,11 @@ export function appendSetToItem(args: {
       ? { ...last, rpe: DEFAULT_RPE }
       : {
           reps: measured || last === undefined ? lastPlan.reps : last.reps,
-          load_kg: last?.load_kg ?? lastPlan.load_kg,
+          load_kg: measured || last === undefined ? lastPlan.load_kg : last.load_kg,
           rpe: DEFAULT_RPE,
           done: false,
           loadAuto: true,
+          repsAuto: true,
         };
 
   const nextPlan: SessionPlan = {
@@ -668,13 +668,6 @@ export function computeSessionSummary(
   catalog: Catalog,
   state: UserState,
   previouslyCalibratedExoIds: ReadonlySet<string> = new Set(),
-  /**
-   * Séance jouée en récupération effective. Le bilan montre alors
-   * les Plafonds des exos déjà calibrés MÊME s'ils n'ont pas bougé (Δ 0) : c'est
-   * l'information utile de la semaine — la récup ne fait pas reculer le Plafond,
-   * et si l'user a chargé de son propre chef, le gain apparaît normalement.
-   */
-  recoveryWeek: boolean = false,
 ): SessionSummaryData {
   const setsCount = feedback.sets.length;
   const exerciseCount = new Set(feedback.sets.map((s) => s.exercise_id)).size;
@@ -691,10 +684,8 @@ export function computeSessionSummary(
   const weekByMuscle = sumMuscleSets([...weekPrior, feedback], musclesOf);
   const muscleVolume: SessionMuscleVolume[] = Object.keys(sessionByMuscle)
     .map((muscle) => {
-      // Un seul repère (arrondi au supérieur, conv #77) ;
-      // en semaine de récupération, il est divisé par deux comme les séries.
-      const weekly = weeklyMark(state, muscle);
-      const mark = weekly !== null && recoveryWeek ? weekly / 2 : weekly;
+      // Un seul repère, arrondi au supérieur.
+      const mark = weeklyMark(state, muscle);
       const weekTotal = weekByMuscle[muscle] ?? 0;
       return {
         muscle,
@@ -713,11 +704,7 @@ export function computeSessionSummary(
     if (update === null) continue;
     // On ignore les MAJ provisoires (séance tout-4+) : pas de plafond
     // « mesuré » à afficher (l'état vide « aucune série assez intense » suffit).
-    // Exception en récup : on affiche quand même le Plafond des exos
-    // déjà calibrés, à Δ 0 si la séance allégée ne l'a pas fait monter.
-    if (!update.definitive && !(recoveryWeek && previouslyCalibratedExoIds.has(exId))) {
-      continue;
-    }
+    if (!update.definitive) continue;
     const { old: oldE, next: newE } = update;
     const wasCalibrated = previouslyCalibratedExoIds.has(exId);
     const ex = catalog.has(exId) ? catalog.get(exId) : null;

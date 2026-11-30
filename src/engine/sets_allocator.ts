@@ -31,7 +31,6 @@ import {
   SETS_EPSILON,
   volumeMark,
 } from './volume';
-import { cycleSetProgression } from './cycle_planner';
 import { buildSessionLabel } from './skeleton_builder';
 
 /** Bornes dures séries/exo (rappel, alignées sur volume.ts). */
@@ -140,7 +139,6 @@ export function allocateSets(
         makePlannedExercise({
           exercise_id,
           base_sets: sets,
-          progression: cycleSetProgression(sets),
           progression_rule: ProgressionRule.ISRAETEL_VOLUME,
         }),
     ),

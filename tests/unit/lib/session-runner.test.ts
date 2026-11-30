@@ -25,7 +25,7 @@ import { MuscleIntention } from '@/engine/models';
 import type { FeedbackRow } from '@/db/schema';
 import type { RecordFeedbackResult } from '@/engine/engine';
 import { Catalog } from '@/engine/catalog';
-import { makeProfile, makeUserState, Level, Sex } from '@/engine/models';
+import { makeProfile, makeUserState, Level } from '@/engine/models';
 
 // =============================================================================
 // Fixtures
@@ -108,7 +108,7 @@ describe('updateSetEntry', () => {
   it('mute uniquement la case ciblée, retourne une nouvelle matrice', () => {
     const e0 = initEntries(makePlan());
     const e1 = updateSetEntry(e0, 0, 1, { reps: 6, done: true });
-    expect(e1[0]![1]).toEqual({ reps: 6, load_kg: 80, rpe: 6, done: true });
+    expect(e1[0]![1]).toEqual({ reps: 6, load_kg: 80, rpe: 6, done: true, repsAuto: false });
     expect(e1[0]![0]).toEqual(e0[0]![0]);
     expect(e1[1]).toEqual(e0[1]);
     expect(e1).not.toBe(e0);
@@ -380,24 +380,15 @@ describe('computeSessionSummary', () => {
     expect(recordAfter(7)).toBe(false); // une rep seulement
   });
 
-  it('#73 A-3 — récup : les Plafonds déjà calibrés restent affichés à Δ 0', () => {
+  it('une mise à jour provisoire (séance trop facile) n’apparaît pas au bilan', () => {
     const summary: RecordFeedbackResult = {
-      bench_press: { old: 80, next: 80, definitive: false }, // récup, rien battu
-      squat: { old: 100, next: 104, definitive: true }, // chargé volontairement
-      pullup: { old: 60, next: 60, definitive: false }, // jamais calibré
+      bench_press: { old: 80, next: 80, definitive: false },
+      squat: { old: 100, next: 104, definitive: true },
     };
-    const calibrated = new Set(['bench_press', 'squat']);
-    const hors = computeSessionSummary(fb, summary, [], catalog, emptyState, calibrated);
-    expect(hors.plafondChanges.map((c) => c.exerciseId)).toEqual(['squat']);
-
-    const recup = computeSessionSummary(
-      fb, summary, [], catalog, emptyState, calibrated, true,
+    const r = computeSessionSummary(
+      fb, summary, [], catalog, emptyState, new Set(['bench_press', 'squat']),
     );
-    const byId = new Map(recup.plafondChanges.map((c) => [c.exerciseId, c]));
-    expect(byId.get('bench_press')!.deltaKg).toBe(0);
-    expect(byId.get('squat')!.deltaKg).toBeCloseTo(4, 2);
-    // Un exo jamais calibré ne s'invite pas au bilan sur une séance allégée.
-    expect(byId.has('pullup')).toBe(false);
+    expect(r.plafondChanges.map((c) => c.exerciseId)).toEqual(['squat']);
   });
 });
 
@@ -630,7 +621,7 @@ describe('recalibrateUpcomingSets (chantier E — dérivation directe du e1RM li
 // =============================================================================
 
 // =============================================================================
-// Dump 2.4, étape 4 — la règle de progression série après série
+// La règle de progression, série après série
 // =============================================================================
 
 describe('applyProgressionToUpcomingSets', () => {
@@ -641,8 +632,6 @@ describe('applyProgressionToUpcomingSets', () => {
   function stateWithPecDeck(): UserState {
     const st = makeUserState(
       makeProfile({
-        sex: Sex.HOMME,
-        age: 30,
         level: Level.INTERMEDIAIRE,
         sessions_per_week: 3,
         bodyweight_kg: 65,
@@ -690,7 +679,7 @@ describe('applyProgressionToUpcomingSets', () => {
     };
   }
 
-  it('haut de la fourchette atteint : les séries suivantes passent au cran suivant de la machine', () => {
+  it('haut de la fourchette atteint : la charge ne monte pas, rien ne bouge', () => {
     const plan = planOf('pec_deck', 59, 14);
     const entries: SessionEntries = [
       [
@@ -702,15 +691,10 @@ describe('applyProgressionToUpcomingSets', () => {
     const next = applyProgressionToUpcomingSets({
       entries, plan, itemIdx: 0, fromSetIdx: 0, state: stateWithPecDeck(), exercise: pecDeck,
     });
-    for (const j of [1, 2]) {
-      expect(next[0]![j]!.load_kg).toBe(66);
-      expect(next[0]![j]!.loadAuto).toBe(true);
-      expect(next[0]![j]!.reps).toBeGreaterThanOrEqual(10);
-      expect(next[0]![j]!.reps).toBeLessThanOrEqual(16);
-    }
+    expect(next).toBe(entries);
   });
 
-  it('sous le bas : cran inférieur', () => {
+  it('sous le bas : cran inférieur, reps converties', () => {
     const plan = planOf('pec_deck', 66, 12);
     const entries: SessionEntries = [
       [
@@ -721,7 +705,7 @@ describe('applyProgressionToUpcomingSets', () => {
     const next = applyProgressionToUpcomingSets({
       entries, plan, itemIdx: 0, fromSetIdx: 0, state: stateWithPecDeck(), exercise: pecDeck,
     });
-    expect(next[0]![1]!.load_kg).toBe(59);
+    expect(next[0]![1]).toMatchObject({ load_kg: 59, reps: 11, loadAuto: true, repsAuto: true });
   });
 
   it('dans la fourchette, charge prescrite : rien ne bouge', () => {
@@ -738,7 +722,7 @@ describe('applyProgressionToUpcomingSets', () => {
     expect(next).toBe(entries);
   });
 
-  it('dans la fourchette, charge changée à la main : elle est reportée sur les suivantes', () => {
+  it('charge changée à la main : reportée sur les suivantes, avec les reps qui viennent d’être faites', () => {
     const plan = planOf('pec_deck', 59, 13);
     const entries: SessionEntries = [
       [
@@ -749,8 +733,28 @@ describe('applyProgressionToUpcomingSets', () => {
     const next = applyProgressionToUpcomingSets({
       entries, plan, itemIdx: 0, fromSetIdx: 0, state: stateWithPecDeck(), exercise: pecDeck,
     });
-    expect(next[0]![1]!.load_kg).toBe(66);
-    expect(next[0]![1]!.reps).toBe(13);
+    expect(next[0]![1]).toMatchObject({ load_kg: 66, reps: 12 });
+  });
+
+  it('des reps saisies à la main ne sont jamais remplacées, même après un changement de charge par l’app', () => {
+    const plan = planOf('pec_deck', 66, 12);
+    const state = stateWithPecDeck();
+    let entries: SessionEntries = [
+      [
+        { reps: 8, load_kg: 66, rpe: 10, done: true },
+        { reps: 12, load_kg: 66, rpe: 6, done: false },
+        { reps: 12, load_kg: 66, rpe: 6, done: false },
+      ],
+    ];
+    entries = applyProgressionToUpcomingSets({
+      entries, plan, itemIdx: 0, fromSetIdx: 0, state, exercise: pecDeck,
+    });
+    entries = updateSetEntry(entries, 0, 2, { reps: 15 });
+    entries = updateSetEntry(entries, 0, 1, { reps: 9, done: true });
+    entries = applyProgressionToUpcomingSets({
+      entries, plan, itemIdx: 0, fromSetIdx: 1, state, exercise: pecDeck,
+    });
+    expect(entries[0]![2]).toMatchObject({ load_kg: 52, reps: 15 });
   });
 
   it('préserve une série ajustée à la main et les séries déjà cochées', () => {
@@ -817,7 +821,7 @@ describe('applyProgressionToUpcomingSets', () => {
       expect(r.entries[0]![2]).toMatchObject({ reps: 13, load_kg: 59, done: false });
     });
 
-    it('dernière série faite au haut de la fourchette : la série ajoutée passe au cran suivant', () => {
+    it('dernière série faite au haut de la fourchette : la série ajoutée ne monte pas', () => {
       const plan = planOf('pec_deck', 59, 14, 2);
       const entries: SessionEntries = [
         [
@@ -828,8 +832,16 @@ describe('applyProgressionToUpcomingSets', () => {
       const r = appendSetToItem({
         plan, entries, itemIdx: 0, measured: true, state: stateWithPecDeck(), exercise: pecDeck,
       })!;
-      expect(r.entries[0]![2]!.load_kg).toBe(66);
-      expect(r.entries[0]![2]!.done).toBe(false);
+      expect(r.entries[0]![2]).toMatchObject({ reps: 14, load_kg: 59, done: false });
+    });
+
+    it('charge changée en cours de séance : la série ajoutée prend la charge et les reps faites', () => {
+      const plan = planOf('pec_deck', 59, 14, 1);
+      const entries: SessionEntries = [[{ reps: 12, load_kg: 66, rpe: 9, done: true }]];
+      const r = appendSetToItem({
+        plan, entries, itemIdx: 0, measured: true, state: stateWithPecDeck(), exercise: pecDeck,
+      })!;
+      expect(r.entries[0]![1]).toMatchObject({ reps: 12, load_kg: 66, done: false });
     });
 
     it('exercice en calibration : reprend les reps et la charge de la dernière série faite', () => {

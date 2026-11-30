@@ -5,7 +5,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   alignWeeksOnDates,
-  prescriptionWeek,
   weekOfCycle,
 } from '@/engine/cycle-week';
 
@@ -47,13 +46,6 @@ describe('weekOfCycle — tranches de 7 jours depuis le début du cycle', () => 
     // Passage à l'heure d'hiver le 25/10/2026.
     expect(weekOfCycle('2026-11-02', '2026-10-20')).toBe(2);
     expect(weekOfCycle('2026-11-03', '2026-10-20')).toBe(3);
-  });
-});
-
-describe('prescriptionWeek — ramène la semaine dans 1..5', () => {
-  it('une semaine 6 se prescrit dans les tables de la semaine 5', () => {
-    expect(prescriptionWeek(6)).toBe(5);
-    expect(prescriptionWeek(3)).toBe(3);
   });
 });
 

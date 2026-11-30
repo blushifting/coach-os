@@ -247,9 +247,9 @@ describe('muscleForceDeltas', () => {
 // =============================================================================
 
 describe('surcharge de volume (muscles_overshoot)', () => {
-  /** Remplit `n` séries de développé couché par semaine, sur 4 semaines. */
+  /** Remplit `n` séries de développé couché par semaine, sur les 5 semaines. */
   function fillCycle(state: UserState, setsPerWeek: number): void {
-    for (let w = 1; w <= 4; w++) {
+    for (let w = 1; w <= 5; w++) {
       state.history.push({
         seance_date: `2026-02-0${w}`,
         week_in_cycle: w,
@@ -275,11 +275,23 @@ describe('surcharge de volume (muscles_overshoot)', () => {
     expect(review.muscles_overshoot).not.toContain('pectoraux');
   });
 
-  it('le bilan retient si la semaine de récupération a été prise', () => {
-    const state = stateWithPlan();
-    expect(generateCycleReview(state, catalog).recovery_taken).toBe(false);
-    state.deload_decision = 'accepted';
-    expect(generateCycleReview(state, catalog).recovery_taken).toBe(true);
+  it('toutes les semaines comptent : la semaine 5, et celles qui débordent du cycle', () => {
+    // Quatre semaines juste sous la zone haute ; c'est la dernière qui décide.
+    const overshoot = (lastWeek: number, sets: number) => {
+      const state = stateWithPlan();
+      fillCycle(state, VOLUME_HIGH_MARK - 1);
+      state.history = state.history.filter((s) => s.week_in_cycle <= 4);
+      const model = state.history[0]!;
+      state.history.push({
+        ...model,
+        week_in_cycle: lastWeek,
+        sets: Array.from({ length: sets }, () => model.sets[0]!),
+      });
+      return generateCycleReview(state, catalog).muscles_overshoot.includes('pectoraux');
+    };
+    // (4 × 19 + 30) ÷ 5 = 21,2 ; ÷ 6 = 17,7.
+    expect(overshoot(5, VOLUME_HIGH_MARK + 10)).toBe(true);
+    expect(overshoot(6, VOLUME_HIGH_MARK + 10)).toBe(false);
   });
 
   it('un volume hebdo au-delà de la zone haute la déclenche', () => {

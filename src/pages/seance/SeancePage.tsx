@@ -13,7 +13,6 @@ import {
   type SessionSummaryData,
 } from '@/lib/session-runner';
 import { e1rmConfidenceFor } from '@/lib/calibration-status';
-import { DELOAD_WEEK_IN_CYCLE } from '@/engine/volume';
 import { repRangeSuggestion, type RepRangeSuggestion } from '@/engine/progression';
 import { ChevronLeft } from '@/components/icons';
 import { SessionRunner } from './SessionRunner';
@@ -55,7 +54,6 @@ export default function SeancePage() {
     label: string;
     customName?: string | null;
     data: SessionSummaryData;
-    deloadActive?: boolean;
     rangeSuggestions?: readonly RepRangeSuggestion[];
   } | null>(null);
 
@@ -234,7 +232,6 @@ export default function SeancePage() {
             customName={summary.customName}
             data={summary.data}
             catalog={catalog}
-            deloadActive={summary.deloadActive}
             rangeSuggestions={summary.rangeSuggestions}
             onClose={() => setSummary(null)}
           />
@@ -303,12 +300,6 @@ export default function SeancePage() {
               const previouslyCalibrated = new Set(
                 snapshots.map((s) => s.exercise_id),
               );
-              // La séance vient d'être jouée en récupération
-              // effective (semaine 5 + déload accepté). A-3 : le bilan
-              // affiche quand même les Plafonds (Δ 0 s'ils n'ont pas bougé).
-              const deloadActive =
-                fb.week_in_cycle === DELOAD_WEEK_IN_CYCLE &&
-                userState?.deload_decision === 'accepted';
               const result = await engine.recordFeedbackAndCommit(fb);
               const data = computeSessionSummary(
                 fb,
@@ -317,7 +308,6 @@ export default function SeancePage() {
                 catalog,
                 userState,
                 previouslyCalibrated,
-                deloadActive,
               );
               // Fourchettes trop étroites pour les crans,
               // lues sur l'état APRÈS l'enregistrement (la séance du jour compte).
@@ -334,7 +324,6 @@ export default function SeancePage() {
                 label: fb.label,
                 customName: fb.custom_name,
                 data,
-                deloadActive,
                 rangeSuggestions,
               });
             } finally {

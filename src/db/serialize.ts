@@ -12,7 +12,6 @@ import {
   EquipmentPreference,
   GymBrand,
   Level,
-  Sex,
 } from '@/engine/models';
 import { migrateMuscleGoals } from '@/engine/intentions';
 import { isRepRangeKey } from '@/engine/progression';
@@ -20,8 +19,6 @@ import type { SerializedProfile, SerializedUserState } from './schema';
 
 export function serializeProfile(p: Profile): SerializedProfile {
   const out: SerializedProfile = {
-    sex: p.sex,
-    age: p.age,
     level: p.level,
     sessions_per_week: p.sessions_per_week,
     bodyweight_kg: p.bodyweight_kg,
@@ -41,8 +38,6 @@ export function serializeProfile(p: Profile): SerializedProfile {
 
 export function deserializeProfile(s: SerializedProfile): Profile {
   const out: Profile = {
-    sex: s.sex as Sex,
-    age: s.age,
     level: s.level as Level,
     sessions_per_week: s.sessions_per_week,
     bodyweight_kg: s.bodyweight_kg,
@@ -86,7 +81,6 @@ export function serializeUserState(state: UserState): SerializedUserState {
     favorite_exercise_per_pattern: { ...(state.favorite_exercise_per_pattern ?? {}) },
     favorite_exercise_ids: [...(state.favorite_exercise_ids ?? [])],
     exercise_pick_counts: { ...(state.exercise_pick_counts ?? {}) },
-    deload_decision: state.deload_decision ?? null,
     rep_ranges: { ...state.rep_ranges },
     exercise_notes: { ...state.exercise_notes },
     plafond_model: state.plafond_model,
@@ -132,7 +126,6 @@ export function deserializeUserState(s: SerializedUserState): UserState {
         : Array.from(new Set(Object.values(s.favorite_exercise_per_pattern ?? {}))),
     exercise_pick_counts: { ...(s.exercise_pick_counts ?? {}) },
     // Rétrocompat : blobs antérieurs n'ont pas ce champ (default null).
-    deload_decision: s.deload_decision ?? null,
     // Absent sur anciens blobs ; clé inconnue ignorée.
     rep_ranges: Object.fromEntries(
       Object.entries(s.rep_ranges ?? {}).filter(([, v]) => isRepRangeKey(v)),

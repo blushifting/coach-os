@@ -115,28 +115,22 @@ describe('replayPlafonds', () => {
     expect(out.e1rm['exo_disparu']).toBe(42);
   });
 
-  it('semaine de récupération d’un cycle clos : le Plafond ne peut que monter', () => {
-    const state = startUserStub(profileIntermediaireH());
-    const cycles: ReplayCycle[] = [
-      { cycle_index: 1, review: { recovery_taken: true, plafonds_progression: {} } },
-      { cycle_index: 2, review: null },
-    ];
-    const out = replayPlafonds({
-      state,
-      catalog,
-      feedbacks: [row('2026-05-01', [bench(80, 10)]), row('2026-05-29', [bench(60, 8, 7)], 1, 5)],
-      snapshots: [],
-      cycles,
-    });
-    // Séance allégée : aucun instantané, Plafond inchangé.
-    expect(out.snapshots).toHaveLength(1);
-    expect(out.e1rm['bench_bb']).toBe(out.snapshots[0]!.e1rm);
+  it('la semaine 5 se rejoue comme les autres', () => {
+    const replayWeek = (week: number) =>
+      replayPlafonds({
+        state: startUserStub(profileIntermediaireH()),
+        catalog,
+        feedbacks: [row('2026-05-01', [bench(80, 10)]), row('2026-05-29', [bench(60, 8, 7)], 1, week)],
+        snapshots: [],
+        cycles: [OPEN_CYCLE],
+      }).e1rm;
+    expect(replayWeek(5)).toEqual(replayWeek(4));
   });
 
   it('recalcule l’écart de Plafond des bilans de cycle archivés', () => {
     const state = startUserStub(profileIntermediaireH());
     const cycles: ReplayCycle[] = [
-      { cycle_index: 1, review: { recovery_taken: false, plafonds_progression: { bench_bb: 50 } } },
+      { cycle_index: 1, review: { plafonds_progression: { bench_bb: 50 } } },
       { cycle_index: 2, review: null },
     ];
     const out = replayPlafonds({

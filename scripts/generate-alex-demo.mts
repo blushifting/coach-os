@@ -6,7 +6,7 @@
  * - Il s'appuie sur le moteur et le sérialiseur de l'app : la démo suit les
  *   évolutions du modèle sans mapping à maintenir.
  * - Pour un tuto pédagogique, on veut un parcours **déterministe** où chaque
- *   phénomène (PR / déload / swap / ajustement RPE / séance ratée) tombe à un
+ *   phénomène (PR / swap / ajustement RPE / séance ratée) tombe à un
  *   endroit précis et reconnaissable, pas une distribution stochastique.
  *
  * Cf. backlog Conv #13 dans `project_coach_os.md` pour la spec persona.
@@ -23,7 +23,6 @@ import {
   Level,
   MuscleIntention,
   ProgressionRule,
-  Sex,
   makeMuscleGoal,
   makePlannedExercise,
   makeProfile,
@@ -60,8 +59,6 @@ const CYCLE_1_START = '2026-03-23';
 const DEMO_TODAY = '2026-05-19';
 
 const ALEX_PROFILE = {
-  sex: Sex.HOMME,
-  age: 30,
   level: Level.INTERMEDIAIRE,
   /** objectif global = path "force+hypertrophie 50/50" via muscle_goals fins ci-dessous */
   sessions_per_week: 4,
@@ -119,6 +116,9 @@ const ALEX_SWAP_E1RM: Record<string, number> = {
 /** k_user par défaut (cf. prescription.ts, k de Epley standard). */
 const DEFAULT_K = 0.0333;
 
+/** Effort visé de toutes les séances, hors phénomènes scriptés. */
+const TARGET_RPE = 7.5;
+
 // =============================================================================
 // Cycle plans UL 4 jours
 // =============================================================================
@@ -126,7 +126,6 @@ const DEFAULT_K = 0.0333;
 function makePE(args: {
   id: string;
   base: number;
-  prog: number[];
   role?: string;
   intensity?: string;
   rule?: ProgressionRule;
@@ -134,21 +133,11 @@ function makePE(args: {
   return makePlannedExercise({
     exercise_id: args.id,
     base_sets: args.base,
-    progression: args.prog,
     role: args.role ?? null,
     intensity_scheme: args.intensity ?? null,
     progression_rule: args.rule ?? null,
   });
 }
-
-/**
- * Bloc L — séries FIXES sur le cycle (plus de bump hebdo). Exos principaux à
- * 4 séries les 4 semaines de travail, puis 2 (déload). Accessoires 3 séries,
- * déload 2. La progression visible passe par la charge et les reps, pas par
- * l'empilement de séries.
- */
-const PROG_MAIN = [4, 4, 4, 4, 2];
-const PROG_ACC = [3, 3, 3, 3, 2];
 
 function buildCyclePlan(cycleIdx: number, swapped: boolean): WeeklyTemplate {
   /** Cycle 1 : équipements de base. Cycle 2 (post-swaps) : 3 substitutions durables. */
@@ -168,10 +157,10 @@ function buildCyclePlan(cycleIdx: number, swapped: boolean): WeeklyTemplate {
         label: 'Upper A',
         target_muscles_focus: ['pectoraux', 'triceps', 'deltos_lateraux'],
         exercises: [
-          makePE({ id: 'bench_bb', base: 4, prog: PROG_MAIN, role: 'main_push_h', intensity: 'force', rule: ProgressionRule.DOUBLE_PROGRESSION }),
-          makePE({ id: pullupId, base: 3, prog: PROG_ACC, role: 'main_pull_v', intensity: 'hyp' }),
-          makePE({ id: ohpId, base: 3, prog: PROG_ACC, role: 'main_push_v', intensity: 'hyp' }),
-          makePE({ id: 'triceps_pushdown_rope', base: 3, prog: PROG_ACC, intensity: 'hyp' }),
+          makePE({ id: 'bench_bb', base: 4, role: 'main_push_h', intensity: 'force', rule: ProgressionRule.DOUBLE_PROGRESSION }),
+          makePE({ id: pullupId, base: 3, role: 'main_pull_v', intensity: 'hyp' }),
+          makePE({ id: ohpId, base: 3, role: 'main_push_v', intensity: 'hyp' }),
+          makePE({ id: 'triceps_pushdown_rope', base: 3, intensity: 'hyp' }),
         ],
       },
       {
@@ -181,8 +170,8 @@ function buildCyclePlan(cycleIdx: number, swapped: boolean): WeeklyTemplate {
         label: 'Lower B',
         target_muscles_focus: ['quadriceps', 'fessiers', 'ischios'],
         exercises: [
-          makePE({ id: squatId, base: 4, prog: PROG_MAIN, role: 'main_squat', intensity: 'force', rule: ProgressionRule.DOUBLE_PROGRESSION }),
-          makePE({ id: 'deadlift_conv', base: 3, prog: PROG_ACC, role: 'main_hinge', intensity: 'force' }),
+          makePE({ id: squatId, base: 4, role: 'main_squat', intensity: 'force', rule: ProgressionRule.DOUBLE_PROGRESSION }),
+          makePE({ id: 'deadlift_conv', base: 3, role: 'main_hinge', intensity: 'force' }),
         ],
       },
       {
@@ -190,10 +179,10 @@ function buildCyclePlan(cycleIdx: number, swapped: boolean): WeeklyTemplate {
         label: 'Upper C',
         target_muscles_focus: ['dos_largeur', 'dos_epaisseur', 'biceps'],
         exercises: [
-          makePE({ id: 'bb_row', base: 4, prog: PROG_MAIN, role: 'main_pull_h', intensity: 'force', rule: ProgressionRule.DOUBLE_PROGRESSION }),
-          makePE({ id: pullupId, base: 3, prog: PROG_ACC, intensity: 'hyp' }),
-          makePE({ id: 'bb_curl', base: 3, prog: PROG_ACC, intensity: 'hyp' }),
-          makePE({ id: 'triceps_pushdown_rope', base: 3, prog: PROG_ACC, intensity: 'hyp' }),
+          makePE({ id: 'bb_row', base: 4, role: 'main_pull_h', intensity: 'force', rule: ProgressionRule.DOUBLE_PROGRESSION }),
+          makePE({ id: pullupId, base: 3, intensity: 'hyp' }),
+          makePE({ id: 'bb_curl', base: 3, intensity: 'hyp' }),
+          makePE({ id: 'triceps_pushdown_rope', base: 3, intensity: 'hyp' }),
         ],
       },
       {
@@ -201,11 +190,11 @@ function buildCyclePlan(cycleIdx: number, swapped: boolean): WeeklyTemplate {
         label: 'Lower D',
         target_muscles_focus: ['ischios', 'fessiers', 'quadriceps'],
         exercises: [
-          makePE({ id: 'deadlift_conv', base: 4, prog: PROG_MAIN, role: 'main_hinge', intensity: 'force', rule: ProgressionRule.DOUBLE_PROGRESSION }),
+          makePE({ id: 'deadlift_conv', base: 4, role: 'main_hinge', intensity: 'force', rule: ProgressionRule.DOUBLE_PROGRESSION }),
           // Conv #15 — accessoire jambes : leg press au lieu d'un 2e squat.
           // Évite l'effet "dents de scie" sur la courbe Force du squat main
           // (charge/reps différents entre rôle main et accessoire).
-          makePE({ id: 'leg_press_45', base: 3, prog: PROG_ACC, intensity: 'hyp' }),
+          makePE({ id: 'leg_press_45', base: 3, intensity: 'hyp' }),
         ],
       },
     ],
@@ -302,8 +291,6 @@ function buildSchedule(): Scripted[] {
   // W4 D1 : PR sur squat (charge atteinte, +2 reps, charge +2.5 kg pour
   // que le PR soit visible dans la courbe Force).
   tag('C1W4D1').perturb = { prExo: 'squat_bb_high', prExtraReps: 2, loadBias: 2.5 };
-  // W5 (déload) : charges réduites côté algo, RPE faible = OK
-  for (let d = 0; d < 4; d++) tag(`C1W5D${d}`).perturb = { rpeBias: -0.5 };
 
   // C2W1 : swaps appliqués (front squat / tractions libres / DM haltères) via cycle plan
   // C2W2 D3 : RPE haut sur deadlift = signal de baisse de charge prochaine
@@ -337,7 +324,7 @@ interface PlayerCtx {
  * Construit un SessionPlan **directement à partir du WeeklyTemplate Alex**, sans
  * passer par `generateSession` du moteur.
  *
- * Raison : `generateSession` invoque `buildPrescription` qui s'appuie sur
+ * Raison : `generateSession` invoque `buildPrescriptions` qui s'appuie sur
  * `muscle_goals` + l'état complet du programme. Pour un snapshot démo on veut
  * des prescriptions stables et lisibles, indexées sur `state.e1rm` courant
  * (que `recordFeedback` continue de faire évoluer entre séances). On reste
@@ -349,22 +336,17 @@ function planFromTemplate(
 ): SessionPlan {
   const plan = sc.cycle === 1 ? ctx.cycle1Plan : ctx.cycle2Plan;
   const day = plan.days[sc.dayIdx]!;
-  const weekIdx = Math.max(0, Math.min(4, sc.weekInCycle - 1));
-  // RPE cible : 7.5 pour force, 8 pour hyp, sauf W5 déload = 6.
-  const rpeTgt = sc.weekInCycle === 5 ? 6.0 : 7.5;
 
   const items = day.exercises.map((pe) => {
     const ex = ctx.catalog.get(pe.exercise_id);
     const e1rm = ctx.state.e1rm[pe.exercise_id] ?? 50;
-    const nSets = pe.progression[weekIdx] ?? pe.base_sets;
 
-    // Reps cible : 5 pour main force, 8 pour hyp, sauf déload = 5.
+    // Reps cible : 5 pour main force, 8 pour hyp.
     const isMainForce = pe.intensity_scheme === 'force';
-    const reps = sc.weekInCycle === 5 ? 5 : isMainForce ? 5 : 8;
+    const reps = isMainForce ? 5 : 8;
     // %1RM cible — heuristique pour reps données + RPE cible.
-    // Charges déload = 60 % du plafond, force = ~82.5 %, hyp = ~72 %.
-    const pct =
-      sc.weekInCycle === 5 ? 0.6 : isMainForce ? 0.825 : 0.72;
+    // Force = ~82.5 %, hyp = ~72 %.
+    const pct = isMainForce ? 0.825 : 0.72;
     let loadKg: number;
     if (ex.charge === ChargeType.BODYWEIGHT_ASSISTED) {
       // assistance : load négatif = poids déchargé. À ~80 % bw, l'assist tombe vers -20.
@@ -381,17 +363,17 @@ function planFromTemplate(
       // Bloc B 1.17 — charges démo Alex en kg entiers (les paliers inc_kg
       // 1.25/2.5 donnaient des décimales peu lisibles dans la visite guidée).
       load_kg: Math.round(loadKg),
-      rpe_target: rpeTgt,
+      rpe_target: TARGET_RPE,
       rest_s: ex.repos_s,
     };
-    return { exercise_id: ex.id, sets: Array.from({ length: nSets }, () => prescr) };
+    return { exercise_id: ex.id, sets: Array.from({ length: pe.base_sets }, () => prescr) };
   });
 
   return {
     seance_date: sc.date,
     week_in_cycle: sc.weekInCycle,
     cycle_index: sc.cycle === 1 ? 1 : 2,
-    rpe_target: rpeTgt,
+    rpe_target: TARGET_RPE,
     items,
     label: day.label,
   };
@@ -404,7 +386,7 @@ function feedbackFromPlan(plan: SessionPlan, sc: Scripted): SessionFeedback {
     for (const sp of item.sets) {
       let reps = sp.reps + (p.repsDelta ?? 0);
       let load = sp.load_kg + (p.loadBias ?? 0);
-      let rpe = (sc.weekInCycle === 5 ? 6.0 : 7.5) + (p.rpeBias ?? 0);
+      let rpe = TARGET_RPE + (p.rpeBias ?? 0);
 
       // Application du PR ciblé : reps +N et RPE 10 sur l'exo concerné
       if (p.prExo === item.exercise_id) {
@@ -463,9 +445,7 @@ function progressE1rms(ctx: PlayerCtx, sc: Scripted, touchedExos: Set<string>): 
     const cur = ctx.state.e1rm[exId];
     if (cur === undefined) continue;
     let delta = 0;
-    if (sc.weekInCycle === 5) {
-      delta = 0; // déload : plafond gelé
-    } else if (p.prExo === exId) {
+    if (p.prExo === exId) {
       delta = cur * 0.025; // PR : +2.5 % visible
     } else if (p.rpeBias !== undefined && p.rpeBias > 0.5) {
       delta = -cur * 0.005; // RPE haut : léger recul (informatif)
@@ -563,8 +543,6 @@ function buildCycle1Review(ctx: PlayerCtx): CycleReview {
     PRs: prs,
     suggested_action: SuggestedAction.CONTINUER_PAREIL,
     warnings: [],
-    // Alex n'a pas pris de semaine de récupération au cycle 1.
-    recovery_taken: false,
   };
 }
 

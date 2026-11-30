@@ -19,7 +19,6 @@ import {
   type ExerciseDict,
   type Exercise,
 } from '@/engine/models';
-import { defaultProgressionForDay } from '@/lib/custom-session';
 import {
   addUserExercise as dbAddUserExercise,
   deleteUserExercise as dbDeleteUserExercise,
@@ -41,9 +40,7 @@ import {
   weekOfCycle,
 } from '@/engine/cycle-week';
 import {
-  DELOAD_WEEK_IN_CYCLE,
   initialGrowthThresholds,
-  isDeloadActive,
 } from '@/engine/volume';
 import { SuggestedAction, DurationCategory, PLAFOND_MODEL_VERSION } from '@/engine/models';
 import type {
@@ -78,7 +75,7 @@ import {
   txUpdateSessionPlan,
 } from '@/db/transactions';
 import { effectiveLoadForE1rm } from '@/engine/prescription';
-import { buildPrescription } from '@/engine/progression';
+import { buildPrescriptions } from '@/engine/progression';
 import { replayPlafonds } from '@/engine/plafond-replay';
 import { clearLocalBackupFlags, requestBackup } from '@/lib/backup';
 import {
@@ -182,7 +179,7 @@ function weekForDate(seanceDate: string): number {
  * Construit un `Catalog` qui fusionne le catalogue par défaut
  * (JSON embarqué) et les exos custom ajoutés par l'utilisateur (table
  * `userAddedExercises`). Sans cette fusion, les exos custom n'existeraient
- * que dans la DB et seraient invisibles pour `selection`, `buildPrescription`,
+ * que dans la DB et seraient invisibles pour `selection`, `buildPrescriptions`,
  * `computeCoverageThisWeek`, etc.
  *
  * Idempotent côté Catalog (le constructeur reconstruit les index) — on
@@ -579,7 +576,7 @@ export interface VariantReplacementInput {
 
 /**
  * Applique les variantes choisies dans le Step5 d'onboarding sur
- * le `current_cycle_plan` posé. Préserve `base_sets`, `progression`,
+ * le `current_cycle_plan` posé. Préserve `base_sets`,
  * `progression_rule`, `role`, `intensity_scheme` — seul `exercise_id` du slot
  * ciblé est remplacé.
  * Idempotent : si la liste est vide ou si le plan n'existe pas, no-op silencieux.
@@ -650,6 +647,10 @@ export async function planSessionForDay(
  * si `seance_date` ≠ date du jour : on ne peut **pas** avancer dans une séance
  * un autre jour que celui pour lequel elle est prévue.
  *
+ * Les charges et les reps se calculent ici, pas quand la séance est programmée :
+ * elles partent de la dernière fois où chaque exercice a été fait. Une séance déjà
+ * ouverte ne bouge plus.
+ *
  * Retourne `{plan, sessionId}` ; si la date diffère, lève une `Error` avec un
  * message FR clair pour qu'on puisse l'afficher dans l'UI si besoin.
  */
@@ -677,18 +678,25 @@ export async function loadPlannedSessionForRunner(
   // semaine du jour où elle a été programmée ; le feedback en hérite. On la
   // recale sur sa date avant de la jouer.
   const week = weekForDate(row.seance_date);
-  const plan =
-    row.plan.week_in_cycle === week ? row.plan : { ...row.plan, week_in_cycle: week };
   // Conv #15 vague 2 — si on rouvre la session déjà en cours, ne pas
   // ré-écrire le plan (sinon la ref change et SeancePage re-init les entries
   // via son useEffect, perdant les coches en cours).
   const store = useCoachOsStore.getState();
-  if (store.currentSessionId !== sessionId || store.currentSessionPlan === null) {
-    useCoachOsStore.setState({
-      currentSessionPlan: plan,
-      currentSessionId: sessionId,
-    });
+  if (store.currentSessionId === sessionId && store.currentSessionPlan !== null) {
+    return { plan: store.currentSessionPlan, sessionId };
   }
+  const catalog = requireCatalog();
+  const next = requireUserState();
+  const plan = engine.refreshSessionTargets(
+    { ...row.plan, week_in_cycle: week },
+    next,
+    catalog,
+  );
+  await txUpdateSessionPlan(sessionId, plan, next);
+  useCoachOsStore.setState({
+    currentSessionPlan: plan,
+    currentSessionId: sessionId,
+  });
   return { plan, sessionId };
 }
 
@@ -794,7 +802,7 @@ export async function skipCurrentSession(): Promise<void> {
 
 /**
  * Ajoute un exo à la séance en cours. `nSets` par défaut = 3 séries, valeurs
- * pré-remplies par `buildPrescription` à partir du plafond connu (ou bootstrap
+ * pré-remplies par `buildPrescriptions` à partir du plafond connu (ou bootstrap
  * heuristique si pas encore mesuré).
  *
  * Effets : étend `currentSessionPlan.items` ET `currentSessionEntries` de la
@@ -820,19 +828,15 @@ export async function addExerciseToCurrentSession(
   // bootstrap transitoire (cf. Conv #20.2 — pas de persistance), juste pour
   // poser une prescription cohérente sur le nouvel exo.
   const e1rmTotal = engine.bootstrapE1rmIfMissing(next, exercise);
-  const prescription = buildPrescription(exercise, e1rmTotal, next.profile, {
-    deloadActive: isDeloadActive(next),
-    state: next,
-  });
   const safeSets = Math.max(1, Math.min(10, nSets));
   const newItem = {
     exercise_id: exerciseId,
-    sets: Array.from({ length: safeSets }, () => ({ ...prescription })),
+    sets: buildPrescriptions(next, exercise, e1rmTotal, safeSets),
   };
   const newPlan: SessionPlan = { ...plan, items: [...plan.items, newItem] };
-  const newRow = Array.from({ length: safeSets }, () => ({
-    reps: prescription.reps,
-    load_kg: prescription.load_kg,
+  const newRow = newItem.sets.map((s) => ({
+    reps: s.reps,
+    load_kg: s.load_kg,
     rpe: null,
     done: false,
   }));
@@ -980,7 +984,7 @@ export async function planCustomSessionForDay(
 
 // =============================================================================
 // Édition chirurgicale du cycle EN COURS (juste les exos /
-// le nom, JAMAIS la progression). On patche `current_cycle_plan` en place et on
+// le nom). On patche `current_cycle_plan` en place et on
 // persiste, sans rappeler `generateCyclePlan` : e1RM / historique intacts.
 // =============================================================================
 
@@ -999,9 +1003,8 @@ export async function renameCycleDay(dayIndex: number, name: string): Promise<Us
 }
 
 /**
- * Ajoute un exo à un jour du cycle en cours. Pose une `progression` par défaut
- * (calquée sur les voisins), puis fusionne d'éventuels doublons équivalents
- *. Avertit-mais-ne-contraint-pas : aucune validation d'équilibre ici.
+ * Ajoute un exo à un jour du cycle en cours, puis fusionne d'éventuels doublons
+ * équivalents. Avertit-mais-ne-contraint-pas : aucune validation d'équilibre ici.
  */
 export async function addExerciseToCycleDay(
   dayIndex: number,
@@ -1019,7 +1022,6 @@ export async function addExerciseToCycleDay(
     makePlannedExercise({
       exercise_id: exerciseId,
       base_sets: n,
-      progression: defaultProgressionForDay(day, n),
     }),
   );
   mergeEquivalentExercisesInPlan(plan, catalog);
@@ -1049,7 +1051,7 @@ export async function removeExerciseFromCycleDay(
 
 /**
  * Change le nombre de séries d'un exo d'un jour du cycle en
- * cours (édition chirurgicale ; progression hebdo recalculée, historique
+ * cours (édition chirurgicale ; toutes les semaines changent, historique
  * conservé). Bornes 1–10, identiques à l'ajout.
  */
 export async function setCycleDayExerciseSets(
@@ -1068,62 +1070,8 @@ export async function setCycleDayExerciseSets(
   }
   const n = Math.max(1, Math.min(10, Math.round(nSets)));
   planned.base_sets = n;
-  planned.progression = defaultProgressionForDay(day, n);
   await txSaveUserStateOnly(next);
   useCoachOsStore.setState({ userState: next });
-  return next;
-}
-
-/**
- * Persiste la décision de récupération (déload opt-in) du cycle
- * courant. À appeler AVANT de générer la séance de semaine 5 : la prescription
- * (RPE, charge, nombre de séries) dépend de cette décision.
- */
-export async function setDeloadDecision(
-  decision: 'accepted' | 'declined',
-): Promise<UserState> {
-  const catalog = requireCatalog();
-  const next = requireUserState();
-  next.deload_decision = decision;
-  await txSaveUserStateOnly(next);
-
-  // Les séances de la semaine de récupération déjà PLANIFIÉES (non
-  // démarrées) ont pu être générées AVANT cette décision (numéros de séries/
-  // charges/RPE figés « semaine normale »). On régénère leur prescription pour
-  // qu'elle reflète le choix : déload accepté → allégé (÷2 séries, ×0,9, RPE 6),
-  // refusé → normal. Les séances non issues d'un jour du cycle (custom) sont
-  // laissées intactes. Une séance planifiée n'est jamais éditée avant démarrage,
-  // donc rien à préserver.
-  // La semaine de récupération se reconnaît à la DATE de la
-  // séance (historique réaligné sur les dates), pas au numéro enregistré : une
-  // séance programmée en semaine 4 pour un jour de la semaine 5 portait « 4 ».
-  const plan = next.current_cycle_plan;
-  if (plan !== null) {
-    const planned = useCoachOsStore
-      .getState()
-      .history.sessions.filter(
-        (s) =>
-          s.cycle_index === next.cycle_index &&
-          s.week_in_cycle === DELOAD_WEEK_IN_CYCLE &&
-          s.status === 'planned',
-      );
-    for (const row of planned) {
-      if (row.id === undefined) continue;
-      const dayIndex = plan.days.findIndex((d) => d.label === row.plan.label);
-      if (dayIndex < 0) continue;
-      const fresh = engine.generateSession(
-        next,
-        catalog,
-        dayIndex,
-        row.seance_date,
-        DELOAD_WEEK_IN_CYCLE,
-      );
-      await txUpdateSessionPlan(row.id, fresh, next);
-    }
-  }
-
-  useCoachOsStore.setState({ userState: next });
-  await refreshHistory();
   return next;
 }
 
@@ -1203,13 +1151,12 @@ export async function setManualE1rm(args: SetManualE1rmArgs): Promise<UserState>
   const touched =
     plan !== null && plan.items.some((it) => it.exercise_id === args.exerciseId);
   if (plan !== null && sessionId !== null && touched) {
-    const prescription = buildPrescription(args.exercise, e1rmTotal, next.profile, {
-      deloadActive: isDeloadActive(next),
-      state: next,
-    });
     const newItems = plan.items.map((it) =>
       it.exercise_id === args.exerciseId
-        ? { exercise_id: it.exercise_id, sets: it.sets.map(() => prescription) }
+        ? {
+            exercise_id: it.exercise_id,
+            sets: buildPrescriptions(next, args.exercise, e1rmTotal, it.sets.length),
+          }
         : it,
     );
     const newPlan: SessionPlan = { ...plan, items: newItems };
@@ -1348,7 +1295,7 @@ export interface EndOfCycleArgs {
  * Remplace le `Profile` courant.
  *
  * Recalcule `volume_min` (seuils de croissance) parce qu'il dépend de
- * sex / age / level (cf. `initialGrowthThresholds`). Tout le reste (e1rm, history,
+ * `level` (cf. `initialGrowthThresholds`). Tout le reste (e1rm, history,
  * muscle_goals, current_cycle_plan, équipement overrides…) est conservé.
  *
  * Note : ne régénère pas `current_cycle_plan` — la régénération éventuelle
@@ -1512,13 +1459,11 @@ async function reloadStoreAfterImport(): Promise<void> {
  * Termine le cycle en cours et démarre le suivant.
  *
  * Étapes :
- *   1. Génère le `CycleReview` du cycle clos + ajuste V_min/V_max
- *      (`engine.endOfCycle`).
+ *   1. Génère le `CycleReview` du cycle clos (`engine.endOfCycle`).
  *   2. Applique les changements liés à `args.action` :
  *      - `AJUSTER_OBJECTIFS` : remplace `muscle_goals` (R1-R4 par-dessus).
  *      - `CONTINUER_PAREIL` (défaut) : rien à modifier.
- *   3. Bump `cycle_index += 1`, reset `current_week_in_cycle = 1`,
- *      remet `deload_decision` à null.
+ *   3. Bump `cycle_index += 1`, reset `current_week_in_cycle = 1`.
  *   4. Régénère `current_cycle_plan` :
  *      - « à la main » : reconduit le plan manuel (`carryOverManualPlan`).
  *      - custom : `autoGenerateCyclePlanV3`.
@@ -1535,7 +1480,7 @@ export async function endOfCycle(args: EndOfCycleArgs = {}) {
   const closedCycleIndex = before.cycle_index;
   const next = cloneState(before);
 
-  // 1. Bilan + ajustement V_min/V_max sur le cycle qui se ferme.
+  // 1. Bilan du cycle qui se ferme.
   const review = engine.endOfCycle(next, catalog);
 
   // 2. Applique les changements demandés AVANT régénération du plan.
@@ -1560,9 +1505,6 @@ export async function endOfCycle(args: EndOfCycleArgs = {}) {
   //    `cycle_index` (Conv A, plan 11 : branche w=5 retirée).
   next.cycle_index = closedCycleIndex + 1;
   next.current_week_in_cycle = 1;
-  // Nouveau cycle : la décision de récupération (déload opt-in)
-  // repart à zéro (re-proposée en semaine 5 du nouveau cycle si l'assiduité est haute).
-  next.deload_decision = null;
 
   // 4. Régénère le plan du nouveau cycle.
   // Plus de programmes tout faits. En mode « à la main », on reconduit
@@ -1663,8 +1605,6 @@ export interface EngineApi {
   removeExerciseFromCycleDay: typeof removeExerciseFromCycleDay;
   /** Change le nombre de séries d'un exo du cycle en cours. */
   setCycleDayExerciseSets: typeof setCycleDayExerciseSets;
-  /** Persiste la décision de récupération (déload opt-in) du cycle. */
-  setDeloadDecision: typeof setDeloadDecision;
   /** Persiste le template édité du récap d'onboarding. */
   setCurrentCyclePlan: typeof setCurrentCyclePlan;
 }
@@ -1711,7 +1651,6 @@ export function useEngine(): EngineApi {
       addExerciseToCycleDay,
       removeExerciseFromCycleDay,
       setCycleDayExerciseSets,
-      setDeloadDecision,
       setCurrentCyclePlan,
     }),
     [],

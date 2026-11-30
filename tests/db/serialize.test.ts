@@ -12,12 +12,21 @@ describe('serialize.ts — round-trip UserState ↔ SerializedUserState', () => 
 
     const restored = deserializeUserState(serializeUserState(state));
 
-    expect(restored.profile.sex).toBe(state.profile.sex);
-    expect(restored.profile.age).toBe(state.profile.age);
+    expect(restored.profile).toEqual(state.profile);
     expect(restored.profile.bodyweight_kg).toBe(state.profile.bodyweight_kg);
     expect(restored.cycle_index).toBe(state.cycle_index);
     expect(restored.current_week_in_cycle).toBe(state.current_week_in_cycle);
-    expect(restored.deload_decision ?? null).toBe(state.deload_decision ?? null);
+  });
+
+  it('une ancienne sauvegarde (sexe, âge, récupération) se lit, ces champs sont ignorés', () => {
+    const state = startUser(makeTestProfile(), new Catalog());
+    const now = serializeUserState(state);
+    const old = {
+      ...now,
+      profile: { ...now.profile, sex: 'femme', age: 62 },
+      deload_decision: 'accepted' as const,
+    };
+    expect(deserializeUserState(old)).toEqual(deserializeUserState(now));
   });
 
   it('convertit Profile.available_equip Set ↔ string[] sans perte', () => {

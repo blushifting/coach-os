@@ -27,12 +27,6 @@ interface SessionSummaryProps {
   readonly customName?: string | null;
   readonly data: SessionSummaryData;
   readonly catalog: Catalog | null;
-  /**
-   * La séance a été enregistrée en semaine de récupération EFFECTIVE
-   * (semaine 5 + déload accepté). Aucune mesure de plafond n'est faite : on
-   * l'explique au lieu du message « aucune série assez intense ».
-   */
-  readonly deloadActive?: boolean;
   /** Exercices dont la fourchette est trop étroite pour ses crans. */
   readonly rangeSuggestions?: readonly RepRangeSuggestion[];
   readonly onClose: () => void;
@@ -66,7 +60,6 @@ export function SessionSummary({
   customName,
   data,
   catalog,
-  deloadActive = false,
   rangeSuggestions = [],
   onClose,
 }: SessionSummaryProps) {
@@ -133,13 +126,10 @@ export function SessionSummary({
         </h3>
         {data.plafondChanges.length === 0 ? (
           <p className="text-xs text-anthracite-300">
-            {deloadActive
-              ? 'Semaine de récupération : tu lèves plus léger, donc rien à mesurer ici. Tes Plafonds sont conservés tels quels.'
-              : 'Aucune série assez intense cette séance pour mettre à jour tes Plafonds.'}
+            Aucune série assez intense cette séance pour mettre à jour tes Plafonds.
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
-            {deloadActive && <RecoveryNote />}
             {data.plafondChanges.map((c) => (
               <PlafondRow
                 key={c.exerciseId}
@@ -172,20 +162,6 @@ export function SessionSummary({
         </Link>
       </div>
     </div>
-  );
-}
-
-/**
- * En récupération, le bilan affiche les Plafonds même quand ils ne
- * bougent pas (Δ 0). Sans un mot d'explication, une liste de Δ 0 se lit comme une
- * stagnation ; c'est au contraire le comportement voulu.
- */
-function RecoveryNote() {
-  return (
-    <li className="text-xs text-anthracite-300">
-      {'Semaine de récupération : une séance allégée ne fait jamais reculer ' +
-        'un Plafond. Il ne bouge que si tu le bats.'}
-    </li>
   );
 }
 

@@ -4,8 +4,8 @@
  * Source de vérité :
  * - `recherche/08_ux_decisions.md §3 Onglet Programme` — calendrier 4-5 sem,
  *   statut par jour, tuile dashboard, pas de streak punitif.
- * - `recherche/09_programmation.md §1.1` — cycle = 5 semaines (4 progression
- *   + 1 déload), `WeeklyTemplate.days` = jours d'entraînement de la semaine.
+ * - `recherche/09_programmation.md §1.1` — cycle = 5 semaines,
+ *   `WeeklyTemplate.days` = jours d'entraînement de la semaine.
  * - `recherche/10_plan_claude_code.md §3 Conv #5` — widgets streak / séances
  *   cette sem / % cycle / prochain bilan, calendrier condensé 1 ligne/sem,
  *   badges intégrés (pas de bloc d'avancement séparé).
@@ -19,7 +19,6 @@ import { weekOfCycle } from '@/engine/cycle-week';
 import type { CycleRow, FeedbackRow, SessionRow } from '@/db/schema';
 
 export const CYCLE_LENGTH_WEEKS = 5;
-export const DELOAD_WEEK_INDEX = 5;
 
 // =============================================================================
 // Helpers date (purs, sans dépendance externe)
@@ -272,7 +271,7 @@ export function buildCalendarMatrix(
   if (cycle === undefined) return null;
 
   // Anchor sur cycle.start_date (= S1J1) plutôt que sur le lundi
-  // ISO de la semaine du start. Cela assure que le déload (5e ligne) tombe
+  // ISO de la semaine du start. Cela assure que la 5e ligne tombe
   // strictement 4 semaines × 7 jours après le démarrage, même si le cycle
   // ne démarre pas un lundi. Le `dayOfWeek` de chaque case devient le vrai
   // jour calendaire (calculé via getDay), pas l'index de colonne — donc la

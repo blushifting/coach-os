@@ -96,7 +96,7 @@ const TOUR_STEPS: readonly TourStep[] = [
     route: '/seance/runner',
     title: 'La Réserve',
     body:
-      "À la fin d'une série, note combien de reps tu aurais encore pu faire : c'est ta Réserve. 4+ = encore très facile. 2 = il te restait 2 reps. Échec = tu ne peux plus. C'est grâce à cette mesure que Kotsh règle tes charges, séance après séance.",
+      "À la fin d'une série, note combien de reps tu aurais encore pu faire : c'est ta Réserve. 4+ = encore très facile. 2 = il te restait 2 reps. Échec = tu ne peux plus. C'est grâce à cette mesure que Kotsh calcule ton Plafond.",
     pointTo: '[data-testid="input-rpe-0"]',
   },
   {

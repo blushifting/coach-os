@@ -24,19 +24,13 @@ import {
 } from './models';
 import { e1rmObserved, effectiveLoadForE1rm, slopeFor } from './prescription';
 import {
-  DELOAD_WEEK_IN_CYCLE,
   countWeeklyVolume,
   cycleAdherence,
   VOLUME_HIGH_MARK,
   volumeMark,
 } from './volume';
+import { CYCLE_WEEKS } from './cycle-week';
 import { autoGenerateCyclePlanV3 } from './cycle_planner';
-
-/**
- * Semaines de travail d'un cycle (la dernière est la récupération). Sert de
- * dénominateur pour ramener le volume du cycle à une moyenne hebdomadaire.
- */
-const WORKING_WEEKS = DELOAD_WEEK_IN_CYCLE - 1;
 
 // =============================================================================
 // 1. Helpers d'analyse
@@ -137,23 +131,21 @@ function classifyMusclesOutcome(
 
   const avgByMuscle = muscleForceDeltas(plafondsProgression, catalog);
 
-  // Volume réalisé par muscle, en séries pondérées MOYENNES PAR SEMAINE de
-  // travail (récupération exclue).
+  // Volume réalisé par muscle, en séries pondérées MOYENNES PAR SEMAINE, sur
+  // les mêmes semaines que la moyenne affichée (`computeCycleVolume`).
   // C'était la somme brute sur les 5 semaines du cycle, comparée
   // juste en dessous à des bornes HEBDOMADAIRES : un muscle normalement
   // travaillé (~8 séries/sem, soit ~40 sur le cycle) dépassait donc toujours
   // `V_max × 1,1`, et tout le monde était classé en surcharge à chaque bilan.
-  // Le dénominateur est fixe (4 semaines de travail), pas le nombre de
-  // semaines réellement actives : s'entraîner une semaine sur quatre ne doit
-  // pas gonfler la moyenne.
+  // Le dénominateur compte toutes les semaines du cycle (et celles qui le
+  // débordent, si des séances y ont été faites), pas seulement les semaines
+  // actives : s'entraîner une semaine sur cinq ne doit pas gonfler la moyenne.
   const musclesOf: Record<string, Record<string, number>> = {};
   for (const x of catalog.all()) {
     musclesOf[x.id] = x.muscles;
   }
-  const workingSessions = cycleSessions.filter(
-    (s) => s.week_in_cycle !== DELOAD_WEEK_IN_CYCLE,
-  );
-  const volumesTotal = countWeeklyVolume(workingSessions, musclesOf, 99);
+  const weeks = Math.max(CYCLE_WEEKS, ...cycleSessions.map((s) => s.week_in_cycle));
+  const volumesTotal = countWeeklyVolume(cycleSessions, musclesOf, 99);
 
   for (const [muscle, avg] of Object.entries(avgByMuscle)) {
     const outcome = classifyForceDelta(avg);
@@ -167,7 +159,7 @@ function classifyMusclesOutcome(
     // pas, il n'est donc jamais « sous-entraîné ». La surcharge se lit sur la
     // zone haute commune, pour tous les muscles.
     const mark = volumeMark(state, muscle);
-    const vReal = (volumesTotal[muscle] ?? 0) / WORKING_WEEKS;
+    const vReal = (volumesTotal[muscle] ?? 0) / weeks;
     if (mark !== null && vReal < mark * 0.7) {
       if (!undertrained.includes(muscle)) undertrained.push(muscle);
     }
@@ -216,7 +208,7 @@ export function generateCycleReview(state: UserState, catalog: Catalog): CycleRe
 
   // Conv A (plan 11) — assiduité unifiée : mêmes séances/dénominateur que
   // partout ailleurs (5 semaines du cycle, séances libres comprises).
-  const adherence = cycleAdherence(state, 5);
+  const adherence = cycleAdherence(state);
 
   const volumeTotal = sumVolumeKg(cycleSessions, catalog, bw);
 
@@ -243,7 +235,6 @@ export function generateCycleReview(state: UserState, catalog: Catalog): CycleRe
     suggested_action: action,
     warnings: [],
     muscle_goals_snapshot: muscleGoalsSnapshot,
-    recovery_taken: state.deload_decision === 'accepted',
   });
 
   // L'avertissement « Plafond en baisse sur <exercice> » a été
@@ -297,8 +288,7 @@ export function suggestNextAction(
  *     rendements décroissants, sans seuil de récupération localisable. Deviner
  *     ce seuil puis muter l'état silencieusement n'était pas défendable.
  *
- * Décision Azur : les bornes ne bougent plus que via `updateProfile` (poids,
- * âge, niveau). Le signal de surcharge n'est pas perdu — il devient une
+ * Décision Azur : les bornes ne bougent plus que via `updateProfile` (niveau). Le signal de surcharge n'est pas perdu — il devient une
  * **alerte lisible** dans le bilan, qui laisse l'utilisateur décider.
  */
 

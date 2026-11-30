@@ -17,7 +17,6 @@ import {
   GymBrand,
   Level,
   MuscleIntention,
-  Sex,
   makeMuscleGoal,
   makeProfile,
   type MuscleGoal,
@@ -33,8 +32,6 @@ export interface RankedPriority {
 
 export interface OnboardingDraft {
   // Étape 1 : profil
-  readonly sex: Sex;
-  readonly age: number;
   readonly bodyweightKg: number;
   readonly level: Level;
   readonly sessionsPerWeek: number;
@@ -127,10 +124,8 @@ export const PRESET_DEFAULT_MAINTENANCE: ReadonlySet<string> = new Set([
 /** État initial vide — utilisé par OnboardingPage au mount. */
 export function makeInitialDraft(): OnboardingDraft {
   return {
-    sex: Sex.HOMME,
-    age: 30,
     bodyweightKg: 75,
-    // Niveau retiré de l'UI (auto-calibration cycle après cycle).
+    // Niveau retiré de l'UI.
     // Default INTERMEDIAIRE = milieu juste pour les V_min/V_max init.
     level: Level.INTERMEDIAIRE,
     sessionsPerWeek: 3,
@@ -169,8 +164,6 @@ export function draftFromUserState(state: UserState): OnboardingDraft {
     return ra - rb;
   });
   return {
-    sex: state.profile.sex,
-    age: state.profile.age,
     bodyweightKg: state.profile.bodyweight_kg,
     level: state.profile.level,
     sessionsPerWeek: state.profile.sessions_per_week,
@@ -238,8 +231,6 @@ export function computeBalanceSuggestions(
 
 export function buildProfile(draft: OnboardingDraft): Profile {
   return makeProfile({
-    sex: draft.sex,
-    age: draft.age,
     level: draft.level,
     sessions_per_week: draft.sessionsPerWeek,
     bodyweight_kg: draft.bodyweightKg,

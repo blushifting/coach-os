@@ -1,7 +1,7 @@
 /**
  * Tests du planificateur de cycle (voie unique V3, Conv #39).
  * Couvre : volumeMark (repère par intention), targetFrequencyV2,
- * cycleSetProgression, autoGenerateCyclePlanV3 (invariants globaux),
+ * autoGenerateCyclePlanV3 (invariants globaux),
  * enforceLengthenedBias.
  *
  * NB : les tests des internes legacy (parameterizeSplit, composeSession,
@@ -15,7 +15,6 @@ import { applyBalanceRules } from '@/engine/balance';
 import { Catalog } from '@/engine/catalog';
 import {
   autoGenerateCyclePlanV3,
-  cycleSetProgression,
   enforceLengthenedBias,
 } from '@/engine/cycle_planner';
 import {
@@ -124,49 +123,6 @@ describe('targetFrequencyV2', () => {
 });
 
 // =============================================================================
-// 3. cycleSetProgression (Bloc L — séries fixes)
-// =============================================================================
-
-describe('cycleSetProgression', () => {
-  it('5 semaines', () => {
-    expect(cycleSetProgression(3).length).toBe(5);
-  });
-
-  it('w5 (déload) ≤ w1', () => {
-    const p = cycleSetProgression(4);
-    expect(p[4]!).toBeLessThanOrEqual(p[0]!);
-  });
-
-  it('séries FIXES de w1 à w4 (plus de bump hebdo)', () => {
-    const p = cycleSetProgression(4);
-    expect(p[0]).toBe(4);
-    expect(p[1]).toBe(4);
-    expect(p[2]).toBe(4);
-    expect(p[3]).toBe(4);
-  });
-
-  it('plafonnée au plafond par-exo (5) côté ceiling', () => {
-    const p = cycleSetProgression(8);
-    expect(p[0]).toBe(5);
-    expect(Math.max(...p)).toBeLessThanOrEqual(5);
-  });
-
-  it('clamp ceiling-only : ne plancher pas un base sous 3 (le plancher est géré en amont)', () => {
-    const p = cycleSetProgression(2);
-    expect(p.slice(0, 4)).toEqual([2, 2, 2, 2]);
-  });
-
-  it('#73 A-2 — récup : jamais moins de 2 séries (3 → 2, pas 1)', () => {
-    expect(cycleSetProgression(3)[4]).toBe(2);
-    expect(cycleSetProgression(2)[4]).toBe(2);
-  });
-
-  it('#73 A-2 — le plancher ne fait pas GAGNER de série à un exo à 1 série', () => {
-    expect(cycleSetProgression(1)[4]).toBe(1);
-  });
-});
-
-// =============================================================================
 // 4. autoGenerateCyclePlanV3 — invariants globaux (voie unique)
 // =============================================================================
 
@@ -216,17 +172,6 @@ describe('autoGenerateCyclePlanV3', () => {
         }
       }
       expect(daysWithMuscle).toBeGreaterThanOrEqual(1);
-    }
-  });
-
-  it('progression de longueur 5 sur chaque PlannedExercise', () => {
-    const state = stateInterH4x();
-    state.muscle_goals = typicalGoals();
-    const plan = autoGenerateCyclePlanV3(state, catalog);
-    for (const day of plan.days) {
-      for (const p of day.exercises) {
-        expect(p.progression.length).toBe(5);
-      }
     }
   });
 

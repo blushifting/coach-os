@@ -10,7 +10,7 @@
  */
 
 import { z } from 'zod';
-import { Level, MuscleIntention, Sex } from '@/engine/models';
+import { Level, MuscleIntention } from '@/engine/models';
 import type {
   CycleRow,
   E1rmSnapshotRow,
@@ -26,8 +26,9 @@ export const APP_NAME = 'coach-os' as const;
 
 const profileSchema = z
   .object({
-    sex: z.nativeEnum(Sex),
-    age: z.number().int().min(14).max(100),
+    // Sexe et âge, supprimés en 2.5.5 : tolérés sur les anciens exports.
+    sex: z.string().optional(),
+    age: z.number().optional(),
     level: z.nativeEnum(Level),
     // Objectif global, supprimé en 2.4 : toléré sur les anciens exports.
     objective: z.string().optional(),
@@ -119,8 +120,8 @@ const userStateSchema = z
     favorite_exercise_per_pattern: recordOfString.optional(),
     favorite_exercise_ids: z.array(z.string()).optional(),
     exercise_pick_counts: recordOfNumber.optional(),
-    // Deload_strategy remplacé par deload_decision. L'ancien champ
-    // reste toléré (optionnel, ignoré) pour accepter les exports antérieurs.
+    // Récupération, supprimée en 2.5.5 : ses deux champs successifs restent
+    // tolérés pour accepter les exports antérieurs, mais sont ignorés.
     deload_strategy: z.union([z.null(), z.string()]).optional(),
     deload_decision: z.enum(['accepted', 'declined']).nullable().optional(),
     // Absent sur les exports antérieurs (Plafonds recalculés à l'import).

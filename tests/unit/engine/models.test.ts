@@ -14,7 +14,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   // Enums existants
-  Sex,
   Level,
   // Nouveaux enums
   MuscleIntention,
@@ -81,21 +80,10 @@ describe('MuscleGoal', () => {
 // =============================================================================
 
 describe('PlannedExercise', () => {
-  it('progression a 5 entrées : [w1, w2, w3, w4, w5_deload]', () => {
-    const p = makePlannedExercise({
-      exercise_id: 'bench_bb',
-      base_sets: 3,
-      progression: [3, 4, 5, 5, 2],
-    });
-    expect(p.progression).toHaveLength(5);
-    expect(p.progression[4]).toBeLessThan(p.progression[3]!);
-  });
-
   it('optionnels par défaut à null', () => {
     const p = makePlannedExercise({
       exercise_id: 'bench_bb',
       base_sets: 3,
-      progression: [3, 4, 5, 5, 2],
     });
     expect(p.role).toBeNull();
     expect(p.intensity_scheme).toBeNull();
@@ -169,8 +157,6 @@ describe('EquipmentOverride', () => {
 
 function buildProfile() {
   return makeProfile({
-    sex: Sex.HOMME,
-    age: 30,
     level: Level.INTERMEDIAIRE,
     sessions_per_week: 4,
     bodyweight_kg: 80,
@@ -182,7 +168,6 @@ describe('UserState', () => {
     const state = makeUserState(buildProfile());
     expect(state.muscle_goals).toEqual({});
     expect(state.current_cycle_plan).toBeNull();
-    expect(state.deload_decision ?? null).toBeNull();
     expect(state.equipment_overrides).toEqual({});
   });
 
@@ -194,13 +179,6 @@ describe('UserState', () => {
       priority_rank: 1,
     });
     expect(state.muscle_goals['pectoraux']!.priority_rank).toBe(1);
-  });
-
-  it('déload opt-in : deload_decision par défaut null, modifiable', () => {
-    const state = makeUserState(buildProfile());
-    expect(state.deload_decision ?? null).toBeNull();
-    state.deload_decision = 'accepted';
-    expect(state.deload_decision).toBe('accepted');
   });
 
   it('equipment_overrides indexable par exo', () => {
@@ -215,35 +193,9 @@ describe('UserState', () => {
 // =============================================================================
 
 describe('makeProfile — validation', () => {
-  it('âge < 14 lève', () => {
-    expect(() =>
-      makeProfile({
-        sex: Sex.HOMME,
-        age: 13,
-        level: Level.DEBUTANT,
-        sessions_per_week: 3,
-        bodyweight_kg: 70,
-      }),
-    ).toThrow(/Âge/);
-  });
-
-  it('âge > 100 lève', () => {
-    expect(() =>
-      makeProfile({
-        sex: Sex.HOMME,
-        age: 101,
-        level: Level.DEBUTANT,
-        sessions_per_week: 3,
-        bodyweight_kg: 70,
-      }),
-    ).toThrow(/Âge/);
-  });
-
   it('séances/sem < 2 lève', () => {
     expect(() =>
       makeProfile({
-        sex: Sex.FEMME,
-        age: 30,
         level: Level.INTERMEDIAIRE,
         sessions_per_week: 1,
         bodyweight_kg: 60,
@@ -254,8 +206,6 @@ describe('makeProfile — validation', () => {
   it('séances/sem > 6 lève', () => {
     expect(() =>
       makeProfile({
-        sex: Sex.FEMME,
-        age: 30,
         level: Level.INTERMEDIAIRE,
         sessions_per_week: 7,
         bodyweight_kg: 60,
@@ -266,8 +216,6 @@ describe('makeProfile — validation', () => {
   it('bodyweight ≤ 0 lève', () => {
     expect(() =>
       makeProfile({
-        sex: Sex.HOMME,
-        age: 30,
         level: Level.INTERMEDIAIRE,
         sessions_per_week: 4,
         bodyweight_kg: 0,
@@ -277,8 +225,6 @@ describe('makeProfile — validation', () => {
 
   it('available_equip est bien un Set après construction', () => {
     const p = makeProfile({
-      sex: Sex.HOMME,
-      age: 30,
       level: Level.INTERMEDIAIRE,
       sessions_per_week: 4,
       bodyweight_kg: 80,

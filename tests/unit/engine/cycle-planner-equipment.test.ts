@@ -57,7 +57,7 @@ function weekly(...exoIds: string[]): WeeklyTemplate {
         label: 'J',
         target_muscles_focus: [],
         exercises: exoIds.map((id) =>
-          makePlannedExercise({ exercise_id: id, base_sets: 3, progression: [0, 0, 0, 0] }),
+          makePlannedExercise({ exercise_id: id, base_sets: 3 }),
         ),
       },
     ],

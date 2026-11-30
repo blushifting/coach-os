@@ -2,14 +2,13 @@
  * Tests Conv #22 — skeleton_builder + sets_allocator (Phase 1.A).
  *
  * Couvre les 3 profils discutés en Conv #22 + cas limites (sous-utilisation,
- * sur-engagement, déload conditionnel, labels).
+ * sur-engagement, labels).
  */
 
 import { describe, expect, it } from 'vitest';
 
 import { MuscleIntention,
   DurationCategory,
-  Sex,
   Level,
   
   makeMuscleGoal,
@@ -43,8 +42,6 @@ function makeStateForGoals(opts: {
   suggested?: string[];
 }) {
   const profile = makeProfile({
-    sex: Sex.HOMME,
-    age: 30,
     level: Level.INTERMEDIAIRE,
     sessions_per_week: opts.sessions_per_week,
     bodyweight_kg: 80,
@@ -304,20 +301,13 @@ describe('Conv #22 — sets_allocator (étape F)', () => {
       for (const ex of day.exercises) {
         expect(ex.base_sets).toBeGreaterThanOrEqual(3);
         expect(ex.base_sets).toBeLessThanOrEqual(5);
-        // Bloc L — séries fixes : toutes les semaines de travail (1-4) sont
-        // égales, dans 3-5 ; la semaine 5 (déload) peut être plus basse.
-        expect(ex.progression.slice(0, 4)).toEqual([
-          ex.base_sets, ex.base_sets, ex.base_sets, ex.base_sets,
-        ]);
-        expect(ex.progression[3]!).toBeLessThanOrEqual(5);
       }
     }
   });
 });
 
 // =============================================================================
-// advanceWeek — forme finale (chantier B : plus de plateau ni de stratégie de
-// déload ; la semaine de récupération est opt-in, pilotée par deload_decision)
+// advanceWeek
 // =============================================================================
 
 describe('advanceWeek — avancement du cycle', () => {
@@ -338,11 +328,11 @@ describe('advanceWeek — avancement du cycle', () => {
     expect(ev).toBe('semaine_suivante_3');
   });
 
-  it('w=4 → entrée en semaine 5 (deload_fin_de_cycle)', () => {
+  it('w=4 → semaine 5, comme les autres', () => {
     const state = stateInWeek(4);
     const ev = advanceWeek(state);
     expect(state.current_week_in_cycle).toBe(5);
-    expect(ev).toBe('deload_fin_de_cycle');
+    expect(ev).toBe('semaine_suivante_5');
   });
 
   it('semaine 5 → no-op : advanceWeek ne bascule plus le cycle', () => {

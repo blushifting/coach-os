@@ -13,7 +13,7 @@ import { expect, type Page } from '@playwright/test';
  */
 export async function runOnboardingMinimal(page: Page): Promise<void> {
   await page.goto('onboarding');
-  // Step1 — défauts (sexe homme, âge 30, poids 75 kg).
+  // Step1 — défauts (poids 75 kg).
   await page.getByTestId('btn-next').click();
   // Step2 — préset par défaut (couverture intégrale, pas de popin).
   await page.getByTestId('preset-default').click();

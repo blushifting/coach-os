@@ -27,7 +27,6 @@ import { recordDates } from '@/engine/feedback';
 import {
   addDays,
   dateKey,
-  DELOAD_WEEK_INDEX,
   isCycleFinished,
   parseDateKey,
   weekStartFor,
@@ -207,8 +206,6 @@ export interface CycleWeek {
   readonly week: number;
   /** Premier jour de la semaine, `YYYY-MM-DD`. */
   readonly start: string;
-  /** Semaine de récupération prise (repère divisé par deux). */
-  readonly recovery: boolean;
   /** Semaine déjà commencée (le cycle en cours a des semaines à venir). */
   readonly started: boolean;
 }
@@ -220,12 +217,10 @@ export interface MuscleCycleVolume {
   readonly priorityRank: number | null;
   /** Séries pondérées de chaque semaine (index 0 = semaine 1). */
   readonly perWeek: readonly number[];
-  /** Repère affiché de chaque semaine (moitié en récupération), `null` sans objectif. */
-  readonly markPerWeek: readonly (number | null)[];
+  /** Repère de chaque semaine, donc aussi de la moyenne ; `null` sans objectif. */
+  readonly mark: number | null;
   /** Séries pondérées moyennes par semaine, sur les semaines comptées. */
   readonly average: number;
-  /** Repère moyen sur ces mêmes semaines (une décimale), `null` sans objectif. */
-  readonly averageMark: number | null;
   readonly averageStatus: CoverageStatus;
 }
 
@@ -249,24 +244,16 @@ export interface CycleVolumeInput {
    * de chiffres au moment où on le valide.
    */
   readonly finished?: boolean;
-  /**
-   * Récupération prise sur ce cycle : `true` / `false`, ou `null` si on ne le
-   * sait pas (cycle clos avant la 2.3.2) ; la semaine 5 est alors laissée hors
-   * de la moyenne, comme avant.
-   */
-  readonly recoveryTaken: boolean | null;
 }
 
 /**
  * Bornes d'un cycle pour `computeCycleVolume`. Seul endroit où elles se
- * décident : Progrès et le bilan de cycle donnent donc les mêmes moyennes. La
- * récupération d'un cycle clos se lit dans son bilan (`recovery_taken`,
- * inconnu sur les anciens cycles).
+ * décident : Progrès et le bilan de cycle donnent donc les mêmes moyennes.
  */
 export function cycleVolumeInput(
   cycle: CycleRow,
   cycles: ReadonlyArray<CycleRow>,
-  state: Pick<UserState, 'cycle_index' | 'current_cycle_plan' | 'deload_decision'>,
+  state: Pick<UserState, 'cycle_index' | 'current_cycle_plan'>,
   feedbacks: ReadonlyArray<FeedbackRow>,
   today: Date,
 ): CycleVolumeInput {
@@ -276,30 +263,22 @@ export function cycleVolumeInput(
       ...base,
       endDate: null,
       finished: isCycleFinished(state, feedbacks, cycles, today),
-      recoveryTaken: state.deload_decision === 'accepted',
     };
   }
   const next = cycles.find((c) => c.cycle_index === cycle.cycle_index + 1);
   return {
     ...base,
     endDate: cycle.end_date ?? next?.start_date ?? null,
-    recoveryTaken: cycle.review?.recovery_taken ?? null,
   };
 }
 
-const round1 = (x: number): number => Math.round(x * 10) / 10;
-
 /**
  * Volume d'un cycle semaine par semaine, et sa
- * moyenne comparée à un repère moyen.
+ * moyenne comparée au repère hebdomadaire.
  *
  * La moyenne compte les semaines écoulées du cycle (pour le cycle en cours :
  * les semaines terminées, ou la semaine en cours si aucune ne l'est ; une fois
- * son bilan proposé, les mêmes semaines que s'il était clôturé). La semaine
- * de récupération prise y entre avec un repère divisé par deux, puisque le
- * générateur y divise les séries par deux. Qui fait toutes ses séances tombe
- * donc pile sur le repère moyen : seuil 10, quatre semaines à 10 et une
- * récupération à 5 → 45 séries sur 5 semaines, repère moyen 9.
+ * son bilan proposé, les mêmes semaines que s'il était clôturé).
  *
  * La semaine d'une séance se lit sur sa date. Une séance faite après la
  * fin prévue du cycle tombe en semaine 6 et compte comme une semaine normale.
@@ -333,7 +312,6 @@ export function computeCycleVolume(
     weeks.push({
       week: w,
       start: dateKey(addDays(parseDateKey(cycle.startDate), 7 * (w - 1))),
-      recovery: w === DELOAD_WEEK_INDEX && cycle.recoveryTaken === true,
       started: w <= Math.max(reachedWeek, lastWorkedWeek),
     });
   }
@@ -344,7 +322,6 @@ export function computeCycleVolume(
       : Math.max(Math.min(CYCLE_WEEKS, reachedWeek), lastWorkedWeek);
   const countedWeeks: number[] = [];
   for (let w = 1; w <= elapsed; w++) {
-    if (w === DELOAD_WEEK_INDEX && cycle.recoveryTaken === null) continue;
     countedWeeks.push(w);
   }
 
@@ -358,26 +335,18 @@ export function computeCycleVolume(
       const goal = state.muscle_goals[muscle];
       const mark = weeklyMark(state, muscle);
       const perWeek = sumsByWeek.map((sums) => sums[muscle] ?? 0);
-      const markPerWeek = weeks.map((wk) =>
-        mark === null ? null : wk.recovery ? mark / 2 : mark,
-      );
       const n = Math.max(1, countedWeeks.length);
       const total = countedWeeks.reduce((acc, w) => acc + perWeek[w - 1]!, 0);
       const average = total / n;
-      const averageMark =
-        mark === null
-          ? null
-          : round1(countedWeeks.reduce((acc, w) => acc + markPerWeek[w - 1]!, 0) / n);
       return {
         muscle,
         intention: goal?.intention ?? null,
         priorityRank:
           goal?.intention === MuscleIntention.DEVELOPPER ? goal.priority_rank : null,
         perWeek,
-        markPerWeek,
+        mark,
         average,
-        averageMark,
-        averageStatus: classifyVolume(average, averageMark),
+        averageStatus: classifyVolume(average, mark),
       };
     });
 
