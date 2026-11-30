@@ -18,7 +18,6 @@ import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
 import type { Catalog } from '@/engine/catalog';
 import type { Exercise } from '@/engine/models';
-import { exercisePrimaires } from '@/engine/models';
 import { useEngine } from '@/hooks/useEngine';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand, useToday } from '@/store/selectors';
@@ -31,9 +30,8 @@ import {
   muscleLabel,
 } from '@/lib/progress';
 import { favoritesFirst, musclesTrainedOn, type CustomSlot } from '@/lib/custom-session';
-import { ChargeBadge } from '@/pages/catalogue/ChargeBadge';
 import { ExerciseEyeButton } from '@/pages/catalogue/ExerciseEyeButton';
-import { SetsStepper } from '@/components/SetsStepper';
+import { PlannedExerciseRow } from '@/components/PlannedExerciseRow';
 import { cn } from '@/lib/cn';
 
 const DEFAULT_ADDED_SETS = 3;
@@ -351,43 +349,22 @@ export function CreateSessionSheet({
             {slots.map((slot, i) => {
               if (catalog === null || !catalog.has(slot.exerciseId)) return null;
               const ex = catalog.get(slot.exerciseId);
-              const primaires = exercisePrimaires(ex).map(muscleLabel).join(', ');
               return (
                 <li
                   key={`${slot.exerciseId}-${i}`}
                   data-testid={`create-slot-${slot.exerciseId}`}
-                  className="flex items-center gap-2.5 rounded-lg border border-anthracite-700 bg-anthracite-900 p-2"
                 >
-                  <ChargeBadge charge={ex.charge} size={24} />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="truncate text-sm font-medium text-white">
-                      {displayExerciseName(ex, brand)}
-                      {favoriteIds.has(ex.id) && (
-                        <span aria-hidden style={{ color: '#d4a052' }} className="ml-1">
-                          ★
-                        </span>
-                      )}
-                    </span>
-                    <div className="flex items-center gap-1.5 text-[11px] text-anthracite-300">
-                      <SetsStepper
-                        value={slot.nSets}
-                        onChange={(n) => setSlotSets(i, n)}
-                        testid={`create-sets-${slot.exerciseId}`}
-                        label={displayExerciseName(ex, brand)}
-                      />
-                      <span className="truncate">séries · {primaires || '—'}</span>
-                    </div>
-                  </div>
-                  <ExerciseEyeButton exercise={ex} brand={brand} />
-                  <button
-                    type="button"
-                    data-testid={`create-remove-${slot.exerciseId}`}
-                    onClick={() => removeSlot(i)}
-                    aria-label="Retirer"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-anthracite-700 text-anthracite-300 transition hover:border-sang-700 hover:text-white"
-                  >
-                    ✕
-                  </button>
+                  <PlannedExerciseRow
+                    exercise={ex}
+                    exerciseId={slot.exerciseId}
+                    brand={brand}
+                    sets={slot.nSets}
+                    onSetsChange={(n) => setSlotSets(i, n)}
+                    onRemove={() => removeSlot(i)}
+                    favorite={favoriteIds.has(ex.id)}
+                    setsTestId={`create-sets-${slot.exerciseId}`}
+                    removeTestId={`create-remove-${slot.exerciseId}`}
+                  />
                 </li>
               );
             })}

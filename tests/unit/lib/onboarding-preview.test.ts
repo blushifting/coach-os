@@ -14,7 +14,6 @@ import {
   analyzeProgramTension,
   estimateExerciseDurationMinutes,
   SESSION_DURATION_WARN_MIN,
-  weeklyVolumeByMuscle,
   weightedWeeklyVolumeByMuscle,
 } from '@/lib/onboarding-preview';
 import {
@@ -74,30 +73,19 @@ describe('preview custom template', () => {
   });
 });
 
-describe('weeklyVolumeByMuscle', () => {
-  it('accumule base_sets par muscle primaire', () => {
-    const p = profile();
-    const goals = developGoals(['pectoraux', 'quadriceps']);
-    const { template } = previewTemplate(p, goals);
-    expect(template).not.toBeNull();
-    const volume = weeklyVolumeByMuscle(template!, catalog);
-    // Au moins un des muscles prioritaires doit avoir un volume > 0.
-    const pec = volume.pectoraux ?? 0;
-    const quad = volume.quadriceps ?? 0;
-    expect(pec + quad).toBeGreaterThan(0);
-  });
-
-  it('weightedWeeklyVolumeByMuscle pondère (synergistes inclus) ≥ primaires seuls', () => {
-    const p = profile();
-    const goals = developGoals(['pectoraux', 'quadriceps']);
-    const { template } = previewTemplate(p, goals);
-    expect(template).not.toBeNull();
-    const weighted = weightedWeeklyVolumeByMuscle(template!, catalog);
-    const primary = weeklyVolumeByMuscle(template!, catalog);
-    const sum = (o: Record<string, number>) =>
-      Object.values(o).reduce((a, b) => a + b, 0);
-    // Le pondéré somme TOUS les muscles (coef × séries), donc ≥ primaires seuls.
-    expect(sum(weighted)).toBeGreaterThanOrEqual(sum(primary));
+describe('weightedWeeklyVolumeByMuscle', () => {
+  it('compte les muscles secondaires pour leur coefficient', () => {
+    const template: WeeklyTemplate = {
+      cycle_index: 1,
+      days: [makeDay('A', [{ id: 'pullup', sets: 4 }])],
+      rationale: 't',
+      warnings: [],
+    };
+    const volume = weightedWeeklyVolumeByMuscle(template, catalog);
+    for (const [muscle, coef] of Object.entries(catalog.get('pullup').muscles)) {
+      expect(volume[muscle]).toBe(coef * 4);
+    }
+    expect(volume.biceps).toBe(2); // secondaire à 0,5
   });
 });
 

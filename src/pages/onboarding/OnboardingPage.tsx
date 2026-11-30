@@ -138,10 +138,10 @@ export default function OnboardingPage() {
   const skeleton = skeletonResult?.skeleton ?? null;
   const tmpState = skeletonResult?.tmpState ?? null;
 
-  // État temporaire (bornes de volume) pour les jauges du mode « à la
-  // main ». Calculé seulement à l'étape récap, en mode manuel.
+  // État temporaire (repères de volume) pour les barres du récap, dans les
+  // deux modes. Calculé seulement à cette étape.
   const gaugeState = useMemo<UserState | null>(() => {
-    if (catalog === null || step < LAST_STEP || !isManual) return null;
+    if (catalog === null || step < LAST_STEP) return null;
     try {
       const profile = buildProfile(draft);
       const muscleGoals = buildMuscleGoals(draft);
@@ -149,7 +149,7 @@ export default function OnboardingPage() {
     } catch {
       return null;
     }
-  }, [catalog, step, isManual, draft]);
+  }, [catalog, step, draft]);
 
   // Auto-fill du squelette dès qu'on a un skeleton + catalog.
   // Utilise la préférence équipement du draft pour orienter le 1er pick.
@@ -520,6 +520,7 @@ export default function OnboardingPage() {
             equipment={draft.equipment}
             gymBrand={draft.gymBrand}
             gaugeState={gaugeState}
+            isManual={isManual}
             onSwap={(di, si, newId) =>
               editDay(di, (d) => {
                 const slot = d.exercises[si];
@@ -561,7 +562,7 @@ export default function OnboardingPage() {
       default:
         return null;
     }
-  }, [step, draft, preview, catalog, edited, gaugeState]);
+  }, [step, draft, preview, catalog, edited, gaugeState, isManual]);
 
   return (
     <div
@@ -588,7 +589,7 @@ export default function OnboardingPage() {
         )}
       </header>
 
-      <main ref={mainRef} className="flex-1 overflow-y-auto pb-32">
+      <main ref={mainRef} className="flex-1 overflow-y-auto">
         {/* L'étape entre du côté d'où elle vient : « Suivant » la fait
             entrer par la droite, « Précédent » par la gauche. Même amplitude que
             les onglets principaux (16 px) : c'est bien un changement d'écran.

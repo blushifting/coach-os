@@ -9,14 +9,13 @@ import {
   classifyVolume,
   computeCoverageThisWeek,
   computeCycleVolume,
+  cycleVolumeInput,
   computeE1rmSeriesFromSnapshots,
   computeLastWorkedByMuscle,
   FORCE_GAP_DAYS,
   forceChartLayout,
   lastForceSeries,
   windowForceSeries,
-  displayMark,
-  exerciseLabel,
   formatCycleDates,
   muscleLabel,
   volumeScale,
@@ -299,16 +298,6 @@ describe('volumeScale', () => {
     expect(volumeScale([])).toBe(20);
     expect(volumeScale([3, 12, 19.5])).toBe(20);
     expect(volumeScale([3, 23])).toBe(23);
-  });
-});
-
-describe('displayMark', () => {
-  it('arrondit le repère au supérieur, sans epsilon parasite (conv #77)', () => {
-    expect(displayMark(2.4)).toBe(3);
-    expect(displayMark(4.8)).toBe(5);
-    expect(displayMark(10)).toBe(10);
-    expect(displayMark(6.0000001)).toBe(6);
-    expect(displayMark(null)).toBeNull();
   });
 });
 
@@ -629,13 +618,6 @@ describe('helpers formatage', () => {
     expect(formatCycleDates('2026-04-12', '2026-05-17')).toContain('avr');
     expect(formatCycleDates('2026-04-12', null)).toContain('depuis');
   });
-
-  it('exerciseLabel : nom_fr du catalogue, fallback id', () => {
-    const cat = makeCatalog();
-    expect(exerciseLabel('bp', cat)).toBe('Exo bp');
-    expect(exerciseLabel('inconnu', cat)).toBe('inconnu');
-    expect(exerciseLabel('bp', null)).toBe('bp');
-  });
 });
 
 // =============================================================================
@@ -727,6 +709,77 @@ describe('computeCycleVolume', () => {
     expect(v.weeks).toHaveLength(6);
     expect(pec(v).perWeek[5]).toBe(10);
     expect(v.countedWeeks).toEqual([1, 2, 3, 4, 5]); // semaine 6 en cours
+  });
+
+  describe('le bilan garde ses moyennes quand on clôture le cycle', () => {
+    /** Programme d'une séance par semaine : cinq séances finissent le cycle. */
+    const plan = {
+      cycle_index: 1,
+      days: [{ day_index: 0, label: 'A', target_muscles_focus: [], exercises: [] }],
+      rationale: '',
+      warnings: [],
+    };
+    /** Moyennes lues le jour `today`, avant puis après une clôture ce jour-là. */
+    function beforeAndAfter(feedbacks: FeedbackRow[], today: string) {
+      const day = new Date(`${today}T12:00:00`);
+      const open = makeState({ current_cycle_plan: plan, deload_decision: 'declined' });
+      const openRow = makeCycleRow(1, START, null, null);
+      const review = {
+        ...makeReview({ cycle_index: 1, plafonds: {}, volume_total_kg: 0 }),
+        recovery_taken: false,
+      };
+      const closedRows = [
+        makeCycleRow(1, START, today, review),
+        makeCycleRow(2, today, null, null),
+      ];
+      const next = makeState({ cycle_index: 2, current_cycle_plan: plan });
+      return {
+        before: computeCycleVolume(
+          open,
+          feedbacks,
+          musclesOf,
+          cycleVolumeInput(openRow, [openRow], open, feedbacks, day),
+          today,
+        ),
+        after: computeCycleVolume(
+          next,
+          feedbacks,
+          musclesOf,
+          cycleVolumeInput(closedRows[0]!, closedRows, next, feedbacks, day),
+          today,
+        ),
+      };
+    }
+
+    it.each([
+      ['toutes les séances faites, pendant la semaine 5', fullCycle, '2026-02-04', [1, 2, 3, 4, 5]],
+      ['en semaine 6', fullCycle, '2026-02-10', [1, 2, 3, 4, 5]],
+      ['deux semaines après la fin prévue', fullCycle, '2026-02-20', [1, 2, 3, 4, 5]],
+      [
+        'avec une séance en semaine 6',
+        [...fullCycle, makeFb('2026-02-10', [{ exercise_id: 'bp', n: 10 }])],
+        '2026-02-11',
+        [1, 2, 3, 4, 5, 6],
+      ],
+    ])('%s', (_cas, feedbacks, today, weeks) => {
+      const { before, after } = beforeAndAfter(feedbacks, today);
+      expect(before.countedWeeks).toEqual(weeks);
+      expect(after.countedWeeks).toEqual(weeks);
+      expect(pec(before).average).toBe(pec(after).average);
+      expect(pec(before).averageMark).toBe(pec(after).averageMark);
+    });
+
+    it('cycle pas encore fini : la semaine entamée reste hors de la moyenne', () => {
+      const { before } = beforeAndAfter(fullCycle.slice(0, 3), '2026-01-21');
+      expect(before.countedWeeks).toEqual([1, 2]);
+    });
+
+    it('cycle passé sans date de fin : il s’arrête au début du suivant', () => {
+      const rows = [makeCycleRow(1, START, null, null), makeCycleRow(2, '2026-02-09', null, null)];
+      const state = makeState({ cycle_index: 2 });
+      const input = cycleVolumeInput(rows[0]!, rows, state, fullCycle, new Date());
+      expect(input.endDate).toBe('2026-02-09');
+    });
   });
 
   it('un muscle sans objectif est compté, sans repère', () => {

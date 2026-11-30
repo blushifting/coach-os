@@ -21,6 +21,7 @@ import {
   countDoneSets,
   countPlannedSets,
   formatRest,
+  isExerciseCollapsed,
   applyProgressionToUpcomingSets,
   recalibrateUpcomingSets,
   type SessionEntries,
@@ -123,12 +124,10 @@ export function SessionRunner({
   // Proposition d'ajout aux favoris à la 3ᵉ utilisation
   // (ajout ad-hoc ou variante). Contient l'exercise_id à proposer, ou null.
   const [suggestFav, setSuggestFav] = useState<string | null>(null);
-  // Repli (collapse) des cartes d'exo. Par défaut un exo se replie tout
-  // seul quand toutes ses séries sont faites. Bloc I — l'override
-  // manuel (chevron) est clé par `exercise_id` et vit dans le store
-  // (`currentSessionCollapsed`) pour survivre à la navigation : `true` = replié
-  // manuellement (même avant la fin), `false` = gardé ouvert (même terminé),
-  // absent = comportement auto.
+  // Repli (collapse) des cartes d'exo, par défaut selon `isExerciseCollapsed`.
+  // L'override (nom ou chevron touché, exercice ajouté) est clé par
+  // `exercise_id` et vit dans le store (`currentSessionCollapsed`) pour survivre
+  // à la navigation : `true` = replié, `false` = ouvert, absent = par défaut.
   const collapsedOverrides = useCoachOsStore((s) => s.currentSessionCollapsed);
   const setCurrentSessionCollapsed = useCoachOsStore(
     (s) => s.setCurrentSessionCollapsed,
@@ -388,10 +387,17 @@ export function SessionRunner({
           const entrySets = entries[i] ?? [];
           const doneCount = entrySets.filter((s) => s.done).length;
           const chargeType = ex?.charge;
-          // Exo entièrement validé → repli auto ; un choix manuel
-          // (chevron) prime sur l'auto. 1.16.2 : repli possible avant la fin.
           const allDone = entrySets.length > 0 && doneCount === entrySets.length;
-          const collapsed = collapsedOverrides[item.exercise_id] ?? allDone;
+          const collapsed = isExerciseCollapsed(
+            // La visite guidée de la démo montre la 1re série : elle reste ouverte.
+            collapsedOverrides[item.exercise_id] ?? (demoActive && i === 0 ? false : undefined),
+            entrySets,
+          );
+          const toggleCollapsed = () =>
+            setCurrentSessionCollapsed({
+              ...collapsedOverrides,
+              [item.exercise_id]: !collapsed,
+            });
           // L'exo est en mode "Poids du corps seulement" si l'user
           // a posé `pdc_only: true` dans son EquipmentOverride. SetInput
           // adapte alors le rendu de la charge (badge "Poids du corps"
@@ -424,7 +430,14 @@ export function SessionRunner({
               >
                 <header className="flex items-center gap-2">
                   {ex !== null && <ChargeBadge charge={ex.charge} size={24} />}
-                  <div className="flex flex-1 flex-col">
+                  {/* Toucher le nom fait la même chose que la flèche. */}
+                  <button
+                    type="button"
+                    aria-expanded={!collapsed}
+                    data-testid={`btn-name-${i}`}
+                    onClick={toggleCollapsed}
+                    className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center text-left"
+                  >
                     <span className="text-sm font-semibold text-white">
                       {ex ? displayExerciseName(ex, brand ?? undefined) : item.exercise_id}
                     </span>
@@ -463,7 +476,7 @@ export function SessionRunner({
                         ? 'séries · fait'
                         : `séries — repos ${formatRest(item.sets[0]?.rest_s ?? 0)}`}
                     </span>
-                  </div>
+                  </button>
                   {/* Picto info en vrai SVG centré. Avant : la
                       lettre « i » nue, non centrée dans le cercle (pas de flex),
                       se collait en haut-gauche → rendu « bugué ». */}
@@ -505,12 +518,7 @@ export function SessionRunner({
                     aria-label={collapsed ? "Déplier l'exercice" : "Replier l'exercice"}
                     aria-expanded={!collapsed}
                     data-testid={`btn-collapse-${i}`}
-                    onClick={() =>
-                      setCurrentSessionCollapsed({
-                        ...collapsedOverrides,
-                        [item.exercise_id]: !collapsed,
-                      })
-                    }
+                    onClick={toggleCollapsed}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-anthracite-700 text-anthracite-300 transition hover:bg-anthracite-600 hover:text-white"
                   >
                     <svg
@@ -533,11 +541,14 @@ export function SessionRunner({
                 {/* Corps repliable avec micro-animation : grid-rows
                     0fr↔1fr + overflow-hidden donne un slide de hauteur fluide.
                     Toujours monté (les séries faites restent en état) ; la
-                    transition passe par motion-safe (reduced-motion = instantané). */}
+                    transition passe par motion-safe (reduced-motion = instantané).
+                    `invisible` sort les champs repliés du parcours au clavier. */}
                 <div
                   className={cn(
                     'grid motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out',
-                    collapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
+                    collapsed
+                      ? 'invisible grid-rows-[0fr] opacity-0'
+                      : 'grid-rows-[1fr] opacity-100',
                   )}
                   aria-hidden={collapsed}
                 >
@@ -713,9 +724,18 @@ export function SessionRunner({
           detail === null
             ? undefined
             : async (newExId) => {
+                // Le remplaçant garde la carte ouverte ou repliée, comme l'ancien.
+                const wasCollapsed = isExerciseCollapsed(
+                  useCoachOsStore.getState().currentSessionCollapsed[detail.exerciseId],
+                  entries[detail.itemIndex] ?? [],
+                );
                 await engine.replaceSessionExercise({
                   itemIndex: detail.itemIndex,
                   newExerciseId: newExId,
+                });
+                setCurrentSessionCollapsed({
+                  ...useCoachOsStore.getState().currentSessionCollapsed,
+                  [newExId]: wasCollapsed,
                 });
                 if (engine.shouldSuggestFavorite(newExId)) setSuggestFav(newExId);
               }
@@ -731,6 +751,11 @@ export function SessionRunner({
         }
         onClose={() => setAddOpen(false)}
         onAdded={(id) => {
+          // Un exercice qu'on vient d'ajouter s'ouvre : c'est pour le faire.
+          setCurrentSessionCollapsed({
+            ...useCoachOsStore.getState().currentSessionCollapsed,
+            [id]: false,
+          });
           if (engine.shouldSuggestFavorite(id)) setSuggestFav(id);
         }}
       />

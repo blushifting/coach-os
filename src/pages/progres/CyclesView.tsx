@@ -3,8 +3,9 @@ import type { Catalog } from '@/engine/catalog';
 import { MuscleIntention } from '@/engine/models';
 import { Card } from '@/components/Card';
 import { cn } from '@/lib/cn';
+import { exerciseNameById } from '@/lib/catalog-filter';
+import { useGymBrand } from '@/store/selectors';
 import {
-  exerciseLabel,
   formatCycleDates,
   muscleLabel,
   type CycleHistoryItem,
@@ -54,6 +55,7 @@ interface CycleCardProps {
 }
 
 function CycleCard({ item, catalog }: CycleCardProps) {
+  const brand = useGymBrand() ?? undefined;
   const title = `Cycle ${item.cycleIndex}`;
   return (
     <Card
@@ -100,7 +102,7 @@ function CycleCard({ item, catalog }: CycleCardProps) {
                 key={exId}
                 className="flex items-center justify-between text-xs text-anthracite-400"
               >
-                <span className="truncate">{exerciseLabel(exId, catalog)}</span>
+                <span className="truncate">{exerciseNameById(catalog, exId, brand)}</span>
                 <span
                   className={cn(
                     'tabular-nums',

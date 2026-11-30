@@ -1,10 +1,10 @@
 /**
- * Jauges de volume « live » du mode « à la main ».
+ * Barres de volume du programme en cours de construction (sur-mesure ou libre).
  *
  * Une barre par muscle qui a un objectif (à développer, puis à entretenir) :
  * séries pondérées par semaine du plan en cours, sur la barre commune (dump 2.4,
- * étape 3 : un seul repère, zone haute à 20, échelle commune). Guide
- * l'utilisateur qui remplit sa grille vide.
+ * étape 3 : un seul repère, zone haute à 20, échelle commune). Les muscles
+ * secondaires comptent pour leur coefficient.
  */
 
 import { useMemo } from 'react';
@@ -28,6 +28,8 @@ interface Props {
   readonly template: WeeklyTemplate;
   readonly state: GaugeState;
   readonly catalog: Catalog;
+  /** Consigne pour qui part de séances vides. */
+  readonly showHint: boolean;
 }
 
 interface GaugeRow {
@@ -37,7 +39,7 @@ interface GaugeRow {
   readonly status: CoverageStatus;
 }
 
-export function VolumeGauges({ template, state, catalog }: Props) {
+export function VolumeGauges({ template, state, catalog, showHint }: Props) {
   const rows = useMemo<readonly GaugeRow[]>(() => {
     const weighted = weightedWeeklyVolumeByMuscle(template, catalog);
     const out: GaugeRow[] = [];
@@ -64,10 +66,12 @@ export function VolumeGauges({ template, state, catalog }: Props) {
       <div className="text-xs uppercase tracking-wide text-anthracite-300">
         Volume hebdomadaire par muscle
       </div>
-      <p className="text-[11px] leading-relaxed text-anthracite-300">
-        Une barre par muscle. Ajoute des exercices pour amener chacun à son
-        repère.
-      </p>
+      {showHint && (
+        <p className="text-[11px] leading-relaxed text-anthracite-300">
+          Une barre par muscle. Ajoute des exercices pour amener chacun à son
+          repère.
+        </p>
+      )}
       <ul className="flex flex-col gap-2.5">
         {rows.map((r) => {
           const intention = state.muscle_goals[r.muscle]?.intention ?? null;

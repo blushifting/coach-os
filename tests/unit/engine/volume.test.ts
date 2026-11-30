@@ -17,6 +17,7 @@ import {
 import {
   advanceWeek,
   cycleAdherence,
+  displayMark,
   effectiveCycleTargetVolume,
   initialGrowthThresholds,
 } from '@/engine/volume';
@@ -65,6 +66,16 @@ describe('initialGrowthThresholds', () => {
 // =============================================================================
 // effectiveCycleTargetVolume (dump 2.4, étape 3 : cible inchangée)
 // =============================================================================
+
+describe('displayMark', () => {
+  it('arrondit le repère au supérieur, sans epsilon parasite', () => {
+    expect(displayMark(2.4)).toBe(3);
+    expect(displayMark(4.8)).toBe(5);
+    expect(displayMark(10)).toBe(10);
+    expect(displayMark(6.0000001)).toBe(6);
+    expect(displayMark(null)).toBeNull();
+  });
+});
 
 describe('effectiveCycleTargetVolume', () => {
   it('Développer → seuil × 1,16 ; Entretenir → plancher ; sans objectif → 0', () => {

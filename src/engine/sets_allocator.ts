@@ -5,7 +5,9 @@
  * sont le **produit direct** du plan de volume, déjà posées sur chaque case
  * (`cell.planned_sets`) par `buildSkeleton`. Ce module ne fait plus que
  * convertir un squelette REMPLI (chaque case a son `chosen_exercise_id`) en
- * `DayTemplate[]`, en lisant les séries planifiées.
+ * `DayTemplate[]`, en lisant les séries planifiées. Seule retouche : un muscle à
+ * entretenir resté sous son plancher affiché reçoit les séries qui manquent
+ * (`topUpMaintenance`).
  *
  * Supprimés (09b) : init 3 + bump vers V_cible, `reduceJunkVolume`, contraintes
  * durée/plafond (le volume est borné par les objectifs eux-mêmes).
@@ -23,7 +25,12 @@ import {
   makePlannedExercise,
 } from './models';
 import type { Catalog } from './catalog';
-import { effectiveCycleTargetVolume } from './volume';
+import {
+  displayMark,
+  effectiveCycleTargetVolume,
+  SETS_EPSILON,
+  volumeMark,
+} from './volume';
 import { cycleSetProgression } from './cycle_planner';
 import { buildSessionLabel } from './skeleton_builder';
 
@@ -40,9 +47,51 @@ export interface AllocateSetsResult {
   undershoot_muscles: string[];
 }
 
+/** Exercice retenu pour une séance, avant la mise en forme du programme. */
+interface AllocatedExercise {
+  readonly exercise_id: string;
+  sets: number;
+}
+
+/**
+ * Le plan vise le plancher exact (3,2), mais l'écran l'affiche et le teste
+ * arrondi au supérieur (4) : un exercice de 3 séries laissait le muscle en
+ * dessous. On ajoute une série à la fois à un exercice qui le travaille en
+ * principal (celui qui en a le moins), sans dépasser le maximum par exercice et
+ * sans ajouter d'exercice. Met à jour `days` et `realized`.
+ */
+function topUpMaintenance(
+  days: ReadonlyArray<ReadonlyArray<AllocatedExercise>>,
+  realized: Record<string, number>,
+  state: UserState,
+  catalog: Catalog,
+): void {
+  for (const [muscle, goal] of Object.entries(state.muscle_goals)) {
+    if (goal.intention !== MuscleIntention.ENTRETENIR) continue;
+    const mark = displayMark(volumeMark(state, muscle));
+    if (mark === null) continue;
+    while ((realized[muscle] ?? 0) < mark - SETS_EPSILON) {
+      const slot = days
+        .flat()
+        .filter(
+          (e) =>
+            e.sets < MAX_SETS_PER_EXERCISE &&
+            (catalog.get(e.exercise_id).muscles[muscle] ?? 0) >= 1,
+        )
+        .sort((a, b) => a.sets - b.sets)[0];
+      if (slot === undefined) break;
+      slot.sets += 1;
+      for (const [m, coef] of Object.entries(catalog.get(slot.exercise_id).muscles)) {
+        realized[m] = (realized[m] ?? 0) + coef;
+      }
+    }
+  }
+}
+
 /**
  * Convertit le squelette rempli en `DayTemplate[]`. Chaque case remplie devient
- * un `PlannedExercise` dont `base_sets` = `cell.planned_sets` (borné 3-5).
+ * un `PlannedExercise` dont `base_sets` = `cell.planned_sets` (borné 3-5), plus
+ * les séries de `topUpMaintenance`.
  */
 export function allocateSets(
   skeleton: SkeletonTemplate,
@@ -52,8 +101,8 @@ export function allocateSets(
   const warnings: string[] = [];
   const realized: Record<string, number> = {};
 
-  const days: DayTemplate[] = skeleton.days.map((sd) => {
-    const exercises: PlannedExercise[] = [];
+  const allocated: AllocatedExercise[][] = skeleton.days.map((sd) => {
+    const exercises: AllocatedExercise[] = [];
     for (const cell of sd.cells) {
       if (cell.chosen_exercise_id === null) {
         warnings.push(
@@ -71,26 +120,31 @@ export function allocateSets(
         MIN_SETS_PER_EXERCISE,
         Math.min(MAX_SETS_PER_EXERCISE, cell.planned_sets ?? MIN_SETS_PER_EXERCISE),
       );
-      exercises.push(
-        makePlannedExercise({
-          exercise_id: cell.chosen_exercise_id,
-          base_sets: sets,
-          progression: cycleSetProgression(sets),
-          progression_rule: ProgressionRule.ISRAETEL_VOLUME,
-        }),
-      );
+      exercises.push({ exercise_id: cell.chosen_exercise_id, sets });
       const ex = catalog.get(cell.chosen_exercise_id);
       for (const [muscle, coef] of Object.entries(ex.muscles)) {
         realized[muscle] = (realized[muscle] ?? 0) + sets * coef;
       }
     }
-    return {
-      day_index: sd.day_index,
-      label: buildSessionLabel(sd),
-      target_muscles_focus: [...sd.focus_muscles],
-      exercises,
-    };
+    return exercises;
   });
+
+  topUpMaintenance(allocated, realized, state, catalog);
+
+  const days: DayTemplate[] = skeleton.days.map((sd, i) => ({
+    day_index: sd.day_index,
+    label: buildSessionLabel(sd),
+    target_muscles_focus: [...sd.focus_muscles],
+    exercises: allocated[i]!.map(
+      ({ exercise_id, sets }): PlannedExercise =>
+        makePlannedExercise({
+          exercise_id,
+          base_sets: sets,
+          progression: cycleSetProgression(sets),
+          progression_rule: ProgressionRule.ISRAETEL_VOLUME,
+        }),
+    ),
+  }));
 
   // Diagnostic : muscles prio sous leur cible.
   const undershoot: string[] = [];

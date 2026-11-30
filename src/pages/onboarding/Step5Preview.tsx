@@ -19,17 +19,11 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Sheet } from '@/components/Sheet';
 import type { Catalog } from '@/engine/catalog';
-import {
-  exercisePrimaires,
-  type Exercise,
-  type UserState,
-  type WeeklyTemplate,
-} from '@/engine/models';
+import type { Exercise, UserState, WeeklyTemplate } from '@/engine/models';
 import {
   analyzeProgramTension,
   estimateDayDurationMinutes,
   SESSION_DURATION_WARN_MIN,
-  weeklyVolumeByMuscle,
   type ProgramTension,
 } from '@/lib/onboarding-preview';
 import { alternativeVariantsFor } from '@/lib/calibration';
@@ -40,13 +34,10 @@ import { useGymBrand } from '@/store/selectors';
 import { cn } from '@/lib/cn';
 import { muscleLabel } from '@/lib/progress';
 import { sessionDisplayName } from '@/lib/session-label';
-import { ExercisePreviewPopin } from '@/pages/catalogue/ExercisePreviewPopin';
-import { apercuDisponible } from '@/pages/catalogue/apercu';
-import { ChargeBadge } from '@/pages/catalogue/ChargeBadge';
 import { ExerciseEyeButton } from '@/pages/catalogue/ExerciseEyeButton';
 import { VariantPickerSheet } from '@/components/VariantPickerSheet';
 import { VolumeGauges } from '@/components/VolumeGauges';
-import { SetsStepper } from '@/components/SetsStepper';
+import { PlannedExerciseRow } from '@/components/PlannedExerciseRow';
 
 interface Step5Props {
   readonly template: WeeklyTemplate | null;
@@ -55,12 +46,10 @@ interface Step5Props {
   readonly equipment: ReadonlySet<string>;
   /** Marque déclarée dans le draft (avant persistance du profil). */
   readonly gymBrand?: import('@/engine/models').GymBrand;
-  /**
-   * État temporaire (bornes de volume) du mode « à la main ». Non null
-   * uniquement en mode manuel → affiche les jauges de volume au lieu du simple
-   * récap chiffré.
-   */
-  readonly gaugeState?: UserState | null;
+  /** État temporaire (repères de volume) pour les barres, dans les deux modes. */
+  readonly gaugeState: UserState | null;
+  /** Programme libre : séances vides à remplir. */
+  readonly isManual: boolean;
   readonly onSwap: (dayIndex: number, slotIndex: number, newExerciseId: string) => void;
   readonly onAdd: (dayIndex: number, exerciseId: string) => void;
   readonly onRemove: (dayIndex: number, slotIndex: number) => void;
@@ -90,17 +79,16 @@ export function Step5Preview({
   equipment,
   gymBrand,
   gaugeState,
+  isManual,
   onSwap,
   onAdd,
   onRemove,
   onRename,
   onSetSets,
 }: Step5Props) {
-  const isManual = gaugeState != null;
   const [picker, setPicker] = useState<SlotPickerState | null>(null);
   const [expanded, setExpanded] = useState(true);
   const [pedagogyOpen, setPedagogyOpen] = useState(false);
-  const [preview, setPreview] = useState<{ exercise: Exercise; title: string } | null>(null);
   const [addDay, setAddDay] = useState<number | null>(null);
   const [addQuery, setAddQuery] = useState('');
   const [editingDay, setEditingDay] = useState<number | null>(null);
@@ -111,12 +99,6 @@ export function Step5Preview({
     [],
   );
   const brand = gymBrand ?? storeBrand ?? undefined;
-
-  // Récap volume hebdo par muscle primaire — calculé sur le plan effectif.
-  const volumeByMuscle = useMemo<Record<string, number>>(() => {
-    if (template === null || catalog === null) return {};
-    return weeklyVolumeByMuscle(template, catalog);
-  }, [template, catalog]);
 
   const tension = useMemo<ProgramTension | null>(() => {
     if (template === null || catalog === null) return null;
@@ -203,10 +185,13 @@ export function Step5Preview({
         </p>
       </header>
 
-      {isManual && gaugeState != null && catalog !== null ? (
-        <VolumeGauges template={template} state={gaugeState} catalog={catalog} />
-      ) : (
-        <VolumeRecap volumeByMuscle={volumeByMuscle} />
+      {gaugeState !== null && (
+        <VolumeGauges
+          template={template}
+          state={gaugeState}
+          catalog={catalog}
+          showHint={isManual}
+        />
       )}
 
       {tension !== null && <TensionPanel tension={tension} />}
@@ -288,64 +273,28 @@ export function Step5Preview({
               <ul className="flex flex-col gap-2">
                 {day.exercises.map((planned, pi) => {
                   const exo = catalog!.has(planned.exercise_id) ? catalog!.get(planned.exercise_id) : null;
-                  // Exercice inconnu : on garde l'identifiant brut.
-                  const exNomFr = exo !== null ? displayExerciseName(exo, brand) : planned.exercise_id;
-                  const charge = exo?.charge ?? null;
-                  const primaires: readonly string[] = exo !== null ? exercisePrimaires(exo) : [];
                   return (
                     <li key={`${di}-${pi}-${planned.exercise_id}`} data-testid={`slot-${di}-${pi}`}>
-                      <div className="flex items-center gap-2.5 rounded-lg border border-anthracite-700 bg-anthracite-900 p-2">
-                        {charge !== null && <ChargeBadge charge={charge} size={24} />}
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <span className="text-sm font-medium text-white">{exNomFr}</span>
-                          <div className="flex items-center gap-1.5 text-[11px] text-anthracite-300">
-                            <SetsStepper
-                              value={planned.base_sets}
-                              onChange={(n) => onSetSets(di, pi, n)}
-                              testid={`step5-sets-${di}-${pi}`}
-                              label={exNomFr}
-                            />
-                            <span className="truncate">
-                              séries ·{' '}
-                              {primaires.length > 0
-                                ? primaires.map(muscleLabel).join(', ')
-                                : '—'}
-                            </span>
-                          </div>
-                        </div>
-                        {exo !== null && apercuDisponible(exo.id) && (
-                          <button
-                            type="button"
-                            onClick={() => setPreview({ exercise: exo, title: exNomFr })}
-                            aria-label="Voir le mouvement"
-                            data-testid={`btn-preview-${di}-${pi}`}
-                            title="Voir le mouvement"
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-anthracite-700 text-anthracite-300 transition hover:border-sang-700 hover:text-white"
+                      <PlannedExerciseRow
+                        exercise={exo}
+                        exerciseId={planned.exercise_id}
+                        brand={brand}
+                        sets={planned.base_sets}
+                        onSetsChange={(n) => onSetSets(di, pi, n)}
+                        onRemove={() => onRemove(di, pi)}
+                        setsTestId={`step5-sets-${di}-${pi}`}
+                        removeTestId={`btn-remove-${di}-${pi}`}
+                        action={
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openPicker(di, pi, planned.exercise_id)}
+                            data-testid={`btn-variants-${di}-${pi}`}
                           >
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
-                          </button>
-                        )}
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => openPicker(di, pi, planned.exercise_id)}
-                          data-testid={`btn-variants-${di}-${pi}`}
-                        >
-                          Variantes
-                        </Button>
-                        <button
-                          type="button"
-                          data-testid={`btn-remove-${di}-${pi}`}
-                          onClick={() => onRemove(di, pi)}
-                          aria-label="Retirer cet exercice"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-anthracite-700 text-anthracite-300 transition hover:border-sang-700 hover:text-white"
-                        >
-                          ✕
-                        </button>
-                      </div>
+                            Variantes
+                          </Button>
+                        }
+                      />
                     </li>
                   );
                 })}
@@ -427,13 +376,6 @@ export function Step5Preview({
         </div>
       </Sheet>
 
-      {preview !== null && (
-        <ExercisePreviewPopin
-          exercise={preview.exercise}
-          title={preview.title}
-          onClose={() => setPreview(null)}
-        />
-      )}
     </div>
   );
 }
@@ -486,28 +428,6 @@ function TensionPanel({ tension }: { readonly tension: ProgramTension }) {
           </ul>
         </>
       ) : null}
-    </Card>
-  );
-}
-
-function VolumeRecap({ volumeByMuscle }: { readonly volumeByMuscle: Record<string, number> }) {
-  const entries = Object.entries(volumeByMuscle)
-    .filter(([, n]) => n > 0)
-    .sort((a, b) => b[1] - a[1]);
-  if (entries.length === 0) return null;
-  return (
-    <Card className="flex flex-col gap-2" data-testid="volume-recap">
-      <header className="text-xs uppercase tracking-wide text-anthracite-300">
-        Volume hebdomadaire par muscle
-      </header>
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-anthracite-100">
-        {entries.map(([muscle, n]) => (
-          <li key={muscle} className="flex justify-between">
-            <span>{muscleLabel(muscle)}</span>
-            <span className="tabular-nums text-anthracite-300">{n} séries</span>
-          </li>
-        ))}
-      </ul>
     </Card>
   );
 }

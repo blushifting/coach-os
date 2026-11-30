@@ -113,6 +113,16 @@ export function displayExerciseName(
   return brandMap[exercise.id] ?? exercise.nom_fr;
 }
 
+/** Même nom affiché, à partir de l'identifiant (rendu tel quel s'il est inconnu). */
+export function exerciseNameById(
+  catalog: Catalog | null,
+  exerciseId: string,
+  brand?: GymBrand,
+): string {
+  if (catalog === null || !catalog.has(exerciseId)) return exerciseId;
+  return displayExerciseName(catalog.get(exerciseId), brand);
+}
+
 /** Code équipement (cf. `EQUIPMENT_CHIPS`) → libellé FR humain pour la fiche exo. */
 export const EQUIP_LABEL_FR: Record<string, string> = {
   bb_oly: 'Barre olympique',

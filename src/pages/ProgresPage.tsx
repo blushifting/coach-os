@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import {
@@ -6,6 +6,7 @@ import {
   buildMusclesOf,
   computeCycleVolume,
   computeE1rmSeriesFromSnapshots,
+  cycleVolumeInput,
   FORCE_WINDOW_DAYS,
   FORCE_WINDOW_SESSIONS,
   lastForceSeries,
@@ -18,7 +19,7 @@ import { weekOfCycle } from '@/engine/cycle-week';
 import { useCoachOsStore } from '@/store';
 import { useToday } from '@/store/selectors';
 import { CyclesView } from './progres/CyclesView';
-import { ForceView } from './progres/ForceView';
+import { ForceView, type ForceRange } from './progres/ForceView';
 import { VolumeView } from './progres/VolumeView';
 
 // Fusion des anciens onglets Couverture + Volume en un seul
@@ -62,7 +63,7 @@ export default function ProgresPage() {
   // Période des courbes Force. Un seul réglage pour tout l'écran plutôt
   // qu'un sélecteur par carte. (L'onglet Volume se lit par cycle depuis l'étape 3
   // du dump 2.4.)
-  const [forceRange, setForceRange] = useState<ForceRange>('months');
+  const [forceRange, setForceRange] = useState<ForceRange>('sessions');
 
   // Sens du glissement : on entre par la droite quand on va vers un
   // onglet situé plus à droite. `prevTabIdx` n'est mis à jour qu'en effet (donc
@@ -77,28 +78,18 @@ export default function ProgresPage() {
   const data = useMemo(() => {
     if (userState === null || catalog === null) return null;
     const musclesOf = buildMusclesOf(catalog);
-    // Volume de chaque cycle, semaine par semaine. Le cycle
-    // en cours n'a pas de date de fin ; la récupération d'un cycle clos se lit
-    // dans son bilan (`recovery_taken`, inconnu sur les anciens cycles).
+    // Volume de chaque cycle, semaine par semaine.
     const todayKey = dateKey(today);
     const sorted = [...history.cycles].sort((x, y) => x.cycle_index - y.cycle_index);
-    const volumeCycles = sorted.map((c, i) => {
-      const isCurrent = c.cycle_index === userState.cycle_index;
-      return computeCycleVolume(
+    const volumeCycles = sorted.map((c) =>
+      computeCycleVolume(
         userState,
         history.feedbacks,
         musclesOf,
-        {
-          cycleIndex: c.cycle_index,
-          startDate: c.start_date,
-          endDate: isCurrent ? null : (c.end_date ?? sorted[i + 1]?.start_date ?? null),
-          recoveryTaken: isCurrent
-            ? userState.deload_decision === 'accepted'
-            : (c.review?.recovery_taken ?? null),
-        },
+        cycleVolumeInput(c, sorted, userState, history.feedbacks, today),
         todayKey,
-      );
-    });
+      ),
+    );
     const currentCycle = sorted.find((c) => c.cycle_index === userState.cycle_index);
     return {
       volumeCycles,
@@ -154,23 +145,6 @@ export default function ProgresPage() {
         ))}
       </nav>
 
-      {tab === 'force' && (
-        <div className="flex justify-end" data-testid="progres-range">
-          <div className="inline-flex gap-0.5 rounded-lg bg-anthracite-900 p-0.5">
-            {FORCE_RANGES.map((r) => (
-              <RangeButton
-                key={r.id}
-                active={forceRange === r.id}
-                onClick={() => setForceRange(r.id)}
-                testId={`range-${r.id}`}
-              >
-                {r.label}
-              </RangeButton>
-            ))}
-          </div>
-        </div>
-      )}
-
       <div
         role="tabpanel"
         data-testid={`panel-${tab}`}
@@ -192,23 +166,18 @@ export default function ProgresPage() {
           />
         )}
         {tab === 'force' && (
-          <ForceView {...forceViewData(forceRange, data)} cycleStarts={history.cycles} />
+          <ForceView
+            {...forceViewData(forceRange, data)}
+            cycleStarts={history.cycles}
+            range={forceRange}
+            onRangeChange={setForceRange}
+          />
         )}
         {tab === 'cycles' && <CyclesView items={data.cycles} catalog={catalog} />}
       </div>
     </section>
   );
 }
-
-/** Une période en séances, en mois, en cycle, et tout. */
-type ForceRange = 'sessions' | 'months' | 'cycle' | 'all';
-
-const FORCE_RANGES: ReadonlyArray<{ id: ForceRange; label: ReactNode }> = [
-  { id: 'sessions', label: <>{FORCE_WINDOW_SESSIONS}&nbsp;séances</> },
-  { id: 'months', label: <>3&nbsp;mois</> },
-  { id: 'cycle', label: 'Ce cycle' },
-  { id: 'all', label: 'Tout' },
-];
 
 /**
  * Séries et axe du temps selon la période. En séances et sur tout l'historique,
@@ -240,30 +209,4 @@ function forceViewData(
     case 'all':
       return { series: data.force, axis: null };
   }
-}
-
-interface RangeButtonProps {
-  readonly active: boolean;
-  readonly onClick: () => void;
-  readonly testId: string;
-  readonly children: ReactNode;
-}
-
-function RangeButton({ active, onClick, testId, children }: RangeButtonProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      data-testid={testId}
-      className={cn(
-        'rounded-md px-2.5 py-1 text-[11px] font-medium transition',
-        active
-          ? 'bg-anthracite-700 text-white'
-          : 'text-anthracite-400 hover:text-white',
-      )}
-    >
-      {children}
-    </button>
-  );
 }

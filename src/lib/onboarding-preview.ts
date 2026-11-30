@@ -2,7 +2,7 @@
  * Helpers d'aperçu du récap d'onboarding.
  *
  * Calculs **en mémoire**, sans écriture DB/store : volume hebdo par muscle
- * (brut + pondéré, pour les jauges du mode « à la main »), application de
+ * (pondéré, pour les barres du récap), application de
  * variantes sur un template, delta musculaire d'un swap, estimation de durée
  * et détection de tensions. La construction du template lui-même se fait côté
  * OnboardingPage (squelette custom ou plan vide « à la main »).
@@ -11,47 +11,20 @@
 import type { Catalog } from '@/engine/catalog';
 import {
   ExType,
-  exercisePrimaires,
   type DayTemplate,
   type PlannedExercise,
   type WeeklyTemplate,
 } from '@/engine/models';
 
 // =============================================================================
-// Récap volume hebdo par muscle primaire
+// Volume hebdo par muscle
 // =============================================================================
-
-/**
- * Somme le nb de séries de la semaine 1 (base_sets) par muscle primaire des
- * exos planifiés. Utilisé pour afficher le panneau "Volume hebdo par muscle"
- * du Step5 (transparence (a) : récap chiffré, pas de logique d'algo).
- */
-export function weeklyVolumeByMuscle(
-  template: WeeklyTemplate,
-  catalog: Catalog,
-): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const day of template.days) {
-    for (const planned of day.exercises) {
-      let primaires: readonly string[];
-      try {
-        primaires = exercisePrimaires(catalog.get(planned.exercise_id));
-      } catch {
-        continue;
-      }
-      for (const m of primaires) {
-        out[m] = (out[m] ?? 0) + planned.base_sets;
-      }
-    }
-  }
-  return out;
-}
 
 /**
  * Séries **pondérées** par muscle sur le plan (Σ coef × base_sets sur
  * TOUS les muscles de l'exo, primaires + synergistes), pas seulement les
  * primaires. C'est l'unité des bandes de volume (`volumeMark`),
- * donc la base des jauges « live » du mode « à la main ». Même logique que
+ * donc la base des barres du récap. Même logique que
  * `topUpMaintenance` (cycle_planner) / `sumMuscleSets` (progress).
  */
 export function weightedWeeklyVolumeByMuscle(

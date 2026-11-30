@@ -293,15 +293,7 @@ function PlannedSessionBlock({
                 ? displayExerciseName(catalog.get(item.exercise_id), brand ?? undefined)
                 : item.exercise_id;
             return (
-              <li
-                key={`${item.exercise_id}-${i}`}
-                className="flex items-baseline justify-between gap-3"
-              >
-                <span className="min-w-0 truncate">{name}</span>
-                <span className="shrink-0 tabular-nums text-anthracite-300">
-                  {item.sets.length}×{item.sets[0]?.reps ?? 0}
-                </span>
-              </li>
+              <li key={`${item.exercise_id}-${i}`}>{name}</li>
             );
           })}
         </ul>

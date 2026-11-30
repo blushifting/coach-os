@@ -9,6 +9,7 @@ import {
   computeSessionSummary,
   plafondTrend,
   countDoneSets,
+  isExerciseCollapsed,
   countPlannedSets,
   initEntries,
   lastCheckedSetTooEasy,
@@ -120,6 +121,25 @@ describe('updateSetEntry', () => {
     const e1 = updateSetEntry(e0, 0, 0, { load_kg: 65 });
     expect(e1[0]![0]!.load_kg).toBe(65);
     expect(e1[0]![0]!.loadAuto).toBe(false);
+  });
+});
+
+describe('isExerciseCollapsed', () => {
+  const sets = (...done: boolean[]) =>
+    done.map((d) => ({ reps: 8, load_kg: 50, rpe: 8, done: d }));
+
+  it('replié tant que rien n’est fait, et une fois tout fait', () => {
+    expect(isExerciseCollapsed(undefined, sets(false, false))).toBe(true);
+    expect(isExerciseCollapsed(undefined, sets(true, true))).toBe(true);
+  });
+
+  it('ouvert quand il est commencé et pas fini', () => {
+    expect(isExerciseCollapsed(undefined, sets(true, false))).toBe(false);
+  });
+
+  it('le choix de l’utilisateur prime', () => {
+    expect(isExerciseCollapsed(false, sets(false, false))).toBe(false);
+    expect(isExerciseCollapsed(true, sets(true, false))).toBe(true);
   });
 });
 

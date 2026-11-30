@@ -14,17 +14,14 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Sheet } from '@/components/Sheet';
 import type { Exercise } from '@/engine/models';
-import { exercisePrimaires } from '@/engine/models';
 import { useEngine } from '@/hooks/useEngine';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand } from '@/store/selectors';
 import { displayExerciseName } from '@/lib/catalog-filter';
-import { muscleLabel } from '@/lib/progress';
 import { sessionDisplayName } from '@/lib/session-label';
 import { favoritesFirst } from '@/lib/custom-session';
-import { ChargeBadge } from '@/pages/catalogue/ChargeBadge';
 import { ExerciseEyeButton } from '@/pages/catalogue/ExerciseEyeButton';
-import { SetsStepper } from '@/components/SetsStepper';
+import { PlannedExerciseRow } from '@/components/PlannedExerciseRow';
 
 function normalize(s: string): string {
   return s
@@ -136,7 +133,7 @@ export default function EditCyclePage() {
         </span>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 pb-28 pt-3">
+      <main className="flex-1 overflow-y-auto px-4 pb-4 pt-3">
         <p className="mb-3 rounded-lg border border-blue-800/40 bg-blue-950/30 px-3 py-2 text-xs leading-relaxed text-blue-200">
           Ajoute ou retire des exercices librement. Ta progression (charges,
           Plafonds, historique) est conservée. Tu peux modifier l'équilibre
@@ -196,40 +193,22 @@ export default function EditCyclePage() {
                   {day.exercises.map((planned, pi) => {
                     if (!catalog.has(planned.exercise_id)) return null;
                     const ex = catalog.get(planned.exercise_id);
-                    const primaires = exercisePrimaires(ex).map(muscleLabel).join(', ');
                     return (
                       <li
                         key={`${planned.exercise_id}-${pi}`}
                         data-testid={`edit-slot-${di}-${pi}`}
-                        className="flex items-center gap-2.5 rounded-lg border border-anthracite-700 bg-anthracite-900 p-2"
                       >
-                        <ChargeBadge charge={ex.charge} size={24} />
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <span className="truncate text-sm font-medium text-white">
-                            {displayExerciseName(ex, brand)}
-                          </span>
-                          <div className="flex items-center gap-1.5 text-[11px] text-anthracite-300">
-                            <SetsStepper
-                              value={planned.base_sets}
-                              onChange={(n) => void setExoSets(di, pi, n)}
-                              disabled={busy}
-                              testid={`edit-sets-${di}-${pi}`}
-                              label={displayExerciseName(ex, brand)}
-                            />
-                            <span className="truncate">séries · {primaires || '—'}</span>
-                          </div>
-                        </div>
-                        <ExerciseEyeButton exercise={ex} brand={brand} />
-                        <button
-                          type="button"
-                          data-testid={`edit-remove-${di}-${pi}`}
+                        <PlannedExerciseRow
+                          exercise={ex}
+                          exerciseId={planned.exercise_id}
+                          brand={brand}
+                          sets={planned.base_sets}
+                          onSetsChange={(n) => void setExoSets(di, pi, n)}
+                          onRemove={() => void removeExo(di, pi)}
                           disabled={busy}
-                          onClick={() => void removeExo(di, pi)}
-                          aria-label="Retirer du programme"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-anthracite-700 text-anthracite-300 transition hover:border-sang-700 hover:text-white disabled:opacity-50"
-                        >
-                          ✕
-                        </button>
+                          setsTestId={`edit-sets-${di}-${pi}`}
+                          removeTestId={`edit-remove-${di}-${pi}`}
+                        />
                       </li>
                     );
                   })}

@@ -12,7 +12,8 @@ import { cn } from '@/lib/cn';
 import { MOTION } from '@/lib/motion';
 import { useEngine } from '@/hooks/useEngine';
 import { useCoachOsStore } from '@/store';
-import { selectCycles, useDemoMode, useToday } from '@/store/selectors';
+import { selectCycles, useDemoMode, useGymBrand, useToday } from '@/store/selectors';
+import { exerciseNameById } from '@/lib/catalog-filter';
 import { MuscleIntention, SuggestedAction, type CycleReview } from '@/engine/models';
 import {
   FORCE_DELTA_THRESHOLD,
@@ -23,7 +24,7 @@ import {
 import {
   buildMusclesOf,
   computeCycleVolume,
-  exerciseLabel,
+  cycleVolumeInput,
   muscleLabel,
   volumeScale,
   type CycleVolume,
@@ -89,19 +90,11 @@ export default function CycleBilanPage() {
     if (review === null || userState === null || catalog === null) return null;
     const row = cycles.find((c) => c.cycle_index === review.cycle_index);
     if (row === undefined) return null;
-    const isCurrent = review.cycle_index === userState.cycle_index;
     return computeCycleVolume(
       userState,
       feedbacks,
       buildMusclesOf(catalog),
-      {
-        cycleIndex: review.cycle_index,
-        startDate: row.start_date,
-        endDate: isCurrent ? null : row.end_date,
-        recoveryTaken: isCurrent
-          ? userState.deload_decision === 'accepted'
-          : (review.recovery_taken ?? null),
-      },
+      cycleVolumeInput(row, cycles, userState, feedbacks, today),
       dateKey(today),
     );
   }, [review, userState, catalog, feedbacks, cycles, today]);
@@ -127,7 +120,7 @@ export default function CycleBilanPage() {
           <div className="mt-3">
             <Link to="/programme">
               <Button variant="secondary" size="sm">
-                Retour au programme
+                Retour à l'accueil
               </Button>
             </Link>
           </div>
@@ -342,6 +335,7 @@ function ReviewPlafonds({
   review: CycleReview;
   catalog: import('@/engine/catalog').Catalog | null;
 }) {
+  const brand = useGymBrand() ?? undefined;
   // Tous les exercices dont le Plafond a bougé, hausses d'abord puis
   // baisses. Avant : `slice(0, 6)`, qui coupait silencieusement — et coupait
   // en priorité les baisses, puisque le tri est décroissant. Les variations
@@ -387,9 +381,8 @@ function ReviewPlafonds({
               data-testid={`plafond-${exId}`}
               data-direction={trend}
             >
-              {/* 5 — exId brut → nom français via catalog. */}
               <span className="min-w-0 truncate pr-2 text-anthracite-300">
-                {exerciseLabel(exId, catalog)}
+                {exerciseNameById(catalog, exId, brand)}
               </span>
               <span className={cn('flex shrink-0 items-center gap-1 tabular-nums', toneClass)}>
                 <TrendArrow trend={trend} className="text-[0.9em]" />

@@ -21,13 +21,14 @@ import type {
 } from '@/engine/models';
 import { MuscleIntention } from '@/engine/models';
 import { migrateMuscleGoalList } from '@/engine/intentions';
-import { VOLUME_HIGH_MARK, volumeMark } from '@/engine/volume';
+import { displayMark, SETS_EPSILON, VOLUME_HIGH_MARK, volumeMark } from '@/engine/volume';
 import { CYCLE_WEEKS, weekOfCycle } from '@/engine/cycle-week';
 import { recordDates } from '@/engine/feedback';
 import {
   addDays,
   dateKey,
   DELOAD_WEEK_INDEX,
+  isCycleFinished,
   parseDateKey,
   weekStartFor,
 } from '@/lib/dashboard';
@@ -92,20 +93,8 @@ export type CoverageStatus =
   | 'eleve'
   | 'sans_objectif';
 
-/** Les séries pondérées tombent sur des flottants (9,999…) : tolérance de lecture. */
-const SETS_EPSILON = 0.05;
-
 type VolumeState = Pick<UserState, 'volume_min' | 'muscle_goals'>;
 type MusclesOf = Readonly<Record<string, Readonly<Record<string, number>>>>;
-
-/**
- * Repère tel qu'affiché, arrondi au supérieur (conv #77) : le plancher
- * d'entretien des lombaires (2,4) se lit « 3 », et c'est 3 qui est testé — ce
- * qui est annoncé atteint l'est vraiment. Epsilon : 6,000000001 reste 6.
- */
-export function displayMark(mark: number | null): number | null {
-  return mark === null ? null : Math.ceil(mark - SETS_EPSILON);
-}
 
 /** Repère hebdo affiché de ce muscle (cf. `volumeMark`), `null` sans objectif. */
 export function weeklyMark(state: VolumeState, muscle: string): number | null {
@@ -255,11 +244,47 @@ export interface CycleVolumeInput {
   /** Date de clôture, `null` pour le cycle en cours. */
   readonly endDate: string | null;
   /**
+   * Cycle en cours dont le bilan est déjà proposé. Sa moyenne compte les mêmes
+   * semaines que s'il était clôturé aujourd'hui : le bilan ne doit pas changer
+   * de chiffres au moment où on le valide.
+   */
+  readonly finished?: boolean;
+  /**
    * Récupération prise sur ce cycle : `true` / `false`, ou `null` si on ne le
    * sait pas (cycle clos avant la 2.3.2) ; la semaine 5 est alors laissée hors
    * de la moyenne, comme avant.
    */
   readonly recoveryTaken: boolean | null;
+}
+
+/**
+ * Bornes d'un cycle pour `computeCycleVolume`. Seul endroit où elles se
+ * décident : Progrès et le bilan de cycle donnent donc les mêmes moyennes. La
+ * récupération d'un cycle clos se lit dans son bilan (`recovery_taken`,
+ * inconnu sur les anciens cycles).
+ */
+export function cycleVolumeInput(
+  cycle: CycleRow,
+  cycles: ReadonlyArray<CycleRow>,
+  state: Pick<UserState, 'cycle_index' | 'current_cycle_plan' | 'deload_decision'>,
+  feedbacks: ReadonlyArray<FeedbackRow>,
+  today: Date,
+): CycleVolumeInput {
+  const base = { cycleIndex: cycle.cycle_index, startDate: cycle.start_date };
+  if (cycle.cycle_index === state.cycle_index) {
+    return {
+      ...base,
+      endDate: null,
+      finished: isCycleFinished(state, feedbacks, cycles, today),
+      recoveryTaken: state.deload_decision === 'accepted',
+    };
+  }
+  const next = cycles.find((c) => c.cycle_index === cycle.cycle_index + 1);
+  return {
+    ...base,
+    endDate: cycle.end_date ?? next?.start_date ?? null,
+    recoveryTaken: cycle.review?.recovery_taken ?? null,
+  };
 }
 
 const round1 = (x: number): number => Math.round(x * 10) / 10;
@@ -269,7 +294,8 @@ const round1 = (x: number): number => Math.round(x * 10) / 10;
  * moyenne comparée à un repère moyen.
  *
  * La moyenne compte les semaines écoulées du cycle (pour le cycle en cours :
- * les semaines terminées, ou la semaine en cours si aucune ne l'est). La semaine
+ * les semaines terminées, ou la semaine en cours si aucune ne l'est ; une fois
+ * son bilan proposé, les mêmes semaines que s'il était clôturé). La semaine
  * de récupération prise y entre avec un repère divisé par deux, puisque le
  * générateur y divise les séries par deux. Qui fait toutes ses séances tombe
  * donc pile sur le repère moyen : seuil 10, quatre semaines à 10 et une
@@ -312,9 +338,10 @@ export function computeCycleVolume(
     });
   }
 
-  const elapsed = isCurrent
-    ? Math.max(1, reachedWeek - 1)
-    : Math.max(reachedWeek, lastWorkedWeek);
+  const elapsed =
+    isCurrent && cycle.finished !== true
+      ? Math.max(1, reachedWeek - 1)
+      : Math.max(Math.min(CYCLE_WEEKS, reachedWeek), lastWorkedWeek);
   const countedWeeks: number[] = [];
   for (let w = 1; w <= elapsed; w++) {
     if (w === DELOAD_WEEK_INDEX && cycle.recoveryTaken === null) continue;
@@ -570,12 +597,6 @@ export function muscleLabel(muscle: string): string {
     .split('_')
     .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
     .join(' ');
-}
-
-/** Libellé court FR d'un exercice depuis le catalogue (ou l'id si introuvable). */
-export function exerciseLabel(exerciseId: string, catalog: Catalog | null): string {
-  if (catalog === null || !catalog.has(exerciseId)) return exerciseId;
-  return catalog.get(exerciseId).nom_fr;
 }
 
 // =============================================================================

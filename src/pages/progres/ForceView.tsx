@@ -14,7 +14,7 @@
  * passée).
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Concept } from '@/components/Concept';
@@ -22,7 +22,7 @@ import { displayExerciseName, kgUnitLabel } from '@/lib/catalog-filter';
 import { useCatalog, useGymBrand } from '@/store/selectors';
 import { cn } from '@/lib/cn';
 import { MOTION } from '@/lib/motion';
-import { forceChartLayout } from '@/lib/progress';
+import { FORCE_WINDOW_SESSIONS, forceChartLayout } from '@/lib/progress';
 import type { E1rmPoint, ExerciseE1rmSeries } from '@/lib/progress';
 
 /**
@@ -33,6 +33,16 @@ import type { E1rmPoint, ExerciseE1rmSeries } from '@/lib/progress';
  * bouton dit combien il en reste.
  */
 const FORCE_PAGE_SIZE = 10;
+
+/** Une période en séances, en mois, en cycle, et tout. */
+export type ForceRange = 'sessions' | 'months' | 'cycle' | 'all';
+
+const FORCE_RANGES: ReadonlyArray<{ id: ForceRange; label: ReactNode }> = [
+  { id: 'sessions', label: <>{FORCE_WINDOW_SESSIONS}&nbsp;séances</> },
+  { id: 'months', label: <>3&nbsp;mois</> },
+  { id: 'cycle', label: 'Ce cycle' },
+  { id: 'all', label: 'Tout' },
+];
 
 /** Début de cycle, pour les repères verticaux. */
 export interface CycleStart {
@@ -49,6 +59,9 @@ interface ForceViewProps {
    */
   readonly axis: { readonly from: string; readonly to: string } | null;
   readonly cycleStarts: ReadonlyArray<CycleStart>;
+  /** Période choisie, commune à toutes les cartes. */
+  readonly range: ForceRange;
+  readonly onRangeChange: (range: ForceRange) => void;
 }
 
 /** Bornes de l'axe du temps d'une carte. */
@@ -59,7 +72,13 @@ function axisOf(
   return axis ?? { from: points[0]!.date, to: points[points.length - 1]!.date };
 }
 
-export function ForceView({ series, axis, cycleStarts }: ForceViewProps) {
+export function ForceView({
+  series,
+  axis,
+  cycleStarts,
+  range,
+  onRangeChange,
+}: ForceViewProps) {
   const catalog = useCatalog();
   const brand = useGymBrand() ?? undefined;
   const [visibleCount, setVisibleCount] = useState(FORCE_PAGE_SIZE);
@@ -77,18 +96,6 @@ export function ForceView({ series, axis, cycleStarts }: ForceViewProps) {
     return s.nom_fr;
   };
 
-  if (series.length === 0) {
-    return (
-      <Card data-testid="force-empty">
-        <p className="text-sm text-anthracite-300">
-          Pas encore assez de données. Dès qu'un exercice a été fait sur
-          2&nbsp;séances, sa courbe de{' '}
-          <Concept topic="plafond">Plafond</Concept> apparaît ici.
-        </p>
-      </Card>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-3" data-testid="force-view">
       <header>
@@ -96,6 +103,37 @@ export function ForceView({ series, axis, cycleStarts }: ForceViewProps) {
           <Concept topic="plafond">Plafond</Concept> par exercice
         </h2>
       </header>
+      {/* Affiché même sans courbe : une période vide doit pouvoir être quittée. */}
+      <div className="flex justify-end" data-testid="progres-range">
+        <div className="inline-flex gap-0.5 rounded-lg bg-anthracite-900 p-0.5">
+          {FORCE_RANGES.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => onRangeChange(r.id)}
+              aria-pressed={range === r.id}
+              data-testid={`range-${r.id}`}
+              className={cn(
+                'rounded-md px-2.5 py-1 text-[11px] font-medium transition',
+                range === r.id
+                  ? 'bg-anthracite-700 text-white'
+                  : 'text-anthracite-400 hover:text-white',
+              )}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {series.length === 0 && (
+        <Card data-testid="force-empty">
+          <p className="text-sm text-anthracite-300">
+            Pas encore assez de données. Dès qu'un exercice a été fait sur
+            2&nbsp;séances, sa courbe de{' '}
+            <Concept topic="plafond">Plafond</Concept> apparaît ici.
+          </p>
+        </Card>
+      )}
       {series.slice(0, visibleCount).map((s) => (
         <Card
           key={s.exercise_id}

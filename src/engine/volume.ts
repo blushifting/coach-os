@@ -137,6 +137,18 @@ export function volumeMark(
   return null;
 }
 
+/** Les séries pondérées tombent sur des flottants (9,999…) : tolérance de lecture. */
+export const SETS_EPSILON = 0.05;
+
+/**
+ * Repère tel qu'affiché, arrondi au supérieur : le plancher d'entretien des
+ * lombaires (2,4) se lit « 3 », et c'est 3 qui est testé — ce qui est annoncé
+ * atteint l'est vraiment. Epsilon : 6,000000001 reste 6.
+ */
+export function displayMark(mark: number | null): number | null {
+  return mark === null ? null : Math.ceil(mark - SETS_EPSILON);
+}
+
 /** Plancher d'entretien : 40 % du seuil de croissance, au moins 2 séries (Bickel 2011). */
 export function maintenanceFloor(growthThreshold: number): number {
   return Math.max(MAINTENANCE_MIN_SETS, growthThreshold * MAINTENANCE_FACTOR);

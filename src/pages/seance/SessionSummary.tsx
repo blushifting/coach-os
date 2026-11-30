@@ -4,9 +4,8 @@ import { Card } from '@/components/Card';
 import { Concept } from '@/components/Concept';
 import { TrendArrow } from '@/components/icons';
 import type { Catalog } from '@/engine/catalog';
-import { displayExerciseName, kgUnitLabel } from '@/lib/catalog-filter';
+import { exerciseNameById, kgUnitLabel } from '@/lib/catalog-filter';
 import { useGymBrand } from '@/store/selectors';
-import { GymBrand } from '@/engine/models';
 import { cn } from '@/lib/cn';
 import { MOTION } from '@/lib/motion';
 import { useCountUp } from '@/hooks/useMotion';
@@ -145,7 +144,7 @@ export function SessionSummary({
               <PlafondRow
                 key={c.exerciseId}
                 change={c}
-                name={nameOf(catalog, c.exerciseId, brand)}
+                name={exerciseNameById(catalog, c.exerciseId, brand)}
                 chargeLabel={chargeLabelOf(catalog, c.exerciseId)}
               />
             ))}
@@ -168,7 +167,7 @@ export function SessionSummary({
       >
         <Link to="/programme">
           <Button variant="primary" fullWidth onClick={onClose} data-testid="btn-back-programme">
-            Retour au programme
+            Retour à l'accueil
           </Button>
         </Link>
       </div>
@@ -246,15 +245,6 @@ function MuscleVolumeRow({
   );
 }
 
-function nameOf(catalog: Catalog | null, exerciseId: string, brand?: GymBrand): string {
-  if (catalog === null) return exerciseId;
-  try {
-    return displayExerciseName(catalog.get(exerciseId), brand);
-  } catch {
-    return exerciseId;
-  }
-}
-
 function chargeLabelOf(catalog: Catalog | null, exerciseId: string): string {
   if (catalog === null) return 'kg';
   try {
@@ -302,8 +292,13 @@ function PlafondRow({
       <span className="min-w-0 flex-1 truncate text-white">
         {name}
         {record && (
-          <span className="ml-1.5 text-xs text-amber-300" data-testid={`plafond-record-${exerciseId}`}>
-            ★&nbsp;record
+          <span
+            role="img"
+            aria-label="Record"
+            className="ml-1.5 text-xs text-amber-300"
+            data-testid={`plafond-record-${exerciseId}`}
+          >
+            ★
           </span>
         )}
       </span>

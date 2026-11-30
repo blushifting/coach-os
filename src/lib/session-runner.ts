@@ -520,6 +520,20 @@ export function appendSetToItem(args: {
   return { plan: nextPlan, entries: nextEntries };
 }
 
+/**
+ * La carte d'un exercice est-elle repliée ? Le choix de l'utilisateur prime ;
+ * sinon, seul un exercice commencé et pas fini est ouvert. Tout est donc replié
+ * au début de la séance, et une séance reprise rouvre l'exercice en cours.
+ */
+export function isExerciseCollapsed(
+  override: boolean | undefined,
+  sets: ReadonlyArray<SetEntry>,
+): boolean {
+  if (override !== undefined) return override;
+  const doneCount = sets.filter((s) => s.done).length;
+  return doneCount === 0 || doneCount === sets.length;
+}
+
 /** Nombre de séries marquées "done", tous exos confondus. */
 export function countDoneSets(entries: SessionEntries): number {
   let n = 0;

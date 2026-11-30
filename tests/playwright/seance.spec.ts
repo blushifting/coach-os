@@ -7,7 +7,7 @@ import { runOnboardingMinimal } from './_helpers';
  * Le démarrage passe désormais 100 % par le `PlanDaySheet` du Programme :
  *  - tap sur un jour libre d'aujourd'hui → "Démarrer" → /seance/runner
  *  - cocher / saisir → "Terminer" → bilan
- *  - bouton "Retour programme" → /programme
+ *  - bouton « Retour à l'accueil » → /programme
  */
 
 test.beforeEach(async ({ context }) => {
@@ -36,8 +36,10 @@ test('seance : depuis programme → runner → terminer → bilan → retour', a
   await expect(page.getByTestId('session-runner')).toBeVisible();
   await expect(page.getByTestId('session-progress')).toBeVisible();
 
-  // Au moins 1 exo et 1 set
+  // Tout est replié au départ ; toucher le nom ouvre l'exercice.
   const firstSet = page.getByTestId('set-row-0').first();
+  await expect(firstSet).toBeHidden();
+  await page.getByTestId('btn-name-0').click();
   await expect(firstSet).toBeVisible();
 
   // Conv #16 : pour un fresh user post-onboarding, tous les exos sont en
@@ -61,7 +63,7 @@ test('seance : depuis programme → runner → terminer → bilan → retour', a
   await expect(page.getByTestId('summary-sets')).toBeVisible();
   await expect(page.getByTestId('summary-plafonds')).toBeVisible();
 
-  // Retour programme
+  // Retour à l'accueil
   await page.getByTestId('btn-back-programme').click();
   await expect(page).toHaveURL(/\/programme$/);
 });

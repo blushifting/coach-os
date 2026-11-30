@@ -32,7 +32,7 @@ import { SessionSummary } from './SessionSummary';
  *  - Contenu wrappé dans un `<main>` scrollable (l'AppShell est en
  *    `overflow-hidden`, sans wrapper interne la séance n'était pas
  *    scrollable).
- *  - Header "← Programme" pour pouvoir naviguer vers d'autres onglets sans
+ *  - Header "← Accueil" pour pouvoir naviguer vers d'autres onglets sans
  *    terminer la séance — les coches survivent au démontage (cf. ci-dessous).
  *  - `entries` sortis du `useState` local et stockés dans le store global
  *    (`currentSessionEntries`) : revenir sur la route retrouve l'état exact.
@@ -269,11 +269,11 @@ export default function SeancePage() {
           type="button"
           onClick={() => navigate('/programme')}
           data-testid="btn-back-to-programme"
-          aria-label="Retour au programme (séance en pause)"
+          aria-label="Retour à l'accueil (séance en pause)"
           className="flex h-11 items-center gap-1 rounded-lg px-3 text-sm text-anthracite-200 hover:bg-anthracite-800 hover:text-white"
         >
           <ChevronLeft />
-          Programme
+          Accueil
         </button>
         <span className="ml-auto text-[10px] uppercase tracking-[0.18em] text-sang-400">
           Séance en cours

@@ -29,6 +29,7 @@ import {
   targetFrequencyV2,
 } from '@/engine/volume';
 import { autoGenerateCyclePlanV3 } from '@/engine/cycle_planner';
+import { displayMark, volumeMark } from '@/engine/volume';
 import { EQUIP_FULL } from './_helpers';
 
 // =============================================================================
@@ -269,6 +270,28 @@ describe('Conv #22 — sets_allocator (étape F)', () => {
     // V_min pec inter = 10. On doit y être au moins.
     expect(pecSets).toBeGreaterThanOrEqual(9.5);
   });
+
+  it.each([2, 3, 4, 5])(
+    'préset full body, %i séances : chaque muscle à entretenir atteint son plancher affiché',
+    (sessions_per_week) => {
+      const suggested = ['ischios', 'deltos_lateraux', 'deltos_posterieurs', 'abdos'];
+      const state = makeStateForGoals({
+        sessions_per_week,
+        prios: ['pectoraux', 'dos_largeur', 'quadriceps'],
+        suggested,
+      });
+      const plan = autoGenerateCyclePlanV3(state, catalog, DurationCategory.MEDIUM);
+      for (const muscle of suggested) {
+        const sets = plan.days
+          .flatMap((d) => d.exercises)
+          .reduce(
+            (acc, e) => acc + e.base_sets * (catalog.get(e.exercise_id).muscles[muscle] ?? 0),
+            0,
+          );
+        expect(sets, muscle).toBeGreaterThanOrEqual(displayMark(volumeMark(state, muscle))!);
+      }
+    },
+  );
 
   it('plancher 3 séries / exo, plafond 5 / exo (règle 3-5, Bloc L)', () => {
     const state = makeStateForGoals({
