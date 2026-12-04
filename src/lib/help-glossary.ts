@@ -74,7 +74,11 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
   },
   prDuJour: {
     title: 'Record personnel',
-    body: "Meilleure performance jamais atteinte sur un exercice (combinaison de la charge, des reps et de la Réserve). Une étoile la marque sur les courbes de force à chaque fois que tu bats ta marque précédente.",
+    body:
+      "Tu bats un record quand ta séance sur un exercice dépasse ta meilleure séance passée d'au moins l'équivalent de 2 reps : par exemple, 2 reps de plus à la même charge, ou une charge plus lourde pour autant de reps. " +
+      "Kotsh compare tes séances grâce au Plafond, qui tient compte de la charge, des reps et de ta Réserve : le calcul reste juste même quand la charge change. " +
+      "La première séance d'un exercice n'est jamais un record : il n'y a rien à battre. " +
+      "Une étoile marque chaque record, dans le bilan de séance et sur les courbes de force.",
   },
   adherence: {
     title: 'Assiduité',
