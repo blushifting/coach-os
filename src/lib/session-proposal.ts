@@ -60,6 +60,16 @@ export function isKotshMode(state: Pick<UserState, 'build_mode'>): boolean {
 }
 
 /**
+ * Onboarding terminé : en mode Kotsh, il n'y a pas de programme ; en mode
+ * programme, il faut le sien (sinon on n'a rien à faire tourner).
+ */
+export function hasFinishedOnboarding(
+  state: Pick<UserState, 'build_mode' | 'current_cycle_plan'>,
+): boolean {
+  return isKotshMode(state) || state.current_cycle_plan !== null;
+}
+
+/**
  * Une séance programmée dont on garde les exercices : en mode programme, toute
  * séance qui en a ; en mode Kotsh, seulement une séance ouverte par cette version
  * (sans nom). Les autres ne valent que par leur date : ce sont des jours notés.

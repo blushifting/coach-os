@@ -1,7 +1,7 @@
 /**
- * Carte « Ton programme » du Profil : le mode de
- * construction (à la main ou sur mesure) et chaque séance avec ses exercices et
- * leurs séries. « Modifier » ouvre l'éditeur du cycle en cours.
+ * Carte « Ton programme » du Profil, en mode programme seulement : chaque séance
+ * avec ses exercices et leurs séries. « Modifier » ouvre l'éditeur du cycle en
+ * cours.
  */
 
 import { Button } from '@/components/Button';
@@ -14,7 +14,6 @@ import type { GymBrand } from '@/engine/models';
 
 interface ProgrammeCardProps {
   readonly plan: WeeklyTemplate | null;
-  readonly buildMode: 'auto' | 'manual';
   readonly sessionsPerWeek: number;
   readonly catalog: Catalog | null;
   readonly brand: GymBrand | undefined;
@@ -24,7 +23,6 @@ interface ProgrammeCardProps {
 
 export function ProgrammeCard({
   plan,
-  buildMode,
   sessionsPerWeek,
   catalog,
   brand,
@@ -46,9 +44,6 @@ export function ProgrammeCard({
         </Button>
       </div>
       <div className="mb-3 flex items-center gap-2" data-testid="profil-programme-summary">
-        <span className="rounded-full border border-anthracite-600 px-2 py-0.5 text-[10px] uppercase tracking-wide text-anthracite-300">
-          {buildMode === 'manual' ? 'À la main' : 'Sur mesure'}
-        </span>
         <span className="text-xs tabular-nums text-anthracite-400">
           {sessionsPerWeek} séance{sessionsPerWeek > 1 ? 's' : ''} par semaine
         </span>

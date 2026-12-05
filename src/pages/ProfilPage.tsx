@@ -1,16 +1,14 @@
 /**
- * Onglet Profil.
- *
- * Quatre sections empilées :
- *   1. **Identité** — poids et marque des machines (sheet).
- *   2. **Priorités & programme** — ouvre l'onboarding partiel (Step2→5)
- *      qui refait priorités + équilibre + programme + aperçu, puis termine
- *      prématurément le cycle en cours et démarre un nouveau cycle.
- *   3. **Aide** — tutos prise en main + glossaire 15 termes (sheet).
- *   4. **Données** — boutons Exporter / Importer / Réinitialiser.
+ * Onglet Profil, de haut en bas :
+ *   1. **Compte**, avec le poids et la marque des machines (feuille « Modifier »).
+ *   2. **Tes muscles** — « Modifier » relance l'onboarding sans le poids, qui
+ *      démarre un nouveau cycle.
+ *   3. **Tes séances** — le mode (Kotsh compose, ou programme construit) ;
+ *      « Changer » ouvre le même parcours sur la carte de départ.
+ *   4. **Ton programme**, en mode programme seulement.
+ *   5. **Aide**, puis **Données** (exporter, importer, réinitialiser).
  *
  * Toute mutation passe par `useEngine` (jamais d'écriture directe au store).
- * Le bouton Réinitialiser efface la DB et redirige vers `/onboarding`.
  */
 
 import { useRef, useState } from 'react';
@@ -34,6 +32,7 @@ import { useDemoMode } from '@/store/selectors';
 import { AideSheet } from './profil/AideSheet';
 import { CompteSection } from './profil/CompteSection';
 import { EditProfileSheet } from './profil/EditProfileSheet';
+import { MODE_LABEL } from './onboarding/ModeCards';
 import { MusclesCard } from './profil/MusclesCard';
 import { ProgrammeCard } from './profil/ProgrammeCard';
 
@@ -61,17 +60,10 @@ export default function ProfilPage() {
   }
 
   const goalsDraft = goalsDraftFromState(userState);
+  const buildMode = userState.build_mode ?? 'auto';
 
-  // Édition Identité = save direct, jamais de reset cycle. Les
-  // champs vraiment impactants (sessions/sem, programme guidé, priorités
-  // musculaires) ne vivent plus dans cette sheet : ils se modifient via
-  // "Modifier priorités & programme" qui lance l'onboarding partiel.
   async function onSaveProfile(p: Profile) {
     await updateProfile(p);
-  }
-
-  function openPrioritesProgramme() {
-    navigate('/onboarding?restart=1');
   }
 
   async function handleExport() {
@@ -161,18 +153,25 @@ export default function ProfilPage() {
           </p>
         </Card>
       )}
-      {/* Le compte n'est plus une option de sauvegarde parmi
-          d'autres réglages : c'est qui tu es dans l'app. Il ouvre donc le
-          Profil, en carte compacte. */}
       <CompteSection
         onLocalWipe={handleLocalWipe}
         onRestored={() => navigate('/programme')}
         disabled={busy !== null || demoActive}
-      />
-
-      <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-sm font-semibold text-white">Identité</span>
+      >
+        <div className="flex items-center justify-between gap-3">
+          <dl
+            className="grid flex-1 grid-cols-2 gap-3 text-sm"
+            data-testid="profil-identity-summary"
+          >
+            <div>
+              <dt className="text-xs text-anthracite-300">Poids</dt>
+              <dd className="tabular-nums text-white">{userState.profile.bodyweight_kg} kg</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-anthracite-300">Marque des machines</dt>
+              <dd className="text-white">{gymBrandLabel(userState.profile.gym_brand)}</dd>
+            </div>
+          </dl>
           <Button
             variant="ghost"
             size="sm"
@@ -183,46 +182,45 @@ export default function ProfilPage() {
             Modifier
           </Button>
         </div>
-        <dl
-          className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm"
-          data-testid="profil-identity-summary"
-        >
-          <SummaryRow
-            label="Poids"
-            value={`${userState.profile.bodyweight_kg} kg`}
-          />
-          {/* Marque des machines : affichée en clair, modifiable
-              via le bouton "Modifier" en haut de la Card. */}
-          <SummaryRow
-            label="Marque machines"
-            value={gymBrandLabel(userState.profile.gym_brand)}
-          />
-          {/* Niveau et équipement retirés de l'identité (auto-
-              calibration cycle / révélés par les choix d'exos). Conv #20 —
-              Séances/sem gérées via "Priorités & programme". */}
-        </dl>
+      </CompteSection>
+
+      <MusclesCard
+        develop={goalsDraft.develop}
+        maintain={goalsDraft.maintenance}
+        onEdit={() => navigate('/onboarding?restart=1')}
+        editDisabled={demoActive}
+      />
+
+      <Card>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-white">Tes séances</div>
+            <div className="text-xs text-anthracite-300" data-testid="profil-mode">
+              {MODE_LABEL[buildMode]}
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate('/onboarding?restart=1&etape=depart')}
+            disabled={demoActive}
+            data-testid="profil-change-mode"
+          >
+            Changer
+          </Button>
+        </div>
       </Card>
 
-      {/* « Modifier » relance l'onboarding partiel (priorités, rythme,
-          programme) et démarre un nouveau cycle, annoncé à la fin du parcours. */}
-      <MusclesCard
-        develop={goalsDraft.priorities}
-        maintain={goalsDraft.maintenance}
-        onEdit={openPrioritesProgramme}
-        editDisabled={demoActive}
-      />
-
-      {/* Édition des exos du cycle EN COURS, séparée des
-          objectifs : ne touche que les exercices, garde la progression. */}
-      <ProgrammeCard
-        plan={userState.current_cycle_plan}
-        buildMode={userState.build_mode ?? 'auto'}
-        sessionsPerWeek={userState.profile.sessions_per_week}
-        catalog={catalog}
-        brand={userState.profile.gym_brand}
-        onEdit={() => navigate('/programme/modifier')}
-        editDisabled={demoActive}
-      />
+      {buildMode === 'manual' && (
+        <ProgrammeCard
+          plan={userState.current_cycle_plan}
+          sessionsPerWeek={userState.profile.sessions_per_week}
+          catalog={catalog}
+          brand={userState.profile.gym_brand}
+          onEdit={() => navigate('/programme/modifier')}
+          editDisabled={demoActive}
+        />
+      )}
 
       {/* Card "Aide / Ouvrir" peu ergonomique → gros bouton
           secondary size=lg directement cliquable. La description courte reste
@@ -331,17 +329,3 @@ export default function ProfilPage() {
   );
 }
 
-interface SummaryRowProps {
-  readonly label: string;
-  readonly value: string;
-  readonly wide?: boolean;
-}
-
-function SummaryRow({ label, value, wide = false }: SummaryRowProps) {
-  return (
-    <div className={wide ? 'col-span-2 flex justify-between' : 'flex justify-between'}>
-      <dt className="text-anthracite-300">{label}</dt>
-      <dd className="text-right font-medium text-white">{value}</dd>
-    </div>
-  );
-}

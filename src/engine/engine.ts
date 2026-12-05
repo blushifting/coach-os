@@ -53,7 +53,7 @@ export function startUser(
   const muscleGoals = options.muscleGoals ?? null;
 
   const state = makeUserState(profile);
-  state.volume_min = initialGrowthThresholds(profile);
+  state.volume_min = initialGrowthThresholds();
 
   if (muscleGoals && Object.keys(muscleGoals).length > 0) {
     state.muscle_goals = { ...muscleGoals };

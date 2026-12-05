@@ -13,10 +13,9 @@ import type { StoredMuscleGoal } from './intentions';
 // =============================================================================
 
 /**
- * @deprecated Conv #22 — Le niveau (Débutant/Inter/Avancé) est retiré du
- * nouveau modèle de programmation. L'enum est conservé pour rétrocompat
- * des UserStates persistés et tests legacy. Seul `initialGrowthThresholds` le
- * lit encore, et plus aucun écran ne le demande (INTERMEDIAIRE par défaut).
+ * Ancien niveau, plus lu par l'app : les repères sont ceux de l'intermédiaire
+ * pour tous. Toujours écrit (INTERMEDIAIRE) parce que la 2.5.6 l'exige à la
+ * lecture des données.
  */
 export enum Level {
   DEBUTANT = 'debutant',
@@ -291,7 +290,7 @@ export function exerciseSynergistes(ex: Exercise): string[] {
 // =============================================================================
 
 export interface Profile {
-  /** @deprecated Conv #22 — non lu par le nouveau path, conservé pour rétrocompat. */
+  /** Plus lu ; toujours INTERMEDIAIRE (voir `Level`). */
   level: Level;
   /** 2..6 */
   sessions_per_week: number;
@@ -322,7 +321,8 @@ export interface Profile {
 }
 
 export interface ProfileInput {
-  level: Level;
+  /** Ignoré : le profil porte toujours INTERMEDIAIRE (voir `Level`). */
+  level?: Level;
   sessions_per_week: number;
   bodyweight_kg: number;
   available_equip?: Set<string> | Iterable<string>;
@@ -340,7 +340,7 @@ export function makeProfile(input: ProfileInput): Profile {
     throw new Error('Poids du corps doit être > 0');
   }
   const profile: Profile = {
-    level: input.level,
+    level: Level.INTERMEDIAIRE,
     sessions_per_week: input.sessions_per_week,
     bodyweight_kg: input.bodyweight_kg,
     available_equip: new Set(input.available_equip ?? []),

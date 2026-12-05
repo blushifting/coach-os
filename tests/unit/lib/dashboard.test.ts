@@ -358,9 +358,12 @@ describe('isCycleFinished', () => {
   const dansLeCycle = new Date(2026, 4, 10); // 2026-05-10
   const apresLaFin = new Date(2026, 5, 8); // 2026-06-08 > 2026-06-07
 
-  it('faux si plan null', () => {
+  it('sans programme (mode Kotsh) : seulement par la date, une fois le cycle démarré', () => {
     const state = makeState();
     expect(isCycleFinished(state, [], cycles, apresLaFin)).toBe(false);
+    const fbs = [makeFeedback('2026-05-05', 1, 1)];
+    expect(isCycleFinished(state, fbs, cycles, dansLeCycle)).toBe(false);
+    expect(isCycleFinished(state, fbs, cycles, apresLaFin)).toBe(true);
   });
 
   // Porte 1 — travail : toutes les séances faites, même avant la fin de date.

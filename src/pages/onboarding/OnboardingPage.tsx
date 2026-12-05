@@ -1,858 +1,424 @@
 /**
- * Orchestrateur du wizard d'onboarding (refonte Conv #28).
+ * Le parcours d'onboarding, une information par carte :
  *
- * Flow unifié 4 étapes pour les deux modes :
- *   1. Profil (poids, marque des machines)
- *   2. Muscles + objectif par muscle (pinceau) — l'ancienne étape Équilibre
- *      R1-R4 est remplacée par une popin au passage à l'étape suivante :
- *      « Ajouter ces muscles » (défaut) / « Continuer sans » (refusable).
- *   3. Programme (nb séances + durée max + préférence équipement + mode de
- *      construction : « Sur-mesure » ou « À la main », Bloc O)
- *   4. Récap : sur-mesure = squelette V2 auto-fill (swap via VariantPickerSheet) ;
- *      à la main = grille vide remplie par l'user, guidé par les jauges de volume.
+ *   poids → muscles à développer → muscles à entretenir (ou, avec la sélection
+ *   par défaut, la carte qui la montre) → carte de départ (le principe) →
+ *     - « Choisir mes exercices » : un écran par muscle, fin ;
+ *     - « Je préfère construire mon programme moi-même » (discret) : nombre de
+ *       séances, construction.
  *
- * En mode `restart`, on saute Step1 (3 étapes affichées dans le stepper).
- *
- * Stepper numéroté à étapes nommées.
+ * Nouveau passage (`?restart=1`, depuis le Profil ou le bilan de cycle) : même
+ * parcours sans le poids, à partir des choix actuels ; il démarre un nouveau
+ * cycle. `&etape=depart` l'ouvre directement sur la carte de départ (changer de
+ * mode). Les écrans d'exercices ne concernent alors que les muscles sans aucun
+ * favori (ceux qu'on vient d'ajouter, le plus souvent).
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button } from '@/components/Button';
-import { ChevronLeft, ChevronRight } from '@/components/icons';
+import { Dialog } from '@/components/Dialog';
+import { WeightDial, WeightNumber } from '@/components/WeightDial';
+import { EXERCISE_CHOICES } from '@/data/exercise-choices';
 import { startUser as engineStartUser } from '@/engine/engine';
 import { SuggestedAction, makePlannedExercise } from '@/engine/models';
+import type { Muscle, UserState, WeeklyTemplate } from '@/engine/models';
+import { initialGrowthThresholds } from '@/engine/volume';
 import {
-  addFavoriteForPattern,
   bootstrap,
   endOfCycle,
-  generateInitialCyclePlan,
-  generateInitialCyclePlanFromSkeleton,
   setCurrentCyclePlan,
+  setFavoriteExercises,
   startUser,
   updateProfile,
 } from '@/hooks/useEngine';
+import { requestBackup } from '@/lib/backup';
+import { buildEmptyManualPlan } from '@/lib/manual-plan';
+import { estimateStartingWeek } from '@/lib/onboarding-estimate';
 import {
-  PRESET_DEFAULT_MAINTENANCE,
-  PRESET_DEFAULT_PRIORITIES,
-  balanceKeyOf,
   buildMuscleGoals,
   buildProfile,
-  computeBalanceSuggestions,
+  chosenFor,
   draftFromUserState,
+  exerciseScreenMuscles,
+  favoritesAfterChoices,
   isEmptySelection,
   makeInitialDraft,
+  PRESET_DEFAULT_DEVELOP,
+  PRESET_DEFAULT_MAINTENANCE,
   type OnboardingDraft,
 } from '@/lib/onboarding-state';
-import { buildEmptyManualPlan } from '@/lib/manual-plan';
-import {
-  applyChosenVariantsToSkeleton,
-  autoFillSkeletonDefaults,
-  buildOnboardingSkeleton,
-  chosenVariantsFromSkeleton,
-  isSkeletonFullyFilled,
-} from '@/lib/skeleton-onboarding';
 import { useCoachOsStore } from '@/store';
-import { requestBackup } from '@/lib/backup';
-import type { MuscleGoal, UserState, WeeklyTemplate } from '@/engine/models';
-import { explainSuggestion, muscleLabel } from '@/lib/balance-reasons';
-import { Step1Profile } from './Step1Profile';
-import { Step2Muscles } from './Step2Muscles';
-import { Step4Program } from './Step4Program';
-import { Step5Preview } from './Step5Preview';
+import { EndCard } from './EndCard';
+import { ExerciseChoiceCard, StartCard } from './ExerciseCards';
+import { SessionsCard } from './ModeCards';
+import { DevelopCard, MaintainCard, PresetCard } from './MuscleCards';
+import { CardTitle, OnboardingFrame } from './OnboardingFrame';
+import { ProgramBuilder } from './ProgramBuilder';
 
-const LAST_STEP = 4;
+type Step =
+  | 'weight'
+  | 'develop'
+  | 'maintain'
+  | 'preset'
+  | 'start'
+  | `muscle:${Muscle}`
+  | 'end'
+  | 'sessions'
+  | 'builder';
 
-/** Étapes nommées du stepper. Index = step - 1. */
-const STEP_LABELS = ['Profil', 'Muscles', 'Programme', 'Séances'] as const;
+/** Le temps de voir l'exercice par défaut se cocher avant de passer au muscle suivant. */
+const DEFAULT_PICK_MS = 550;
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
   const catalog = useCoachOsStore((s) => s.catalog);
   const userState = useCoachOsStore((s) => s.userState);
   const [search] = useSearchParams();
-  const isRestart = search.get('restart') === '1' && userState !== null;
+  // Figé à l'ouverture : la fin du parcours modifie `userState`.
+  const [start] = useState<UserState | null>(() =>
+    search.get('restart') === '1' ? userState : null,
+  );
+  const isRestart = start !== null;
 
   const [draft, setDraft] = useState<OnboardingDraft>(() =>
-    isRestart && userState !== null
-      ? draftFromUserState(userState)
-      : makeInitialDraft(),
+    start !== null ? draftFromUserState(start) : makeInitialDraft(),
   );
+  const previousFavorites = useMemo(() => start?.favorite_exercise_ids ?? [], [start]);
+  // Muscles à entretenir d'avant la sélection par défaut, tant qu'elle est en place
+  // (`null` sinon). Sa carte remplace alors celle des muscles à entretenir ; si
+  // l'on retouche ensuite les muscles à développer, on la quitte et les muscles à
+  // entretenir redeviennent ceux d'avant, sans ceux du préset.
+  const [maintenanceBeforePreset, setMaintenanceBeforePreset] =
+    useState<ReadonlySet<string> | null>(null);
+  const presetApplied = maintenanceBeforePreset !== null;
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(previousFavorites));
+  const [plan, setPlan] = useState<WeeklyTemplate | null>(null);
 
-  const initialStep = isRestart ? 2 : 1;
-  // Plus de programmes tout faits : le mode est soit « sur-mesure »
-  // (auto, le moteur remplit) soit « à la main » (manual, grille vide).
-  const isManual = draft.buildMode === 'manual';
-
-  const [step, setStep] = useState<number>(initialStep);
+  const [step, setStep] = useState<Step>(() =>
+    start === null ? 'weight' : search.get('etape') === 'depart' ? 'start' : 'develop',
+  );
+  const [direction, setDirection] = useState<'right' | 'left'>('right');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
-  // Snapshot éditable du récap (swaps + ajouts/retraits +
-  // renommages). Réinitialisé dès que le template régénère (changement d'inputs
-  // / retour en arrière). Source unique de vérité : ce qu'on affiche = ce qu'on
-  // persiste au finalize.
-  const [edited, setEdited] = useState<WeeklyTemplate | null>(null);
-  const baseTemplateRef = useRef<WeeklyTemplate | null>(null);
-  // Popin d'équilibre R1-R4 au « Suivant » de l'étape 2.
-  // `balancePopin` = suggestions affichées ; `declinedBalanceKey` mémorise la
-  // sélection pour laquelle l'user a refusé (pas de re-popin tant qu'elle ne
-  // change pas).
-  const [balancePopin, setBalancePopin] = useState<readonly MuscleGoal[] | null>(
-    null,
-  );
-  const [declinedBalanceKey, setDeclinedBalanceKey] = useState<string | null>(
-    null,
-  );
+  const pickingDefault = useRef(false);
 
   useEffect(() => {
     void bootstrap();
   }, []);
 
-  const mainRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (mainRef.current !== null) mainRef.current.scrollTop = 0;
-  }, [step]);
+  const auto = draft.buildMode === 'auto';
 
-  // Squelette + chosenVariants auto-fillés au passage en
-  // Step5 (récap) en mode custom. Le récap montre directement le résultat ;
-  // l'user modifie via VariantPickerSheet du Step5Preview.
-  const skeletonResult = useMemo(() => {
-    if (isManual || catalog === null) return null;
-    if (step < LAST_STEP) return null;
-    try {
-      const profile = buildProfile(draft);
-      const muscleGoals = buildMuscleGoals(draft);
-      return buildOnboardingSkeleton(
-        profile,
-        muscleGoals,
-        draft.durationCategory,
-        catalog,
-      );
-    } catch {
-      return null;
-    }
-  }, [isManual, catalog, step, draft]);
-
-  const skeleton = skeletonResult?.skeleton ?? null;
-  const tmpState = skeletonResult?.tmpState ?? null;
-
-  // État temporaire (repères de volume) pour les barres du récap, dans les
-  // deux modes. Calculé seulement à cette étape.
-  const gaugeState = useMemo<UserState | null>(() => {
-    if (catalog === null || step < LAST_STEP) return null;
-    try {
-      const profile = buildProfile(draft);
-      const muscleGoals = buildMuscleGoals(draft);
-      return engineStartUser(profile, catalog, { muscleGoals });
-    } catch {
-      return null;
-    }
-  }, [catalog, step, draft]);
-
-  // Auto-fill du squelette dès qu'on a un skeleton + catalog.
-  // Utilise la préférence équipement du draft pour orienter le 1er pick.
-  useEffect(() => {
-    if (skeleton === null || catalog === null) return;
-    if (Object.keys(draft.chosenVariantsPerCell).length > 0) return;
-    const seeded = autoFillSkeletonDefaults(
-      skeleton,
-      catalog,
-      userState?.favorite_exercise_per_pattern ?? {},
-      draft.equipmentPreference,
-    );
-    const filled = chosenVariantsFromSkeleton(seeded);
-    if (Object.keys(filled).length > 0) {
-      setDraft((d) => ({ ...d, chosenVariantsPerCell: filled }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [skeleton, catalog]);
-
-  const preview = useMemo(() => {
-    if (catalog === null) {
-      return { template: null, blocking: [] as readonly string[] };
-    }
-    if (step < LAST_STEP) {
-      return { template: null, blocking: [] as readonly string[] };
-    }
-    // Mode « à la main » : grille vide, l'user remplit au récap.
-    if (isManual) {
-      return {
-        template: buildEmptyManualPlan(draft.sessionsPerWeek),
-        blocking: [] as readonly string[],
-      };
-    }
-    // Sur-mesure : squelette custom auto-fillé (l'user swap via VariantPicker).
-    if (skeleton === null || tmpState === null) {
-      return { template: null, blocking: ['Squelette indisponible'] };
-    }
-    const filled = applyChosenVariantsToSkeleton(
-      skeleton,
-      draft.chosenVariantsPerCell,
-    );
-    if (!isSkeletonFullyFilled(filled)) {
-      // Auto-fill silencieux si jamais quelques cases sont vides
-      // (cas pathologique : changement de prios en arrière puis retour).
-      const seeded = autoFillSkeletonDefaults(
-        filled,
-        catalog,
-        userState?.favorite_exercise_per_pattern ?? {},
-        draft.equipmentPreference,
-      );
-      try {
-        const template = generateCyclePlanV3(seeded, tmpState, catalog);
-        return { template, blocking: [] };
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : 'Impossible de générer l\'aperçu.';
-        return { template: null, blocking: [msg] };
-      }
-    }
-    try {
-      const template = generateCyclePlanV3(filled, tmpState, catalog);
-      return { template, blocking: [] };
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Impossible de générer l\'aperçu.';
-      return { template: null, blocking: [msg] };
-    }
-  }, [step, isManual, skeleton, tmpState, draft, catalog, userState]);
-
-  // Synchronise le snapshot éditable avec le template
-  // régénéré : à chaque nouvelle identité de `preview.template` (régénération
-  // ou passage step<4 → null), on repart d'une copie fraîche (édits abandonnés).
-  useEffect(() => {
-    if (preview.template !== baseTemplateRef.current) {
-      baseTemplateRef.current = preview.template;
-      setEdited(preview.template !== null ? structuredClone(preview.template) : null);
-    }
-  }, [preview.template]);
-
-  /** Applique une mutation à un jour du snapshot éditable (clone immuable). */
-  function editDay(dayIndex: number, fn: (day: WeeklyTemplate['days'][number]) => void) {
-    setEdited((prev) => {
-      if (prev === null) return prev;
-      const next = structuredClone(prev);
-      const day = next.days[dayIndex];
-      if (day !== undefined) fn(day);
-      return next;
-    });
-  }
-
-  // Invalide chosenVariantsPerCell dès que la grille du
-  // squelette change (prios, accepted suggestions, sessions, durée,
-  // préférence équipement).
-  const inputsKey = useMemo(
+  // Écrans d'exercices : décidés d'après les favoris du départ, pas ceux qu'on
+  // coche en route (sinon l'écran d'un muscle disparaîtrait dès qu'on y choisit).
+  const screenMuscles = useMemo(
     () =>
-      JSON.stringify({
-        prios: draft.priorities.map((p) => p.muscle),
-        maintenance: [...draft.maintenance].sort(),
-        sessions: draft.sessionsPerWeek,
-        duration: draft.durationCategory,
-        equipPref: draft.equipmentPreference,
-      }),
-    [
-      draft.priorities,
-      draft.maintenance,
-      draft.sessionsPerWeek,
-      draft.durationCategory,
-      draft.equipmentPreference,
-    ],
+      catalog === null ? [] : exerciseScreenMuscles(draft, new Set(previousFavorites), catalog),
+    [catalog, draft, previousFavorites],
   );
-  const prevInputsKey = useRef(inputsKey);
-  useEffect(() => {
-    if (prevInputsKey.current !== inputsKey) {
-      prevInputsKey.current = inputsKey;
-      if (Object.keys(draft.chosenVariantsPerCell).length > 0) {
-        setDraft((d) => ({ ...d, chosenVariantsPerCell: {} }));
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inputsKey]);
+  const screenSteps = useMemo(() => screenMuscles.map((m): Step => `muscle:${m}`), [screenMuscles]);
 
-  const canAdvanceFromStep2 = !isEmptySelection(draft);
+  const steps = useMemo<Step[]>(
+    () => [
+      ...(isRestart ? [] : (['weight'] as Step[])),
+      'develop',
+      presetApplied ? 'preset' : 'maintain',
+      'start',
+      ...(auto ? [...screenSteps, 'end' as Step] : (['sessions', 'builder'] as Step[])),
+    ],
+    [isRestart, presetApplied, auto, screenSteps],
+  );
+  const index = Math.max(0, steps.indexOf(step));
+  const isLast = index === steps.length - 1;
+
+  const profile = useMemo(() => buildProfile(draft, start?.profile ?? null), [draft, start]);
+  const favorites = useMemo(
+    () => (catalog === null ? [] : favoritesAfterChoices(draft, previousFavorites, chosen, catalog)),
+    [catalog, draft, previousFavorites, chosen],
+  );
+
+  const estimate = useMemo(() => {
+    if (catalog === null || step !== 'end') return null;
+    return estimateStartingWeek(
+      {
+        muscle_goals: buildMuscleGoals(draft),
+        volume_min: initialGrowthThresholds(),
+        favorite_exercise_ids: favorites,
+      },
+      catalog,
+    );
+  }, [catalog, step, draft, favorites]);
+
+  // Repères de la semaine, pour les barres de la construction.
+  const gaugeState = useMemo<UserState | null>(() => {
+    if (catalog === null || step !== 'builder') return null;
+    return engineStartUser(profile, catalog, { muscleGoals: buildMuscleGoals(draft) });
+  }, [catalog, step, profile, draft]);
+
+  // Programme à construire : des séances vides, autant que demandé.
+  useEffect(() => {
+    if (step === 'builder' && (plan === null || plan.days.length !== draft.sessionsPerWeek)) {
+      setPlan(buildEmptyManualPlan(draft.sessionsPerWeek));
+    }
+  }, [step, plan, draft.sessionsPerWeek]);
 
   function patchDraft(patch: Partial<OnboardingDraft>) {
-    setDraft((prev) => ({ ...prev, ...patch }));
-  }
-
-  function goPrev() {
     setError(null);
-    if (step === initialStep) return;
-    setStep((s) => s - 1);
+    setDraft((d) => ({ ...d, ...patch }));
   }
 
-  // Clé de la sélection muscles courante — sert à ne pas re-proposer la
-  // popin d'équilibre tant que l'user n'a rien changé après un refus.
-  const balanceKey = useMemo(
-    () => balanceKeyOf(draft.priorities, draft.maintenance),
-    [draft.priorities, draft.maintenance],
-  );
+  function goTo(next: Step, dir: 'right' | 'left') {
+    setError(null);
+    setDirection(dir);
+    setStep(next);
+  }
+
+  function goBack() {
+    const prev = steps[index - 1];
+    if (prev !== undefined) goTo(prev, 'left');
+  }
 
   function goNext() {
-    setError(null);
-    if (step === 2 && !canAdvanceFromStep2) {
-      setError(
-        'Choisis au moins un muscle à développer, ou utilise la sélection par défaut.',
-      );
+    if (step === 'start') {
+      // Le chemin principal : Kotsh compose les séances.
+      patchDraft({ buildMode: 'auto' });
+      goTo(screenSteps[0] ?? 'end', 'right');
       return;
     }
-    // Popin d'équilibre : si R1-R4 détecte des trous et que
-    // l'user n'a pas déjà refusé pour cette sélection exacte, on propose
-    // d'ajouter les muscles manquants en maintien avant d'avancer.
-    if (step === 2 && declinedBalanceKey !== balanceKey) {
-      const suggestions = computeBalanceSuggestions(
-        draft.priorities,
-        draft.maintenance,
-      );
-      if (suggestions.length > 0) {
-        setBalancePopin(suggestions);
+    if ((step === 'develop' || step === 'maintain') && isEmptySelection(draft)) {
+      setError('Choisis au moins un muscle à développer, ou utilise la sélection par défaut.');
+      return;
+    }
+    if (step.startsWith('muscle:')) {
+      if (pickingDefault.current) return;
+      const muscle = step.slice('muscle:'.length) as Muscle;
+      const first = EXERCISE_CHOICES[muscle][0];
+      // Rien de coché : l'exercice par défaut se coche sous les yeux, puis on passe.
+      if (catalog !== null && first !== undefined && chosenFor(muscle, chosen, catalog).length === 0) {
+        setChosen((c) => new Set([...c, first]));
+        pickingDefault.current = true;
+        window.setTimeout(() => {
+          pickingDefault.current = false;
+          advance();
+        }, DEFAULT_PICK_MS);
         return;
       }
+    }
+    if (isLast) {
+      void finalize();
+      return;
     }
     advance();
   }
 
   function advance() {
-    // Le snapshot éditable est (ré)initialisé par l'effet de sync dès
-    // que `preview.template` change (passage en step 4), pas besoin de le vider ici.
-    if (step >= LAST_STEP) return;
-    setStep((s) => s + 1);
+    const next = steps[index + 1];
+    if (next !== undefined) goTo(next, 'right');
   }
 
-  function acceptBalanceSuggestions() {
-    if (balancePopin === null) return;
-    const maintenance = new Set(draft.maintenance);
-    for (const sg of balancePopin) maintenance.add(sg.muscle);
-    setDraft((d) => ({ ...d, maintenance }));
-    setBalancePopin(null);
-    advance();
-  }
-
-  function declineBalanceSuggestions() {
-    setDeclinedBalanceKey(balanceKey);
-    setBalancePopin(null);
-    advance();
-  }
-
-  function handleCancelRestart() {
-    if (!isRestart) return;
-    setConfirmCancel(true);
-  }
-  function confirmCancelRestart() {
-    setConfirmCancel(false);
-    navigate('/profil', { replace: true });
+  function toggleChoice(id: string) {
+    setChosen((c) => {
+      const n = new Set(c);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
   }
 
   async function finalize() {
-    setError(null);
     if (isEmptySelection(draft)) {
-      setError('Sélectionne au moins un muscle.');
-      setStep(2);
+      goTo('develop', 'left');
+      setError('Choisis au moins un muscle à développer.');
       return;
     }
+    setError(null);
     setSubmitting(true);
     try {
-      const profile = buildProfile(draft);
       const muscleGoals = buildMuscleGoals(draft);
-
-      if (isRestart && userState !== null) {
+      const manualPlan = auto ? null : (plan ?? buildEmptyManualPlan(draft.sessionsPerWeek));
+      if (isRestart) {
         await updateProfile(profile);
-        // Le changement éventuel de mode (sur-mesure ↔ programme libre) est porté
-        // par `nextBuildMode` ; l'action reste « ajuster les objectifs ».
         await endOfCycle({
           action: SuggestedAction.AJUSTER_OBJECTIFS,
           nextBuildMode: draft.buildMode,
           newMuscleGoals: muscleGoals,
         });
-        if (isManual) {
-          // Plan vide rempli au récap → on pose `edited` directement.
-          await setCurrentCyclePlan(
-            edited ?? buildEmptyManualPlan(draft.sessionsPerWeek),
-          );
-        } else if (skeleton !== null) {
-          const filled = applyChosenVariantsToSkeleton(
-            skeleton,
-            draft.chosenVariantsPerCell,
-          );
-          const fullyFilled = isSkeletonFullyFilled(filled)
-            ? filled
-            : autoFillSkeletonDefaults(
-                filled,
-                catalog!,
-                userState.favorite_exercise_per_pattern ?? {},
-                draft.equipmentPreference,
-              );
-          const sCurrent = useCoachOsStore.getState().userState;
-          if (sCurrent !== null) {
-            sCurrent.current_cycle_plan = null;
-            useCoachOsStore.setState({ userState: sCurrent });
-            await generateInitialCyclePlanFromSkeleton(fullyFilled);
-          }
-          await persistFavoritesFromSkeleton(fullyFilled);
-          if (edited !== null) {
-            await setCurrentCyclePlan(edited);
-          }
-        } else if (edited !== null) {
-          await setCurrentCyclePlan(edited);
-        }
-        finishOnboarding();
-        return;
-      }
-
-      await startUser({
-        profile,
-        muscleGoals,
-        buildMode: draft.buildMode,
-      });
-      if (isManual) {
-        // Plan vide rempli au récap → on pose `edited` directement.
-        await setCurrentCyclePlan(
-          edited ?? buildEmptyManualPlan(draft.sessionsPerWeek),
-        );
-      } else if (skeleton !== null) {
-        const filled = applyChosenVariantsToSkeleton(
-          skeleton,
-          draft.chosenVariantsPerCell,
-        );
-        const fullyFilled = isSkeletonFullyFilled(filled)
-          ? filled
-          : autoFillSkeletonDefaults(
-              filled,
-              catalog!,
-              {},
-              draft.equipmentPreference,
-            );
-        await generateInitialCyclePlanFromSkeleton(fullyFilled);
-        await persistFavoritesFromSkeleton(fullyFilled);
-        if (edited !== null) {
-          await setCurrentCyclePlan(edited);
-        }
       } else {
-        await generateInitialCyclePlan();
-        if (edited !== null) {
-          await setCurrentCyclePlan(edited);
-        }
+        await startUser({ profile, muscleGoals, buildMode: draft.buildMode });
       }
-      finishOnboarding();
+      if (manualPlan !== null) await setCurrentCyclePlan(manualPlan);
+      if (auto) await setFavoriteExercises(favorites);
+      // Un des moments qui comptent : on demande une sauvegarde en ligne (sans
+      // effet s'il n'y a pas de compte lié).
+      requestBackup();
+      navigate('/programme', { replace: true });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Quelque chose s\'est mal passé. Réessaie.';
-      setError(msg);
+      setError(e instanceof Error ? e.message : "Quelque chose s'est mal passé. Réessaie.");
       setSubmitting(false);
     }
   }
 
-  /**
-   * Le programme vient d'être créé et persisté : c'est un des
-   * « moments qui comptent », on demande une sauvegarde cloud (inerte s'il n'y
-   * a pas de compte lié — le drapeau restera posé jusqu'à la connexion).
-   *
-   * La proposition de compte, elle, vit sur `WelcomeScreen`, avant
-   * l'onboarding : ici, une redirection pleine page vers Google serait un
-   * détour au pire moment.
-   */
-  function finishOnboarding() {
-    requestBackup();
-    navigate('/programme', { replace: true });
-  }
+  const finishLabel = submitting
+    ? isRestart
+      ? 'Redémarrage…'
+      : 'Création…'
+    : isRestart
+      ? 'Démarrer le nouveau cycle'
+      : auto
+        ? "Aller à l'accueil"
+        : 'Démarrer mon programme';
 
-  async function persistFavoritesFromSkeleton(
-    sk: ReturnType<typeof applyChosenVariantsToSkeleton>,
-  ) {
-    if (catalog === null) return;
-    const seen = new Set<string>();
-    for (const day of sk.days) {
-      for (const cell of day.cells) {
-        if (cell.chosen_exercise_id === null) continue;
-        if (seen.has(cell.pattern)) continue;
-        seen.add(cell.pattern);
-        try {
-          await addFavoriteForPattern(cell.pattern, cell.chosen_exercise_id);
-        } catch {
-          /* best-effort */
+  let button = 'Suivant';
+  let content: React.ReactNode = null;
+  if (step === 'weight') {
+    content = (
+      <div className="flex min-h-full flex-col p-5">
+        <CardTitle help="Pour estimer tes charges de départ.">Ton poids</CardTitle>
+        <div className="flex flex-1 flex-col justify-center gap-8 py-6">
+          <WeightNumber value={draft.bodyweightKg} onChange={(v) => patchDraft({ bodyweightKg: v })} />
+          <WeightDial value={draft.bodyweightKg} onChange={(v) => patchDraft({ bodyweightKg: v })} />
+        </div>
+      </div>
+    );
+  } else if (step === 'develop') {
+    content = (
+      <DevelopCard
+        draft={draft}
+        onChange={(patch) => {
+          if (maintenanceBeforePreset !== null) {
+            const develop = patch.develop ?? draft.develop;
+            patchDraft({
+              ...patch,
+              maintenance: new Set([...maintenanceBeforePreset].filter((m) => !develop.has(m))),
+            });
+            setMaintenanceBeforePreset(null);
+          } else {
+            patchDraft(patch);
+          }
+        }}
+        onPreset={() => {
+          setMaintenanceBeforePreset((before) => before ?? draft.maintenance);
+          patchDraft({
+            develop: new Set(PRESET_DEFAULT_DEVELOP),
+            maintenance: new Set(PRESET_DEFAULT_MAINTENANCE),
+          });
+          goTo('preset', 'right');
+        }}
+      />
+    );
+  } else if (step === 'preset') {
+    content = <PresetCard />;
+  } else if (step === 'maintain') {
+    content = <MaintainCard draft={draft} onChange={patchDraft} />;
+  } else if (step === 'start') {
+    content = <StartCard />;
+    if (screenSteps.length > 0) button = 'Choisir mes exercices';
+  } else if (step.startsWith('muscle:') && catalog !== null) {
+    const muscle = step.slice('muscle:'.length) as Muscle;
+    content = (
+      <ExerciseChoiceCard
+        muscle={muscle}
+        develop={draft.develop.has(muscle)}
+        chosen={chosen}
+        onToggle={toggleChoice}
+        catalog={catalog}
+        brand={start?.profile.gym_brand}
+      />
+    );
+    if (chosenFor(muscle, chosen, catalog).length === 0) button = 'Choix par défaut';
+  } else if (step === 'end' && estimate !== null) {
+    content = <EndCard estimate={estimate} />;
+  } else if (step === 'sessions') {
+    content = <SessionsCard draft={draft} onChange={patchDraft} />;
+  } else if (step === 'builder' && plan !== null && catalog !== null) {
+    const edit = (dayIndex: number, fn: (day: WeeklyTemplate['days'][number]) => void) =>
+      setPlan((prev) => {
+        if (prev === null) return prev;
+        const next = structuredClone(prev);
+        const day = next.days[dayIndex];
+        if (day !== undefined) fn(day);
+        return next;
+      });
+    content = (
+      <ProgramBuilder
+        template={plan}
+        catalog={catalog}
+        equipment={profile.available_equip}
+        gymBrand={profile.gym_brand}
+        gaugeState={gaugeState}
+        onSwap={(di, si, newId) =>
+          edit(di, (d) => {
+            const slot = d.exercises[si];
+            if (slot !== undefined) slot.exercise_id = newId;
+          })
         }
-      }
-    }
+        onAdd={(di, exId) =>
+          edit(di, (d) => {
+            d.exercises.push(makePlannedExercise({ exercise_id: exId, base_sets: 3 }));
+          })
+        }
+        onRemove={(di, si) => edit(di, (d) => void d.exercises.splice(si, 1))}
+        onRename={(di, name) =>
+          edit(di, (d) => {
+            const t = name.trim();
+            d.custom_name = t.length > 0 ? t : null;
+          })
+        }
+        onSetSets={(di, si, n) =>
+          edit(di, (d) => {
+            const slot = d.exercises[si];
+            if (slot !== undefined) slot.base_sets = n;
+          })
+        }
+      />
+    );
   }
-
-  // Sens du glissement d'étape. `prevStep` n'est mis à jour qu'en
-  // effet (après le rendu) : le rendu courant lit donc l'étape précédente.
-  const prevStep = useRef(step);
-  const stepAnim =
-    step >= prevStep.current
-      ? 'motion-safe:animate-page-in-right'
-      : 'motion-safe:animate-page-in-left';
-  useEffect(() => {
-    prevStep.current = step;
-  }, [step]);
-
-  const isLastStep = step === LAST_STEP;
-  // Stepper : en restart on saute Step1, donc 3 étapes affichées.
-  const stepperLabels = isRestart ? STEP_LABELS.slice(1) : STEP_LABELS;
-  const stepperCurrent = step - (isRestart ? 2 : 1); // index 0-based
-
-  const stepContent = useMemo(() => {
-    switch (step) {
-      case 1:
-        return <Step1Profile draft={draft} onChange={patchDraft} />;
-      case 2:
-        return (
-          <Step2Muscles
-            draft={draft}
-            onChange={patchDraft}
-            onPresetApplied={() =>
-              setDeclinedBalanceKey(
-                balanceKeyOf(
-                  [...PRESET_DEFAULT_PRIORITIES],
-                  new Set(PRESET_DEFAULT_MAINTENANCE),
-                ),
-              )
-            }
-          />
-        );
-      case 3:
-        return <Step4Program draft={draft} onChange={patchDraft} />;
-      case 4:
-        return (
-          <Step5Preview
-            template={edited ?? preview.template}
-            blocking={preview.blocking}
-            catalog={catalog}
-            equipment={draft.equipment}
-            gymBrand={draft.gymBrand}
-            gaugeState={gaugeState}
-            isManual={isManual}
-            onSwap={(di, si, newId) =>
-              editDay(di, (d) => {
-                const slot = d.exercises[si];
-                if (slot !== undefined) slot.exercise_id = newId;
-              })
-            }
-            onAdd={(di, exId) =>
-              editDay(di, (d) => {
-                d.exercises.push(
-                  makePlannedExercise({
-                    exercise_id: exId,
-                    base_sets: 3,
-                  }),
-                );
-              })
-            }
-            onRemove={(di, si) =>
-              editDay(di, (d) => {
-                d.exercises.splice(si, 1);
-              })
-            }
-            onRename={(di, name) =>
-              editDay(di, (d) => {
-                const t = name.trim();
-                d.custom_name = t.length > 0 ? t : null;
-              })
-            }
-            onSetSets={(di, si, n) =>
-              editDay(di, (d) => {
-                const slot = d.exercises[si];
-                if (slot === undefined) return;
-                slot.base_sets = n;
-              })
-            }
-          />
-        );
-      default:
-        return null;
-    }
-  }, [step, draft, preview, catalog, edited, gaugeState, isManual]);
+  if (isLast) button = finishLabel;
 
   return (
     <div
-      className="flex h-full flex-1 flex-col bg-anthracite-950"
+      className="flex h-full flex-1 flex-col"
       data-testid="onboarding-page"
       data-step={step}
       data-restart={isRestart ? '1' : '0'}
     >
-      <header
-        className="flex items-center gap-3 border-b border-anthracite-800 pl-12 pr-3 py-3"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      <OnboardingFrame
+        cardKey={step}
+        direction={direction}
+        progress={(index + 1) / steps.length}
+        onBack={index > 0 && !submitting ? goBack : null}
+        onCancel={isRestart ? () => setConfirmCancel(true) : null}
+        button={button}
+        onButton={goNext}
+        buttonDisabled={submitting || content === null}
+        secondary={
+          step === 'start'
+            ? {
+                label: 'Je préfère construire mon programme moi-même',
+                onClick: () => {
+                  patchDraft({ buildMode: 'manual' });
+                  goTo('sessions', 'right');
+                },
+              }
+            : null
+        }
+        error={error}
       >
-        <StepperBar labels={stepperLabels} current={stepperCurrent} />
-        {isRestart && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleCancelRestart}
-            disabled={submitting}
-            data-testid="btn-cancel-restart"
-          >
-            Annuler
-          </Button>
-        )}
-      </header>
+        {content}
+      </OnboardingFrame>
 
-      <main ref={mainRef} className="flex-1 overflow-y-auto">
-        {/* L'étape entre du côté d'où elle vient : « Suivant » la fait
-            entrer par la droite, « Précédent » par la gauche. Même amplitude que
-            les onglets principaux (16 px) : c'est bien un changement d'écran.
-            La clé relance l'animation à chaque étape. */}
-        <div key={step} className={stepAnim}>
-          {stepContent}
-        </div>
-      </main>
-
-      {error ? (
-        <div
-          role="alert"
-          data-testid="onboarding-error"
-          className="mx-4 mb-2 rounded-xl border border-sang-700 bg-sang-900/30 px-3 py-2 text-sm text-sang-500"
-        >
-          {error}
-        </div>
-      ) : null}
-
-      <footer
-        className="border-t border-anthracite-800 bg-anthracite-950 p-3"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}
-      >
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            onClick={goPrev}
-            disabled={step === initialStep || submitting}
-            data-testid="btn-prev"
-          >
-            <ChevronLeft />
-            Précédent
-          </Button>
-          {isLastStep ? (
-            <Button
-              variant="primary"
-              onClick={finalize}
-              disabled={submitting || preview.template === null}
-              fullWidth
-              data-testid="btn-finish"
-            >
-              {submitting
-                ? isRestart
-                  ? 'Redémarrage…'
-                  : 'Création…'
-                : isRestart
-                  ? 'Démarrer le nouveau cycle'
-                  : 'Démarrer mon programme'}
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              onClick={goNext}
-              disabled={submitting}
-              fullWidth
-              data-testid="btn-next"
-            >
-              Suivant
-              <ChevronRight />
-            </Button>
-          )}
-        </div>
-      </footer>
-
-      {confirmCancel && (
-        <CancelRestartDialog
-          onConfirm={confirmCancelRestart}
-          onCancel={() => setConfirmCancel(false)}
-        />
-      )}
-
-      {balancePopin !== null && (
-        <BalanceDialog
-          suggestions={balancePopin}
-          priorities={draft.priorities}
-          onAccept={acceptBalanceSuggestions}
-          onDecline={declineBalanceSuggestions}
-        />
-      )}
+      <Dialog
+        open={confirmCancel}
+        title="Abandonner la modification ?"
+        description="Tes choix ne seront pas enregistrés. Ton cycle en cours reste actif tel quel."
+        confirmLabel="Abandonner"
+        cancelLabel="Continuer la modification"
+        destructive
+        onConfirm={() => {
+          setConfirmCancel(false);
+          navigate('/profil', { replace: true });
+        }}
+        onCancel={() => setConfirmCancel(false)}
+      />
     </div>
   );
 }
-
-/**
- * Stepper numéroté à étapes nommées (remplace la barre continue).
- */
-function StepperBar({
-  labels,
-  current,
-}: {
-  readonly labels: readonly string[];
-  readonly current: number;
-}) {
-  return (
-    <ol
-      className="flex flex-1 items-center gap-1"
-      role="progressbar"
-      aria-valuemin={1}
-      aria-valuemax={labels.length}
-      aria-valuenow={current + 1}
-      data-testid="onboarding-progress"
-    >
-      {labels.map((label, i) => {
-        const done = i < current;
-        const active = i === current;
-        return (
-          <li key={label} className="flex min-w-0 flex-1 items-center gap-1">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
-              <span
-                aria-hidden="true"
-                className={cnStep(
-                  'flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-semibold tabular-nums transition',
-                  done && 'border-sang-600 bg-sang-600 text-white',
-                  active && 'border-sang-500 bg-sang-900/40 text-white',
-                  !done && !active && 'border-anthracite-600 text-anthracite-400',
-                )}
-              >
-                {done ? '✓' : i + 1}
-              </span>
-              <span
-                className={cnStep(
-                  'max-w-full truncate text-[9px] leading-none',
-                  active ? 'text-white' : 'text-anthracite-400',
-                )}
-              >
-                {label}
-              </span>
-            </div>
-            {i < labels.length - 1 && (
-              <span
-                aria-hidden="true"
-                className={cnStep(
-                  'mb-3 h-px w-3 shrink-0',
-                  i < current ? 'bg-sang-600' : 'bg-anthracite-700',
-                )}
-              />
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/** Mini-helper local : concatène les classes truthy (évite d'importer cn). */
-function cnStep(...classes: ReadonlyArray<string | false>): string {
-  return classes.filter(Boolean).join(' ');
-}
-
-/**
- * Popin d'équilibre R1-R4 (remplace l'ancienne étape 3).
- * Le choix par défaut suggéré = ajouter les muscles en maintien ;
- * « Continuer sans » reste possible (refusable).
- */
-function BalanceDialog({
-  suggestions,
-  priorities,
-  onAccept,
-  onDecline,
-}: {
-  readonly suggestions: readonly MuscleGoal[];
-  readonly priorities: OnboardingDraft['priorities'];
-  readonly onAccept: () => void;
-  readonly onDecline: () => void;
-}) {
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Équilibre musculaire"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6"
-      data-testid="balance-dialog"
-    >
-      <div className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-2xl border border-anthracite-700 bg-anthracite-900 p-5">
-        <h3 className="text-lg font-semibold text-white">
-          Un peu d'équilibre&nbsp;?
-        </h3>
-        <p className="mt-2 text-sm leading-relaxed text-anthracite-300">
-          Avec ta sélection, ces muscles resteraient sans volume. Kotsh te
-          conseille de les garder en{' '}
-          <strong className="text-white">maintien</strong> (un peu de volume
-          pour ne pas perdre) — un déséquilibre prolongé augmente le risque de
-          blessure et de mauvaise posture.
-        </p>
-        <ul className="mt-3 flex flex-col gap-2" data-testid="balance-suggestions">
-          {suggestions.map((sg) => {
-            const reason = explainSuggestion(sg.muscle, priorities);
-            return (
-              <li
-                key={sg.muscle}
-                data-testid={`balance-suggestion-${sg.muscle}`}
-                className="rounded-xl border border-anthracite-700 bg-anthracite-950/60 px-3 py-2"
-              >
-                <span className="text-sm font-medium text-white">
-                  {muscleLabel(sg.muscle)}
-                </span>
-                <p className="mt-0.5 text-xs text-anthracite-300">{reason.text}</p>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="mt-5 flex flex-col gap-2">
-          <Button
-            variant="primary"
-            fullWidth
-            onClick={onAccept}
-            data-testid="balance-accept"
-          >
-            Ajouter ces muscles
-          </Button>
-          <Button
-            variant="ghost"
-            fullWidth
-            onClick={onDecline}
-            data-testid="balance-decline"
-          >
-            Continuer sans
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CancelRestartDialog({
-  onConfirm,
-  onCancel,
-}: {
-  readonly onConfirm: () => void;
-  readonly onCancel: () => void;
-}) {
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Annuler la modification ?"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6"
-      onClick={onCancel}
-      data-testid="cancel-restart-dialog"
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl border border-anthracite-700 bg-anthracite-900 p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="text-lg font-semibold text-white">Abandonner la modification&nbsp;?</h3>
-        <p className="mt-2 text-sm leading-relaxed text-anthracite-300">
-          Tes choix ne seront pas enregistrés. Ton cycle en cours reste actif
-          tel quel.
-        </p>
-        <div className="mt-5 flex gap-2">
-          <Button variant="secondary" fullWidth onClick={onCancel} data-testid="cancel-restart-no">
-            Continuer la modification
-          </Button>
-          <Button
-            variant="danger"
-            fullWidth
-            onClick={onConfirm}
-            data-testid="cancel-restart-yes"
-          >
-            Abandonner
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Import direct (au lieu de require()) pour le preview.
-import { generateCyclePlanV3 } from '@/engine/cycle_planner';

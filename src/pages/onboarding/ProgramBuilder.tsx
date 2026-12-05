@@ -1,17 +1,14 @@
 /**
- * Étape 5 de l'onboarding : aperçu **éditable** du programme (Conv #11b, refondu
- * Bloc G Conv #32).
+ * Mode programme : construction des séances A, B, C… à l'onboarding, guidée par
+ * les barres de volume de la semaine.
  *
- * Composant **contrôlé** : il affiche le `template` (déjà effectif) et remonte
- * chaque édition au parent via callbacks (`onSwap`/`onAdd`/`onRemove`/
- * `onRename`). Le parent (`OnboardingPage`) tient un snapshot éditable unique et
- * le persiste tel quel à la finalisation — plus de réconciliation d'index
- * fragile entre swaps et ajouts/retraits.
+ * Composant **contrôlé** : il affiche le `template` et remonte chaque édition au
+ * parent (`onSwap`, `onAdd`, `onRemove`, `onRename`, `onSetSets`). Le parent
+ * (`OnboardingPage`) tient le programme et l'enregistre tel quel à la fin.
  *
- * L'utilisateur peut : remplacer un exo par une variante, **ajouter** un exo
- * (assistant favoris d'abord), **retirer** un exo, **renommer** la séance.
- * Le panneau Volume hebdo et la durée estimée se recalculent en direct et font
- * office de garde-fou (un retrait fait baisser le volume du muscle, visible).
+ * L'utilisateur peut ajouter un exercice (favoris d'abord), le remplacer par une
+ * variante, le retirer, régler ses séries, et renommer la séance. Les barres de
+ * volume et la durée estimée se recalculent en direct.
  */
 
 import { useMemo, useState } from 'react';
@@ -39,17 +36,14 @@ import { VariantPickerSheet } from '@/components/VariantPickerSheet';
 import { VolumeGauges } from '@/components/VolumeGauges';
 import { PlannedExerciseRow } from '@/components/PlannedExerciseRow';
 
-interface Step5Props {
-  readonly template: WeeklyTemplate | null;
-  readonly blocking: readonly string[];
-  readonly catalog: Catalog | null;
+interface ProgramBuilderProps {
+  readonly template: WeeklyTemplate;
+  readonly catalog: Catalog;
   readonly equipment: ReadonlySet<string>;
   /** Marque déclarée dans le draft (avant persistance du profil). */
   readonly gymBrand?: import('@/engine/models').GymBrand;
-  /** État temporaire (repères de volume) pour les barres, dans les deux modes. */
+  /** État temporaire (repères de volume) pour les barres. */
   readonly gaugeState: UserState | null;
-  /** Programme libre : séances vides à remplir. */
-  readonly isManual: boolean;
   readonly onSwap: (dayIndex: number, slotIndex: number, newExerciseId: string) => void;
   readonly onAdd: (dayIndex: number, exerciseId: string) => void;
   readonly onRemove: (dayIndex: number, slotIndex: number) => void;
@@ -72,20 +66,18 @@ function normalize(s: string): string {
     .trim();
 }
 
-export function Step5Preview({
+export function ProgramBuilder({
   template,
-  blocking,
   catalog,
   equipment,
   gymBrand,
   gaugeState,
-  isManual,
   onSwap,
   onAdd,
   onRemove,
   onRename,
   onSetSets,
-}: Step5Props) {
+}: ProgramBuilderProps) {
   const [picker, setPicker] = useState<SlotPickerState | null>(null);
   const [expanded, setExpanded] = useState(true);
   const [pedagogyOpen, setPedagogyOpen] = useState(false);
@@ -100,20 +92,20 @@ export function Step5Preview({
   );
   const brand = gymBrand ?? storeBrand ?? undefined;
 
-  const tension = useMemo<ProgramTension | null>(() => {
-    if (template === null || catalog === null) return null;
-    return analyzeProgramTension(template, catalog);
-  }, [template, catalog]);
+  const tension = useMemo<ProgramTension>(
+    () => analyzeProgramTension(template, catalog),
+    [template, catalog],
+  );
 
   const pickerAlternatives = useMemo(() => {
-    if (picker === null || catalog === null) return [];
+    if (picker === null) return [];
     return alternativeVariantsFor(picker.currentExerciseId, equipment, catalog, {
       expand: expanded,
     });
   }, [picker, catalog, equipment, expanded]);
 
   const addResults = useMemo<readonly Exercise[]>(() => {
-    if (catalog === null || addDay === null || template === null) return [];
+    if (addDay === null) return [];
     const existing = new Set(
       template.days[addDay]?.exercises.map((e) => e.exercise_id) ?? [],
     );
@@ -128,32 +120,6 @@ export function Step5Preview({
           });
     return favoritesFirst(matched, favoriteIds);
   }, [catalog, addDay, addQuery, template, favoriteIds]);
-
-  if (blocking.length > 0) {
-    return (
-      <div className="flex flex-col gap-3 p-4" data-testid="step5-blocking">
-        <h1 className="text-xl font-semibold text-white">Programme non compatible</h1>
-        <p className="text-sm text-anthracite-300 text-justify">
-          Ton équipement ne couvre pas tous les exercices de ce programme&nbsp;:
-        </p>
-        <Card className="border-sang-700/60 bg-sang-900/20">
-          <ul className="flex flex-col gap-1 text-sm text-sang-500">
-            {blocking.map((b, i) => (
-              <li key={i}>• {b}</li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-    );
-  }
-
-  if (template === null || catalog === null) {
-    return (
-      <div className="p-4" data-testid="step5-loading">
-        <p className="text-sm text-anthracite-300">Génération du programme…</p>
-      </div>
-    );
-  }
 
   function openPicker(dayIndex: number, slotIndex: number, currentExerciseId: string) {
     setPicker({ dayIndex, slotIndex, currentExerciseId });
@@ -173,15 +139,13 @@ export function Step5Preview({
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4" data-testid="step5-preview">
+    <div className="flex flex-col gap-4 p-4" data-testid="program-builder">
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-3xl leading-tight tracking-wide text-white">
           Tes séances
         </h1>
         <p className="text-sm leading-relaxed text-anthracite-300 text-justify">
-          {isManual
-            ? 'Pars de séances vides et ajoute tes exercices.'
-            : 'Ajuste-les si tu veux, ou démarre tel quel.'}
+          Pars de séances vides et ajoute tes exercices.
         </p>
       </header>
 
@@ -190,11 +154,11 @@ export function Step5Preview({
           template={template}
           state={gaugeState}
           catalog={catalog}
-          showHint={isManual}
+          showHint
         />
       )}
 
-      {tension !== null && <TensionPanel tension={tension} />}
+      <TensionPanel tension={tension} />
 
       <PedagogyPanel open={pedagogyOpen} onToggle={() => setPedagogyOpen((v) => !v)} />
 
@@ -272,7 +236,7 @@ export function Step5Preview({
 
               <ul className="flex flex-col gap-2">
                 {day.exercises.map((planned, pi) => {
-                  const exo = catalog!.has(planned.exercise_id) ? catalog!.get(planned.exercise_id) : null;
+                  const exo = catalog.has(planned.exercise_id) ? catalog.get(planned.exercise_id) : null;
                   return (
                     <li key={`${di}-${pi}-${planned.exercise_id}`} data-testid={`slot-${di}-${pi}`}>
                       <PlannedExerciseRow

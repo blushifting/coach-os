@@ -1,3 +1,4 @@
+import { hasFinishedOnboarding } from '@/lib/session-proposal';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/Card';
@@ -87,7 +88,7 @@ export default function ProgrammePage() {
   if (userState === null) {
     return <Navigate to="/welcome" replace />;
   }
-  if (userState.current_cycle_plan === null) {
+  if (!hasFinishedOnboarding(userState)) {
     return <Navigate to="/onboarding" replace />;
   }
   if (dashboard === null) return null;
@@ -98,8 +99,9 @@ export default function ProgrammePage() {
           restante et l'espace libre se répartit via des cales flexibles — pas
           en gaps égaux mais pondérés (2 en haut, 3 au milieu et en bas), pour
           que la respiration du haut soit plus discrète que celle du bas (elle
-          jouxte le header et perturbe plus le regard). Sur écran rempli, les
-          cales retombent à zéro et les groupes gardent leur `gap-5` interne. */}
+          jouxte le header et perturbe plus le regard). Sur écran rempli (carte de
+          bienvenue), les cales retombent à leur minimum : entre les tuiles et le
+          calendrier, le même écart qu'à l'intérieur d'un groupe. */}
       <div className="flex flex-1 flex-col">
         <div aria-hidden className="flex-[1]" />
         <div className="flex flex-col gap-5">
@@ -115,7 +117,7 @@ export default function ProgrammePage() {
           />
         </div>
 
-        <div aria-hidden className="flex-[2]" />
+        <div aria-hidden className="min-h-5 flex-[2]" />
 
         <div className="flex flex-col gap-5">
           {/* Le bandeau « Cycle terminé » vivait ici, entre les

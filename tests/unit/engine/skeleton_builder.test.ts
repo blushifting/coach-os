@@ -48,7 +48,7 @@ function makeStateForGoals(opts: {
     available_equip: EQUIP_FULL,
   });
   const state = makeUserState(profile);
-  state.volume_min = initialGrowthThresholds(profile);
+  state.volume_min = initialGrowthThresholds();
   opts.prios.forEach((muscle, i) => {
     state.muscle_goals[muscle] = makeMuscleGoal({
       muscle,

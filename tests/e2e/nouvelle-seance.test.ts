@@ -13,8 +13,10 @@ import {
   openTodaySession,
   refreshHistory,
   setCurrentSessionItems,
+  setFavoriteExercises,
   startUser,
 } from '@/hooks/useEngine';
+import { hasFinishedOnboarding } from '@/lib/session-proposal';
 import { getDb } from '@/db';
 import { txSaveSessionPlan } from '@/db/transactions';
 import { generateSession } from '@/engine/engine';
@@ -44,6 +46,18 @@ async function plannedRows() {
 }
 
 describe('e2e — Nouvelle séance (mode Kotsh)', () => {
+  it('un compte créé par l’onboarding en mode Kotsh n’a pas de programme, et sa séance part de ses favoris', async () => {
+    await bootstrap();
+    await startUser({ profile: makeTestProfile(), muscleGoals: makeTestMuscleGoals(), buildMode: 'auto' });
+    await setFavoriteExercises(['pec_deck']);
+    const state = useCoachOsStore.getState().userState!;
+    expect(state.current_cycle_plan).toBeNull();
+    expect(hasFinishedOnboarding(state)).toBe(true);
+    const { plan } = await openTodaySession(today());
+    expect(plan.items.length).toBeGreaterThan(0);
+    expect(plan.items.map((it) => it.exercise_id)).toContain('pec_deck');
+  });
+
   it('noter un jour enregistre une séance prévue, sans exercice ni nom', async () => {
     await newUser();
     const date = dateKey(addDays(new Date(), 2));

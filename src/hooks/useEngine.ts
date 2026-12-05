@@ -27,7 +27,6 @@ import {
 import * as engine from '@/engine/engine';
 import {
   autoGenerateCyclePlanV3,
-  generateCyclePlanV3,
   mergeEquivalentExercisesInPlan,
 } from '@/engine/cycle_planner';
 import { carryOverManualPlan } from '@/lib/manual-plan';
@@ -56,7 +55,6 @@ import type {
   RepRangeKey,
   SessionFeedback,
   SessionPlan,
-  SkeletonTemplate,
   UserState,
   WeeklyTemplate,
 } from '@/engine/models';
@@ -433,48 +431,12 @@ export async function generateInitialCyclePlan(): Promise<void> {
 }
 
 /**
- * Génère le plan à partir d'un `SkeletonTemplate` déjà rempli
- * (étape E du wizard onboarding). Court-circuite l'auto-fill par défaut de
- * `autoGenerateCyclePlanV3` et utilise directement les choix de l'user.
- *
- * Persiste aussi le squelette dans `state.current_skeleton` pour permettre
- * "Modifier la grille" ultérieurement.
+ * Remplace les favoris (`favorite_exercise_ids`) : fin de l'onboarding en mode
+ * Kotsh, où les exercices choisis pour chaque muscle deviennent des favoris.
  */
-export async function generateInitialCyclePlanFromSkeleton(
-  skeleton: SkeletonTemplate,
-): Promise<void> {
-  const catalog = requireCatalog();
+export async function setFavoriteExercises(ids: readonly string[]): Promise<UserState> {
   const next = requireUserState();
-  if (next.current_cycle_plan !== null) {
-    useCoachOsStore.setState({ userState: next });
-    return;
-  }
-  next.current_cycle_plan = generateCyclePlanV3(skeleton, next, catalog);
-  next.current_skeleton = skeleton;
-  await txSaveUserStateOnly(next);
-  useCoachOsStore.setState({ userState: next });
-}
-
-/**
- * Mémorise l'exo préféré de l'user pour un pattern donné. Sert
- * à pré-cocher ses choix dans les onboardings/restarts suivants
- * (cf. `candidatesForCell` favoriteId).
- */
-export async function addFavoriteForPattern(
-  pattern: string,
-  exerciseId: string,
-): Promise<UserState> {
-  const next = requireUserState();
-  next.favorite_exercise_per_pattern = {
-    ...(next.favorite_exercise_per_pattern ?? {}),
-    [pattern]: exerciseId,
-  };
-  // La prédilection onboarding alimente aussi le set
-  // unifié, pour qu'elle apparaisse comme favori dans le Catalogue.
-  const ids = next.favorite_exercise_ids ?? [];
-  if (!ids.includes(exerciseId)) {
-    next.favorite_exercise_ids = [...ids, exerciseId];
-  }
+  next.favorite_exercise_ids = [...ids];
   await txSaveUserStateOnly(next);
   useCoachOsStore.setState({ userState: next });
   return next;
@@ -483,9 +445,6 @@ export async function addFavoriteForPattern(
 /**
  * Bascule un exo dans/hors des favoris unifiés
  * (`favorite_exercise_ids`). Source : l'étoile du Catalogue / de la fiche exo.
- * N'altère PAS `favorite_exercise_per_pattern` (cache de seeding moteur) :
- * l'influence des favoris catalogue sur l'auto-génération est un chantier F2
- * séparé.
  */
 export async function toggleFavorite(exerciseId: string): Promise<UserState> {
   const next = requireUserState();
@@ -1266,7 +1225,7 @@ export interface EndOfCycleArgs {
 export async function updateProfile(profile: Profile): Promise<UserState> {
   const next = requireUserState();
   next.profile = profile;
-  next.volume_min = initialGrowthThresholds(profile);
+  next.volume_min = initialGrowthThresholds();
   await txSaveUserStateOnly(next);
   useCoachOsStore.setState({ userState: next });
   requestBackup();
@@ -1519,10 +1478,8 @@ export interface EngineApi {
   refreshHistory: typeof refreshHistory;
   startUser: typeof startUser;
   generateInitialCyclePlan: typeof generateInitialCyclePlan;
-  /** Alt de generateInitialCyclePlan avec squelette pré-rempli. */
-  generateInitialCyclePlanFromSkeleton: typeof generateInitialCyclePlanFromSkeleton;
-  /** Mémorise l'exo préféré user pour un pattern. */
-  addFavoriteForPattern: typeof addFavoriteForPattern;
+  /** Remplace les favoris (fin de l'onboarding). */
+  setFavoriteExercises: typeof setFavoriteExercises;
   /** Bascule un favori unifié (étoile catalogue/fiche). */
   toggleFavorite: typeof toggleFavorite;
   setRepRange: typeof setRepRange;
@@ -1575,8 +1532,7 @@ export function useEngine(): EngineApi {
       refreshHistory,
       startUser,
       generateInitialCyclePlan,
-      generateInitialCyclePlanFromSkeleton,
-      addFavoriteForPattern,
+      setFavoriteExercises,
       toggleFavorite,
       setRepRange,
       setExerciseNote,

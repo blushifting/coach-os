@@ -190,6 +190,21 @@ const config: Config = {
           '0%': { opacity: '0', transform: 'translateX(-16px)' },
           '100%': { opacity: '1', transform: 'translateX(0)' },
         },
+        // Onboarding : une carte remplace l'autre, du côté où l'on va.
+        'card-in-right': {
+          '0%': { opacity: '0', transform: 'translateX(28px)' },
+          '100%': { opacity: '1', transform: 'none' },
+        },
+        'card-in-left': {
+          '0%': { opacity: '0', transform: 'translateX(-28px)' },
+          '100%': { opacity: '1', transform: 'none' },
+        },
+        // Une carte d'exercice choisie : léger rebond et halo rouge, une fois.
+        'choice-pulse': {
+          '0%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(182, 42, 58, 0)' },
+          '40%': { transform: 'scale(1.04)', boxShadow: '0 0 18px 2px rgba(182, 42, 58, 0.5)' },
+          '100%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(182, 42, 58, 0)' },
+        },
         // Conv #66 — bascule entre sous-onglets (Progrès). Amplitude VOLONTAIREMENT
         // faible (6 px) face aux 16 px des onglets principaux : le sous-niveau doit
         // se lire comme un glissement discret, pas comme un changement d'écran.
@@ -239,6 +254,9 @@ const config: Config = {
         'page-fade': 'page-fade 200ms ease-out',
         'page-in-right': 'page-in-right 220ms ease-out',
         'page-in-left': 'page-in-left 220ms ease-out',
+        'card-in-right': 'card-in-right 320ms cubic-bezier(0.2, 0.7, 0.2, 1)',
+        'card-in-left': 'card-in-left 320ms cubic-bezier(0.2, 0.7, 0.2, 1)',
+        'choice-pulse': 'choice-pulse 420ms ease-out',
         'vmin-hit': 'vmin-hit 520ms ease-out',
         'tick-unpop': 'tick-unpop 260ms cubic-bezier(0.34, 1.56, 0.64, 1)',
         'finish-pulse': 'finish-pulse 800ms ease-out',

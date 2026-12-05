@@ -33,7 +33,7 @@ function profile(level: Level = Level.INTERMEDIAIRE) {
 
 describe('initialGrowthThresholds', () => {
   it('intermédiaire : pec 10 ; quad 10 ; tri 8', () => {
-    const vMin = initialGrowthThresholds(profile());
+    const vMin = initialGrowthThresholds();
     expect(vMin['pectoraux']).toBe(10);
     expect(vMin['quadriceps']).toBe(10);
     expect(vMin['triceps']).toBe(8);

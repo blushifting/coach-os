@@ -1,3 +1,2 @@
-// Re-export du wizard d'onboarding implémenté en Conv #4b.
-// L'implémentation vit dans `pages/onboarding/` (4 sous-étapes + orchestrateur).
+// Le parcours d'onboarding vit dans `pages/onboarding/`.
 export { default } from './onboarding/OnboardingPage';

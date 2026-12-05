@@ -123,7 +123,7 @@ export function exerciseNameById(
   return displayExerciseName(catalog.get(exerciseId), brand);
 }
 
-/** Code équipement (cf. `EQUIPMENT_CHIPS`) → libellé FR humain pour la fiche exo. */
+/** Code équipement (cf. `EQUIPMENT_PRESET_FULL_GYM`) → libellé FR humain pour la fiche exo. */
 export const EQUIP_LABEL_FR: Record<string, string> = {
   bb_oly: 'Barre olympique',
   rack: 'Rack à squat',

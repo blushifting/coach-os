@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { runOnboardingMinimal } from './_helpers';
+import { clickThroughOnboarding, runOnboardingMinimal } from './_helpers';
 
 /**
  * E2E Onglet Profil — Conv #6c (helper Séance 0 retiré post-#12a).
@@ -171,27 +171,19 @@ test('profil : édition priorités via onboarding partiel persistée', async ({
   await runOnboardingMinimal(page);
   await goToProfil(page);
 
-  // Conv #18 — "Modifier" sur la Card Priorités & programme lance
-  // l'onboarding partiel (Step2→4) qui à la fin termine le cycle en cours
-  // et démarre un nouveau cycle avec les nouvelles priorités.
+  // « Modifier » relance l'onboarding sans le poids ; il démarre un nouveau cycle.
   await page.getByTestId('profil-edit-priorities-programme').click();
   await expect(page).toHaveURL(/onboarding\?restart=1/);
   await expect(page.getByTestId('onboarding-page')).toHaveAttribute('data-restart', '1');
+  await expect(page.getByTestId('onboarding-page')).toHaveAttribute('data-step', 'develop');
 
-  // On entre directement sur Step2 (Muscles).
-  await expect(page.getByTestId('muscles-list')).toBeVisible();
-  await page.getByTestId('obj-abdos-none').click();
-  // Dump 2.4 — pectoraux passent de « Développer » à « Entretenir ».
-  await page.getByTestId('obj-pectoraux-entretenir').click();
-
-  // Step 2 → 3 (Programme) → 4 (Aperçu)
-  // Le préset full-body laisse des muscles absents (couverts par les
-  // polyarticulaires) ; modifier la sélection rouvre la popin d'équilibre. On
-  // décline pour conserver le choix de l'utilisateur, puis on avance.
+  // Pectoraux : de « développer » à « entretenir » ; abdos : plus suivis.
+  await page.getByTestId('muscle-pectoraux').click();
   await page.getByTestId('btn-next').click();
-  await page.getByTestId('balance-decline').click();
+  await page.getByTestId('muscle-pectoraux').click();
+  await page.getByTestId('muscle-abdos').click();
   await page.getByTestId('btn-next').click();
-  await page.getByTestId('btn-finish').click();
+  await clickThroughOnboarding(page);
 
   // On atterrit sur /programme avec le nouveau cycle. Retour à Profil pour
   // vérifier que les priorités sont mises à jour.

@@ -31,7 +31,7 @@ import {
   buildProfile,
   makeInitialDraft,
   PRESET_DEFAULT_MAINTENANCE,
-  PRESET_DEFAULT_PRIORITIES,
+  PRESET_DEFAULT_DEVELOP,
 } from '@/lib/onboarding-state';
 
 const catalog = new Catalog();
@@ -203,7 +203,7 @@ describe('préset full-body (dump 2.4, étape 6)', () => {
     const draft = {
       ...makeInitialDraft(),
       sessionsPerWeek: 3,
-      priorities: [...PRESET_DEFAULT_PRIORITIES],
+      develop: new Set(PRESET_DEFAULT_DEVELOP),
       maintenance: new Set(PRESET_DEFAULT_MAINTENANCE),
     };
     const state = startUser(buildProfile(draft), catalog, {

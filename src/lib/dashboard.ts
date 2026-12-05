@@ -356,7 +356,8 @@ export function buildCalendarMatrix(
 /**
  * Le cycle est considéré "terminé" — donc le bilan proposé — dans deux cas :
  *   1. **Par le travail** : toutes ses séances ont un feedback (celui qui finit
- *      en avance).
+ *      en avance). Seulement avec un programme (mode programme) : en mode Kotsh,
+ *      il n'y a pas de nombre de séances prévu.
  *   2. **Par la date** : la fin de cycle (`start_date + 35 j`) est dépassée ET
  *      le cycle a démarré (≥1 séance faite). Sans cette 2ᵉ porte, rater UNE
  *      séance laissait l'utilisateur coincé en semaine 5 sans jamais atteindre
@@ -371,12 +372,11 @@ export function isCycleFinished(
   now: Date,
 ): boolean {
   const planned = plannedSessionsForCycle(state.current_cycle_plan);
-  if (planned === 0) return false;
   const done = feedbacks.filter(
     (f) => f.cycle_index === state.cycle_index,
   ).length;
   // Porte 1 — toutes les séances faites.
-  if (done >= planned) return true;
+  if (planned > 0 && done >= planned) return true;
   // Porte 2 — date de fin dépassée, cycle démarré.
   if (done === 0) return false;
   const cycle = cycles.find((c) => c.cycle_index === state.cycle_index);

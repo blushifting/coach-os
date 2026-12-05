@@ -76,6 +76,6 @@ export function profile(overrides: Partial<ProfileInput> = {}): Profile {
 /** Reproduit l'init volume de `start_user` (le reste viendra en Conv #2c). */
 export function startUserStub(p: Profile): UserState {
   const state = makeUserState(p);
-  state.volume_min = initialGrowthThresholds(p);
+  state.volume_min = initialGrowthThresholds();
   return state;
 }

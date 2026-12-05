@@ -1,11 +1,10 @@
 /**
- * Carte « Tes muscles » du Profil (maquette
- * `Kotsh/maquettes/etape7_seance_profil.html`, piste C).
+ * Carte « Tes muscles » du Profil.
  *
  * Un panneau d'information, rien n'y est cliquable hormis « Modifier » : une
  * petite silhouette aux couleurs de l'onboarding (or = développer, orange
  * sombre = entretenir), et à côté les deux listes. Pas de couleur de volume :
- * ce n'est pas la même information.
+ * ce n'est pas la même information. Pas d'ordre entre les muscles.
  */
 
 import { AnatomicalSilhouette, type SilhouetteStatus } from '@/components/AnatomicalSilhouette';
@@ -14,7 +13,7 @@ import { Card } from '@/components/Card';
 import { muscleLabel } from '@/lib/progress';
 
 interface MusclesCardProps {
-  /** Muscles à développer, dans l'ordre du rang. */
+  /** Muscles à développer. */
   readonly develop: readonly string[];
   readonly maintain: ReadonlySet<string>;
   readonly onEdit: () => void;
@@ -55,16 +54,13 @@ export function MusclesCard({ develop, maintain, onEdit, editDisabled }: Muscles
             {develop.length === 0 ? (
               <span className="text-anthracite-400">Aucun</span>
             ) : (
-              <ol className="flex flex-col gap-0.5">
-                {develop.map((m, i) => (
+              <ul className="flex flex-col gap-0.5">
+                {develop.map((m) => (
                   <li key={m} data-testid={`profil-goal-summary-${m}`} className="text-white">
-                    <span className="mr-1.5 font-semibold tabular-nums text-amber-400">
-                      {i + 1}
-                    </span>
                     {muscleLabel(m)}
                   </li>
                 ))}
-              </ol>
+              </ul>
             )}
           </Group>
           {maintainList.length > 0 && (

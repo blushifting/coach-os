@@ -1,8 +1,9 @@
 /**
- * Carte « Mon compte », en tête du Profil.
+ * Carte « Mon compte », en tête du Profil, avec dessous ce qui décrit
+ * l'utilisateur (`children` : poids et marque des machines).
  *
- * Entièrement absente quand la couche cloud n'est pas configurée : en dev, en
- * test et en e2e, ce composant ne rend rien du tout.
+ * Quand la couche en ligne n'est pas configurée (développement, tests), la
+ * partie compte disparaît et la carte ne garde que `children`.
  *
  * La carte reste **compacte** : l'adresse, et un bouton qui ouvre le reste.
  * Les quatre actions (envoi manuel, restauration, déconnexion, suppression),
@@ -16,7 +17,7 @@
  * demandé, donc le seul endroit de l'app qui le signale.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Dialog } from '@/components/Dialog';
@@ -38,12 +39,15 @@ interface CompteSectionProps {
   /** Appelé après une restauration réussie (chantier F-2). */
   readonly onRestored: () => void;
   readonly disabled?: boolean;
+  /** Sous le compte, séparé par un trait. */
+  readonly children: ReactNode;
 }
 
 export function CompteSection({
   onLocalWipe,
   onRestored,
   disabled = false,
+  children,
 }: CompteSectionProps) {
   const { userId, email, busy, error, lastBackupAt } = useAuthStore();
   const [manageOpen, setManageOpen] = useState(false);
@@ -56,7 +60,7 @@ export function CompteSection({
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [pending, setPending] = useState<CloudSnapshotMeta | null>(null);
 
-  if (!isSupabaseConfigured()) return null;
+  if (!isSupabaseConfigured()) return <Card data-testid="profil-compte">{children}</Card>;
 
   const locked = disabled || busy;
 
@@ -168,6 +172,9 @@ export function CompteSection({
           {error}
         </div>
       )}
+
+      <div className="my-3 h-px bg-anthracite-700" />
+      {children}
 
       <Sheet
         open={manageOpen}

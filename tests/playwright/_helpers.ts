@@ -1,27 +1,28 @@
 import { expect, type Page } from '@playwright/test';
 
 /**
- * Onboarding minimal — 4 étapes unifiées (Conv #28).
- *
- * Path : Profil → Muscles → Programme → Récap. La popin d'équilibre est
- * pré-déclinée quand on applique le préset full-body → pas de popin sur ce chemin. Le mode custom
- * auto-fill les exos via la préférence équipement (NO_PREFERENCE par défaut
- * → convention salle).
- *
- * Conv #49 : le forçage de la démo en fin d'onboarding a été retiré du code,
- * donc plus aucun flag à poser ici — on atterrit simplement sur /programme.
+ * Onboarding minimal, mode Kotsh : poids par défaut, préset full-body, aucun
+ * exercice coché (chaque écran prend l'exercice par défaut), puis l'accueil.
  */
 export async function runOnboardingMinimal(page: Page): Promise<void> {
   await page.goto('onboarding');
-  // Step1 — défauts (poids 75 kg).
-  await page.getByTestId('btn-next').click();
-  // Step2 — préset par défaut (couverture intégrale, pas de popin).
-  await page.getByTestId('preset-default').click();
-  await page.getByTestId('btn-next').click();
-  // Step3 — Programme : custom + MEDIUM + NO_PREFERENCE par défaut.
-  await page.getByTestId('btn-next').click();
-  // Step4 — Récap, on finalise.
-  await page.getByTestId('btn-finish').click();
+  await page.getByTestId('btn-next').click(); // poids
+  await page.getByTestId('preset-default').click(); // mène à la carte du préset
+  await clickThroughOnboarding(page);
+}
+
+/** Avance carte après carte jusqu'à la sortie de l'onboarding. */
+export async function clickThroughOnboarding(page: Page): Promise<void> {
+  const onboarding = page.getByTestId('onboarding-page');
+  for (let i = 0; i < 30 && (await onboarding.count()) > 0; i++) {
+    const step = await onboarding.getAttribute('data-step');
+    await page.getByTestId('btn-next').click();
+    // « Choix par défaut » laisse voir la coche une demi-seconde avant de passer.
+    await expect(onboarding.or(page.getByTestId('programme-page'))).not.toHaveAttribute(
+      'data-step',
+      step ?? '',
+    );
+  }
   await expect(page).toHaveURL(/\/programme$/);
 }
 

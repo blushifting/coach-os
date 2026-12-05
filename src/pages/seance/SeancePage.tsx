@@ -1,3 +1,4 @@
+import { hasFinishedOnboarding } from '@/lib/session-proposal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useEngine } from '@/hooks/useEngine';
@@ -209,15 +210,10 @@ export default function SeancePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSessionPlan, currentSessionId]);
 
-  const isInitialized = useMemo(() => {
-    if (userState === null) return false;
-    return userState.current_cycle_plan !== null;
-  }, [userState]);
-
   if (userState === null) {
     return <Navigate to="/welcome" replace />;
   }
-  if (!isInitialized) {
+  if (!hasFinishedOnboarding(userState)) {
     return <Navigate to="/onboarding" replace />;
   }
 

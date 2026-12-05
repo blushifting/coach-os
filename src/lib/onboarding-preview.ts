@@ -11,7 +11,6 @@
 import type { Catalog } from '@/engine/catalog';
 import {
   ExType,
-  type DayTemplate,
   type PlannedExercise,
   type WeeklyTemplate,
 } from '@/engine/models';
@@ -92,7 +91,7 @@ export function estimateExerciseDurationMinutes(
 }
 
 export function estimateDayDurationMinutes(
-  day: DayTemplate,
+  day: { readonly exercises: readonly Pick<PlannedExercise, 'exercise_id' | 'base_sets'>[] },
   catalog: Catalog,
 ): number {
   let total = 0;

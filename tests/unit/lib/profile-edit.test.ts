@@ -52,9 +52,9 @@ describe('profileDraftOf', () => {
 });
 
 describe('goalsDraftFromState', () => {
-  it('renvoie les muscles à développer triés par rang croissant', () => {
+  it("renvoie les muscles à développer dans l'ordre de MUSCLES, sans tenir compte du rang", () => {
     const draft = goalsDraftFromState(fixtureUserState());
-    expect(draft.priorities).toEqual(['dos_largeur', 'pectoraux']);
+    expect(draft.develop).toEqual(['pectoraux', 'dos_largeur']);
   });
 
   it('expose les muscles à entretenir à part', () => {

@@ -4,8 +4,8 @@
  * Convertit `UserState` ↔ drafts d'édition. Pas de side-effect, testable isolément.
  *
  * - `profileDraftOf`        : `Profile` → état des inputs de l'éditeur profil.
- * - `goalsDraftFromState`   : `UserState` → muscles à développer (dans l'ordre
- *   de leur rang) et muscles à entretenir.
+ * - `goalsDraftFromState`   : `UserState` → muscles à développer et à entretenir,
+ *   chacun dans l'ordre de `MUSCLES` (il n'y a plus d'ordre entre eux).
  * - `applyProfileDraft`     : `Profile` modifié, les autres réglages gardés.
  *
  * Les intentions se modifient par le parcours d'onboarding (redémarrage
@@ -14,6 +14,7 @@
 
 import {
   GymBrand,
+  MUSCLES,
   MuscleIntention,
   makeProfile,
   type Profile,
@@ -27,8 +28,8 @@ export interface ProfileDraft {
 }
 
 export interface GoalsDraft {
-  /** Muscles à développer, dans l'ordre du `priority_rank` croissant (1, 2, 3…). */
-  readonly priorities: readonly string[];
+  /** Muscles à développer, dans l'ordre de `MUSCLES`. */
+  readonly develop: readonly string[];
   /** Muscles à entretenir. */
   readonly maintenance: ReadonlySet<string>;
 }
@@ -45,15 +46,11 @@ export function profileDraftOf(profile: Profile): ProfileDraft {
 }
 
 export function goalsDraftFromState(state: UserState): GoalsDraft {
-  const goals = Object.values(state.muscle_goals);
-  const priorities = goals
-    .filter((g) => g.intention === MuscleIntention.DEVELOPPER)
-    .sort((a, b) => a.priority_rank - b.priority_rank)
-    .map((g) => g.muscle);
-  const maintenance = new Set(
-    goals.filter((g) => g.intention === MuscleIntention.ENTRETENIR).map((g) => g.muscle),
-  );
-  return { priorities, maintenance };
+  const intention = (m: string) => state.muscle_goals[m]?.intention;
+  return {
+    develop: MUSCLES.filter((m) => intention(m) === MuscleIntention.DEVELOPPER),
+    maintenance: new Set(MUSCLES.filter((m) => intention(m) === MuscleIntention.ENTRETENIR)),
+  };
 }
 
 // =============================================================================

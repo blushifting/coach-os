@@ -7,39 +7,43 @@
  */
 
 import type {
-  Profile,
   UserState,
   SessionFeedback,
   Muscle,
 } from './models';
-import { Level, MuscleIntention } from './models';
+import { MuscleIntention } from './models';
 import { CYCLE_WEEKS } from './cycle-week';
 
 // =============================================================================
-// 1. V_min par muscle, niveau (cf. 03_§8.1)
+// 1. V_min par muscle (cf. 03_§8.1)
 // =============================================================================
 
-export const V_MIN_BASE: Readonly<Record<string, Record<Level, number>>> = {
-  pectoraux: { [Level.DEBUTANT]: 8, [Level.INTERMEDIAIRE]: 10, [Level.AVANCE]: 12 },
-  dos_largeur: { [Level.DEBUTANT]: 10, [Level.INTERMEDIAIRE]: 12, [Level.AVANCE]: 14 },
-  dos_epaisseur: { [Level.DEBUTANT]: 8, [Level.INTERMEDIAIRE]: 10, [Level.AVANCE]: 12 },
-  trapezes_hauts: { [Level.DEBUTANT]: 4, [Level.INTERMEDIAIRE]: 6, [Level.AVANCE]: 8 },
-  quadriceps: { [Level.DEBUTANT]: 8, [Level.INTERMEDIAIRE]: 10, [Level.AVANCE]: 12 },
-  ischios: { [Level.DEBUTANT]: 6, [Level.INTERMEDIAIRE]: 8, [Level.AVANCE]: 10 },
-  fessiers: { [Level.DEBUTANT]: 6, [Level.INTERMEDIAIRE]: 10, [Level.AVANCE]: 12 },
+/**
+ * Repère (séries pondérées par semaine) d'un muscle à développer : les valeurs
+ * « intermédiaire » des anciennes tables par niveau. Le niveau n'était plus
+ * demandé et tout le monde recevait déjà celles-ci.
+ */
+export const V_MIN_BASE: Readonly<Record<string, number>> = {
+  pectoraux: 10,
+  dos_largeur: 12,
+  dos_epaisseur: 10,
+  trapezes_hauts: 6,
+  quadriceps: 10,
+  ischios: 8,
+  fessiers: 10,
   // Antérieurs et adducteurs : aucune source propre
   // trouvée (conv #84) ; valeurs des petits muscles, comme les ischios et les
   // deltos postérieurs. Les développés comptent déjà 0,5 sur les antérieurs.
-  adducteurs: { [Level.DEBUTANT]: 6, [Level.INTERMEDIAIRE]: 8, [Level.AVANCE]: 10 },
-  mollets: { [Level.DEBUTANT]: 6, [Level.INTERMEDIAIRE]: 10, [Level.AVANCE]: 12 },
-  deltos_anterieurs: { [Level.DEBUTANT]: 6, [Level.INTERMEDIAIRE]: 8, [Level.AVANCE]: 10 },
-  deltos_lateraux: { [Level.DEBUTANT]: 8, [Level.INTERMEDIAIRE]: 10, [Level.AVANCE]: 12 },
-  deltos_posterieurs: { [Level.DEBUTANT]: 6, [Level.INTERMEDIAIRE]: 8, [Level.AVANCE]: 10 },
-  biceps: { [Level.DEBUTANT]: 6, [Level.INTERMEDIAIRE]: 8, [Level.AVANCE]: 10 },
-  triceps: { [Level.DEBUTANT]: 6, [Level.INTERMEDIAIRE]: 8, [Level.AVANCE]: 10 },
-  abdos: { [Level.DEBUTANT]: 6, [Level.INTERMEDIAIRE]: 8, [Level.AVANCE]: 10 },
-  obliques: { [Level.DEBUTANT]: 4, [Level.INTERMEDIAIRE]: 6, [Level.AVANCE]: 8 },
-  lombaires: { [Level.DEBUTANT]: 4, [Level.INTERMEDIAIRE]: 6, [Level.AVANCE]: 8 },
+  adducteurs: 8,
+  mollets: 10,
+  deltos_anterieurs: 8,
+  deltos_lateraux: 10,
+  deltos_posterieurs: 8,
+  biceps: 8,
+  triceps: 8,
+  abdos: 8,
+  obliques: 6,
+  lombaires: 6,
 };
 
 /**
@@ -80,10 +84,8 @@ export const MAINTENANCE_FACTOR = 0.4;
  * 50 ans va à l'inverse de Bickel et al. 2011 (résumé lu) : les plus âgés ont
  * besoin de plus de travail pour conserver leur muscle.
  */
-export function initialGrowthThresholds(profile: Profile): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(V_MIN_BASE).map(([muscle, byLevel]) => [muscle, byLevel[profile.level]]),
-  );
+export function initialGrowthThresholds(): Record<string, number> {
+  return { ...V_MIN_BASE };
 }
 
 // =============================================================================
