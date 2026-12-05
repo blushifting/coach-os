@@ -19,7 +19,7 @@ import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand } from '@/store/selectors';
 import { displayExerciseName } from '@/lib/catalog-filter';
 import { sessionDisplayName } from '@/lib/session-label';
-import { favoritesFirst } from '@/lib/custom-session';
+import { favoritesFirst } from '@/lib/favorites';
 import { ExerciseEyeButton } from '@/pages/catalogue/ExerciseEyeButton';
 import { PlannedExerciseRow } from '@/components/PlannedExerciseRow';
 

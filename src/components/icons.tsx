@@ -47,6 +47,25 @@ export function ChevronRight({ className, ...rest }: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Coche (favori coché, objectifs atteints). */
+export function Check({ className, ...rest }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={3.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cn('h-3.5 w-3.5', className)}
+      {...rest}
+    >
+      <path d="M5 13l4 4L19 7" />
+    </svg>
+  );
+}
+
 /**
  * Flèche de tendance — hausse / baisse / stable. Hérite la couleur
  * du parent (`currentColor`) : double visuellement le code couleur feu

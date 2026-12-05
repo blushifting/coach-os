@@ -13,7 +13,7 @@ import { describe, it, expect } from 'vitest';
 import {
   bootstrap,
   startUser,
-  generateAndStoreSession,
+  openTodaySession,
   recordFeedbackAndCommit,
   endOfWeek,
 } from '@/hooks/useEngine';
@@ -59,10 +59,7 @@ describe('e2e — persistance complète (critère de fin Conv #3)', () => {
     // ré-ancre `cycle.start_date` sur cette date (calendrier glissant). Une date
     // backdatée ferait avancer `current_week_in_cycle` au re-bootstrap (tick),
     // ce qui est le comportement voulu mais casserait l'invariant de ce test.
-    const { plan, sessionId } = await generateAndStoreSession({
-      dayIndex: 0,
-      seanceDate: dateKey(new Date()),
-    });
+    const { plan, sessionId } = await openTodaySession(dateKey(new Date()));
     expect(sessionId).toBeGreaterThan(0);
     expect(plan.items.length).toBeGreaterThan(0);
 

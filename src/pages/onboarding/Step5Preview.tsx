@@ -28,7 +28,7 @@ import {
 } from '@/lib/onboarding-preview';
 import { alternativeVariantsFor } from '@/lib/calibration';
 import { displayExerciseName } from '@/lib/catalog-filter';
-import { favoritesFirst } from '@/lib/custom-session';
+import { favoritesFirst } from '@/lib/favorites';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand } from '@/store/selectors';
 import { cn } from '@/lib/cn';

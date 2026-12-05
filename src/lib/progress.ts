@@ -602,6 +602,16 @@ export function muscleLabel(muscle: string): string {
     .join(' ');
 }
 
+/** Muscles cités dans une phrase : « pectoraux, triceps et épaules ». */
+export function muscleListInSentence(muscles: readonly string[]): string {
+  const names = muscles.map((m) => {
+    const label = muscleLabel(m);
+    return label.charAt(0).toLowerCase() + label.slice(1);
+  });
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
+}
+
 // =============================================================================
 // Courbe Force (onglet Progrès) — dump 2.4, étape 5
 // =============================================================================

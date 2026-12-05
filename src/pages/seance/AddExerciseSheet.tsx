@@ -32,7 +32,7 @@ import {
 } from '@/lib/progress';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand, useToday } from '@/store/selectors';
-import { favoritesFirst } from '@/lib/custom-session';
+import { favoritesFirst } from '@/lib/favorites';
 import { ExerciseEyeButton } from '@/pages/catalogue/ExerciseEyeButton';
 
 /** Normalisation simple (lowercase + retire accents) pour le search inline. */

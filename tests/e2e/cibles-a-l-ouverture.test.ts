@@ -9,12 +9,13 @@ import {
   bootstrap,
   generateInitialCyclePlan,
   loadPlannedSessionForRunner,
-  planSessionForDay,
+  refreshHistory,
   startUser,
 } from '@/hooks/useEngine';
 import { getDb } from '@/db';
 import type { SessionFeedback, SessionPlan, UserState } from '@/engine/models';
-import { refreshSessionTargets } from '@/engine/engine';
+import { generateSession, refreshSessionTargets } from '@/engine/engine';
+import { txSaveSessionPlan } from '@/db/transactions';
 import { useCoachOsStore } from '@/store';
 import { addDays, dateKey } from '@/lib/dashboard';
 import { makeTestMuscleGoals, makeTestProfile } from '@/test-utils/fixtures';
@@ -49,10 +50,16 @@ describe('e2e — cibles calculées à l’ouverture', () => {
     await bootstrap();
     await startUser({ profile: makeTestProfile(), muscleGoals: makeTestMuscleGoals() });
     await generateInitialCyclePlan();
-    const { plan: planned, sessionId } = await planSessionForDay({
-      dayIndex: 0,
-      seanceDate: dateKey(new Date()),
-    });
+    // Séance programmée d'avance par une ancienne version (mode programme).
+    const before = useCoachOsStore.getState().userState!;
+    const planned = generateSession(
+      structuredClone(before),
+      useCoachOsStore.getState().catalog!,
+      0,
+      dateKey(new Date()),
+    );
+    const sessionId = await txSaveSessionPlan(planned, before);
+    await refreshHistory();
 
     const state = withHistory([doneYesterday(planned)]);
     const catalog = useCoachOsStore.getState().catalog!;

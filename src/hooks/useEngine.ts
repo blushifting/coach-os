@@ -31,6 +31,12 @@ import {
   mergeEquivalentExercisesInPlan,
 } from '@/engine/cycle_planner';
 import { carryOverManualPlan } from '@/lib/manual-plan';
+import {
+  isKotshMode,
+  keepsContent,
+  proposeToday,
+  type ProposalSources,
+} from '@/lib/session-proposal';
 import { appendSetToItem } from '@/lib/session-runner';
 import { dateKey } from '@/lib/dashboard';
 import {
@@ -519,50 +525,6 @@ export async function setExerciseNote(exerciseId: string, note: string): Promise
   return next;
 }
 
-/**
- * Seuil d'ajouts ad-hoc/variante au-delà duquel on propose
- * d'ajouter l'exo aux favoris.
- */
-export const FAVORITE_SUGGEST_THRESHOLD = 3;
-
-/** Incrémente le compteur d'utilisations ad-hoc/variante d'un exo (mute `next`). */
-function bumpExercisePickCount(next: UserState, exerciseId: string): void {
-  const counts = next.exercise_pick_counts ?? {};
-  next.exercise_pick_counts = {
-    ...counts,
-    [exerciseId]: (counts[exerciseId] ?? 0) + 1,
-  };
-}
-
-/**
- * Même compteur pour une séance composée d'un coup (séance libre :
- * « Créer une séance »). Il ne s'incrémentait
- * jusqu'ici que par le flux du programme (variante + ajout en cours de séance),
- * si bien qu'un exo fait 6 fois hors programme n'était jamais proposé en
- * favori. Un exo présent deux fois dans la même séance ne compte que pour un
- * choix.
- */
-function bumpPickCountsForSlots(
-  next: UserState,
-  slots: readonly { readonly exerciseId: string }[],
-): void {
-  for (const id of new Set(slots.map((s) => s.exerciseId))) {
-    bumpExercisePickCount(next, id);
-  }
-}
-
-/**
- * L'exo vient-il d'atteindre le seuil de propositions
- * favoris (et n'est pas déjà favori) ? À appeler côté UI APRÈS l'ajout/variante
- * (le store est déjà à jour). `=== seuil` ⇒ on ne propose qu'une seule fois.
- */
-export function shouldSuggestFavorite(exerciseId: string): boolean {
-  const s = useCoachOsStore.getState().userState;
-  if (s === null) return false;
-  if ((s.favorite_exercise_ids ?? []).includes(exerciseId)) return false;
-  return (s.exercise_pick_counts?.[exerciseId] ?? 0) === FAVORITE_SUGGEST_THRESHOLD;
-}
-
 export interface VariantReplacementInput {
   readonly dayIndex: number;
   readonly slotIndex: number;
@@ -602,37 +564,87 @@ export async function applyVariantReplacements(
 }
 
 // =============================================================================
-// Génération + stockage d'une séance
+// Séance du jour et jours notés
 // =============================================================================
 
-export interface GenerateSessionArgs {
-  dayIndex: number;
-  seanceDate: string;
+function proposalSources(): ProposalSources {
+  const store = useCoachOsStore.getState();
+  return {
+    state: requireUserState(),
+    catalog: requireCatalog(),
+    feedbacks: store.history.feedbacks.map((r) => r.feedback),
+    sessions: store.history.sessions,
+    cycles: store.history.cycles,
+  };
 }
 
 /**
- * Crée le `SessionPlan` pour un jour du `current_cycle_plan` et le persiste en
- * DB (status='planned'). **Ne charge pas** la séance dans `currentSessionPlan` —
- * c'est pour ça qu'on a aussi `loadPlannedSessionForRunner` (cf. #10d : on
- * sépare programmation et démarrage).
- *
- * Idempotent côté `seance_date` : si une session existe déjà pour cette date,
- * on la remplace pour permettre la re-planification (mais on garde l'ancien id).
+ * Note un jour au calendrier : une séance `planned` sans exercice ni nom. Son
+ * contenu se calcule à l'ouverture (lisible tel quel par les anciennes versions).
  */
-export async function planSessionForDay(
-  args: GenerateSessionArgs,
-): Promise<{ plan: SessionPlan; sessionId: number }> {
-  const catalog = requireCatalog();
+export async function noteDay(seanceDate: string): Promise<number> {
   const next = requireUserState();
-  const plan = engine.generateSession(
-    next,
-    catalog,
-    args.dayIndex,
-    args.seanceDate,
-    weekForDate(args.seanceDate),
-  );
+  const plan = engine.buildSessionPlan(next, requireCatalog(), {
+    seanceDate,
+    slots: [],
+    weekInCycle: weekForDate(seanceDate),
+  });
   const sessionId = await txSaveSessionPlan(plan, next);
-  useCoachOsStore.setState({ userState: next });
+  await refreshHistory();
+  return sessionId;
+}
+
+/**
+ * « Nouvelle séance » (aujourd'hui, `today` = `YYYY-MM-DD`). Une séance déjà
+ * ouverte est reprise telle quelle ; sinon la séance du jour est proposée
+ * (`lib/session-proposal`) : la règle en mode Kotsh, la séance suivante de la
+ * rotation en mode programme. Un jour noté aujourd'hui reçoit ce contenu.
+ */
+export async function openTodaySession(
+  today: string,
+): Promise<{ plan: SessionPlan; sessionId: number }> {
+  const store = useCoachOsStore.getState();
+  if (
+    store.currentSessionPlan !== null &&
+    store.currentSessionId !== null &&
+    store.currentSessionPlan.seance_date === today
+  ) {
+    return { plan: store.currentSessionPlan, sessionId: store.currentSessionId };
+  }
+  const src = proposalSources();
+  const kotsh = isKotshMode(src.state);
+  const todays = store.history.sessions.filter(
+    (r) => r.status === 'planned' && r.seance_date === today && r.id !== undefined,
+  );
+  const kept = todays.find((r) => keepsContent(r.plan, kotsh));
+  if (kept !== undefined) return loadPlannedSessionForRunner(kept.id!);
+
+  const proposal = proposeToday(src, today);
+  const next = requireUserState();
+  const plan = engine.buildSessionPlan(next, src.catalog, {
+    seanceDate: today,
+    slots: proposal.exercises
+      .filter((e) => src.catalog.has(e.exercise_id))
+      .map((e) => ({ exerciseId: e.exercise_id, nSets: e.sets })),
+    label: proposal.day?.label ?? '',
+    customName: proposal.day?.custom_name ?? null,
+    weekInCycle: weekForDate(today),
+  });
+  const noted = todays[0]?.id;
+  let sessionId: number;
+  if (noted !== undefined) {
+    await txUpdateSessionPlan(noted, plan, next);
+    sessionId = noted;
+  } else {
+    sessionId = await txSaveSessionPlan(plan, next);
+  }
+  useCoachOsStore.setState({
+    userState: next,
+    currentSessionPlan: plan,
+    currentSessionId: sessionId,
+    currentSessionEntries: null,
+    currentSessionCollapsed: {},
+  });
   await refreshHistory();
   return { plan, sessionId };
 }
@@ -695,21 +707,6 @@ export async function loadPlannedSessionForRunner(
   return { plan, sessionId };
 }
 
-/**
- * Compat : programme + démarre immédiatement (typiquement "commencer maintenant"
- * pour aujourd'hui). Combine `planSessionForDay` + `loadPlannedSessionForRunner`.
- */
-export async function generateAndStoreSession(
-  args: GenerateSessionArgs,
-): Promise<{ plan: SessionPlan; sessionId: number }> {
-  const { plan, sessionId } = await planSessionForDay(args);
-  useCoachOsStore.setState({
-    currentSessionPlan: plan,
-    currentSessionId: sessionId,
-  });
-  return { plan, sessionId };
-}
-
 // =============================================================================
 // Remplacement d'un exo pendant la séance en cours.
 // =============================================================================
@@ -737,8 +734,6 @@ export async function replaceSessionExercise(
     next,
     catalog,
   );
-  // La variante choisie compte pour le prompt favoris (3×).
-  bumpExercisePickCount(next, args.newExerciseId);
   if (sessionId !== null) {
     await txUpdateSessionPlan(sessionId, newPlan, next);
   } else {
@@ -792,7 +787,7 @@ export async function skipCurrentSession(): Promise<void> {
 }
 
 // =============================================================================
-// Ajout/retrait d'un exo en cours de séance + séance libre
+// Ajout/retrait d'un exo en cours de séance
 // =============================================================================
 
 /**
@@ -804,7 +799,7 @@ export async function skipCurrentSession(): Promise<void> {
  * même longueur (sinon les indices se désynchronisent dans le runner).
  *
  * Cas d'usage : envie d'un exo bonus, machine prise donc on bascule sur un
- * substitut, ou complétion d'une séance libre.
+ * substitut, ou complétion d'une séance vidée.
  */
 export async function addExerciseToCurrentSession(
   exerciseId: string,
@@ -837,8 +832,6 @@ export async function addExerciseToCurrentSession(
   }));
   const newEntries =
     entries === null ? null : [...entries, newRow];
-  // Compteur d'utilisations (prompt favoris à la 3ᵉ fois).
-  bumpExercisePickCount(next, exerciseId);
   await txUpdateSessionPlan(sessionId, newPlan, next);
   useCoachOsStore.setState({
     userState: next,
@@ -912,17 +905,6 @@ export async function addSetToCurrentSessionItem(
   });
 }
 
-// =============================================================================
-// Séance libre (hors programme)
-// =============================================================================
-
-export interface CustomSessionArgs {
-  readonly seanceDate: string;
-  /** Exercices retenus dans la feuille de création, avec leurs séries. */
-  readonly slots: readonly { readonly exerciseId: string; readonly nSets: number }[];
-  readonly displayName?: string | null;
-}
-
 /** Construit les `currentSessionEntries` (coches) à la bonne forme depuis un plan. */
 function entriesFromPlan(plan: SessionPlan) {
   return plan.items.map((it) =>
@@ -931,50 +913,34 @@ function entriesFromPlan(plan: SessionPlan) {
 }
 
 /**
- * Démarre une séance custom **aujourd'hui** : construit le plan (base + édits),
- * le persiste (`planned`) et le monte directement dans le runner. Pendant de
- * `generateAndStoreSession`, mais hors-rotation (cf. `engine.buildCustomSessionPlan`).
+ * Remplace tous les exercices de la séance en cours : « Tout retirer » (liste
+ * vide), « Remettre les exercices suggérés », favoris cochés dans une séance
+ * vide. Les saisies sont remises à zéro : `SeancePage` les reconstruit (avec la
+ * calibration) dès que leur forme ne correspond plus au plan.
  */
-export async function startCustomSession(
-  args: CustomSessionArgs,
-): Promise<{ plan: SessionPlan; sessionId: number }> {
+export async function setCurrentSessionItems(
+  slots: readonly { readonly exerciseId: string; readonly nSets: number }[],
+): Promise<void> {
   const catalog = requireCatalog();
+  const store = useCoachOsStore.getState();
+  const plan = store.currentSessionPlan;
+  const sessionId = store.currentSessionId;
+  if (plan === null || sessionId === null) {
+    throw new Error('Pas de séance en cours.');
+  }
   const next = requireUserState();
-  const plan = engine.buildCustomSessionPlan(next, catalog, {
-    ...args,
-    weekInCycle: weekForDate(args.seanceDate),
+  const { items } = engine.buildSessionPlan(next, catalog, {
+    seanceDate: plan.seance_date,
+    slots: slots.filter((s) => catalog.has(s.exerciseId)),
+    weekInCycle: plan.week_in_cycle,
   });
-  bumpPickCountsForSlots(next, args.slots);
-  const sessionId = await txSaveSessionPlan(plan, next);
+  const newPlan: SessionPlan = { ...plan, items };
+  await txUpdateSessionPlan(sessionId, newPlan, next);
   useCoachOsStore.setState({
-    userState: next,
-    currentSessionPlan: plan,
-    currentSessionId: sessionId,
-    currentSessionEntries: entriesFromPlan(plan),
+    currentSessionPlan: newPlan,
+    currentSessionEntries: null,
+    currentSessionCollapsed: {},
   });
-  await refreshHistory();
-  return { plan, sessionId };
-}
-
-/**
- * Planifie une séance custom pour un **jour futur** (status `planned`), sans la
- * charger dans le runner. Démarrable seulement le jour J — le verrou de date de
- * `loadPlannedSessionForRunner` s'en charge déjà.
- */
-export async function planCustomSessionForDay(
-  args: CustomSessionArgs,
-): Promise<{ plan: SessionPlan; sessionId: number }> {
-  const catalog = requireCatalog();
-  const next = requireUserState();
-  const plan = engine.buildCustomSessionPlan(next, catalog, {
-    ...args,
-    weekInCycle: weekForDate(args.seanceDate),
-  });
-  bumpPickCountsForSlots(next, args.slots);
-  const sessionId = await txSaveSessionPlan(plan, next);
-  useCoachOsStore.setState({ userState: next });
-  await refreshHistory();
-  return { plan, sessionId };
 }
 
 // =============================================================================
@@ -1562,14 +1528,13 @@ export interface EngineApi {
   setRepRange: typeof setRepRange;
   /** Note libre par exercice. */
   setExerciseNote: typeof setExerciseNote;
-  /** L'exo atteint-il le seuil de proposition favoris ? */
-  shouldSuggestFavorite: typeof shouldSuggestFavorite;
   applyVariantReplacements: typeof applyVariantReplacements;
   setManualE1rm: typeof setManualE1rm;
   resetE1rm: typeof resetE1rm;
-  generateAndStoreSession: typeof generateAndStoreSession;
-  planSessionForDay: typeof planSessionForDay;
-  loadPlannedSessionForRunner: typeof loadPlannedSessionForRunner;
+  /** « Nouvelle séance » : la séance du jour, proposée ou reprise. */
+  openTodaySession: typeof openTodaySession;
+  /** Note un jour au calendrier (séance prévue, sans exercice). */
+  noteDay: typeof noteDay;
   replaceSessionExercise: typeof replaceSessionExercise;
   cancelPlannedSession: typeof cancelPlannedSession;
   skipCurrentSession: typeof skipCurrentSession;
@@ -1586,14 +1551,13 @@ export interface EngineApi {
   /** Gestion des exos custom (table userAddedExercises). */
   addCustomExercise: typeof addCustomExercise;
   removeCustomExercise: typeof removeCustomExercise;
-  /** Flexibilité runtime (ajout/retrait exos en séance, séance libre). */
+  /** Flexibilité runtime (ajout/retrait exos en séance). */
   addExerciseToCurrentSession: typeof addExerciseToCurrentSession;
   removeExerciseFromCurrentSession: typeof removeExerciseFromCurrentSession;
+  /** Remplace tous les exercices de la séance (Tout retirer, Remettre, favoris cochés). */
+  setCurrentSessionItems: typeof setCurrentSessionItems;
   /** Une série de plus sur un exercice de la séance. */
   addSetToCurrentSessionItem: typeof addSetToCurrentSessionItem;
-  /** Séance libre composée dans la feuille de création. */
-  startCustomSession: typeof startCustomSession;
-  planCustomSessionForDay: typeof planCustomSessionForDay;
   /** Édition chirurgicale du cycle en cours (exos / nom). */
   renameCycleDay: typeof renameCycleDay;
   addExerciseToCycleDay: typeof addExerciseToCycleDay;
@@ -1616,13 +1580,11 @@ export function useEngine(): EngineApi {
       toggleFavorite,
       setRepRange,
       setExerciseNote,
-      shouldSuggestFavorite,
       applyVariantReplacements,
       setManualE1rm,
       resetE1rm,
-      generateAndStoreSession,
-      planSessionForDay,
-      loadPlannedSessionForRunner,
+      openTodaySession,
+      noteDay,
       replaceSessionExercise,
       cancelPlannedSession,
       skipCurrentSession,
@@ -1639,9 +1601,8 @@ export function useEngine(): EngineApi {
       removeCustomExercise,
       addExerciseToCurrentSession,
       removeExerciseFromCurrentSession,
+      setCurrentSessionItems,
       addSetToCurrentSessionItem,
-      startCustomSession,
-      planCustomSessionForDay,
       renameCycleDay,
       addExerciseToCycleDay,
       removeExerciseFromCycleDay,

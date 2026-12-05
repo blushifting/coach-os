@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { developGoals } from '@/test-utils/fixtures';
 import { Catalog } from '@/engine/catalog';
 import {
-  buildCustomSessionPlan,
+  buildSessionPlan,
   endOfCycle,
   endOfWeek,
   generateSession,
@@ -170,7 +170,7 @@ describe('toutes les semaines et toutes les séances suivent la même règle', (
       })),
     });
     const program = generateSession(state, catalog, 0, '2026-02-04').items[0]!;
-    const custom = buildCustomSessionPlan(state, catalog, {
+    const custom = buildSessionPlan(state, catalog, {
       seanceDate: '2026-02-04',
       slots: [{ exerciseId: exercise_id, nSets: sets.length }],
     }).items[0]!;

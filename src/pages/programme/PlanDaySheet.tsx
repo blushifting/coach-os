@@ -1,29 +1,28 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { ProposedExerciseList } from '@/components/ProposedExerciseList';
 import { Sheet } from '@/components/Sheet';
 import { useEngine } from '@/hooks/useEngine';
-import { getDb } from '@/db';
-import type { SessionRow } from '@/db/schema';
+import { useProposalSources } from '@/hooks/useProposalSources';
+import { cn } from '@/lib/cn';
 import { dateKey, type CalendarDay } from '@/lib/dashboard';
-import { dayDisplayName, sessionDisplayName } from '@/lib/session-label';
-import { CreateSessionButton } from './CreateSessionSheet';
-import { useCoachOsStore } from '@/store';
+import { muscleListInSentence } from '@/lib/progress';
+import { dayDisplayName, formatLongDate, sessionDisplayName } from '@/lib/session-label';
 import {
-  suggestNextSession,
-  type SessionSuggestion,
-} from '@/lib/session-suggestion';
+  forecastNotedDays,
+  isKotshMode,
+  keepsContent,
+  proposeToday,
+  type DayProposal,
+  type ProposedItem,
+} from '@/lib/session-proposal';
+import { useCoachOsStore } from '@/store';
 import type { Catalog } from '@/engine/catalog';
-import type {
-  SessionFeedback,
-  SessionPlan,
-  SetFeedback,
-  WeeklyTemplate,
-} from '@/engine/models';
+import type { SessionFeedback, SetFeedback, WeeklyTemplate } from '@/engine/models';
 import { displayExerciseName, kgUnitLabelShort } from '@/lib/catalog-filter';
 import { useGymBrand, useToday } from '@/store/selectors';
-import { estimateDayDurationMinutes } from '@/lib/onboarding-preview';
 
 interface PlanDaySheetProps {
   readonly open: boolean;
@@ -33,18 +32,19 @@ interface PlanDaySheetProps {
 }
 
 /**
- * Sheet "Voir / planifier la séance de ce jour" — Conv #10d.
+ * Feuille d'un jour du calendrier.
  *
- * Distingue planification (jour futur ou aujourd'hui) du démarrage effectif :
- *  - **free-future** (futur) : choisir une séance + bouton "Programmer pour ce jour".
- *  - **free-future** (aujourd'hui) : choisir une séance + "Programmer et commencer".
- *  - **planned** (aujourd'hui) : preview des exos + bouton "Démarrer la séance".
- *  - **planned** (futur) : preview read-only + bouton "Annuler la séance".
- *  - **planned** (passé non fait) : message "Non faite" + "Annuler".
- *  - **completed / skipped / rest-past** : message d'état, pas d'action.
+ *  - **Aujourd'hui** : la séance proposée, puis « Nouvelle séance » (et « Ne
+ *    plus prévoir ce jour » s'il était noté).
+ *  - **Jour libre à venir** : « Prévoir une séance » note le jour, sans exercice.
+ *  - **Jour noté** : son contenu prévisionnel (la règle, ou la rotation du
+ *    programme, appliquée jour noté après jour noté), recalculé à l'ouverture.
+ *    Une séance programmée par une ancienne version garde son contenu en mode
+ *    programme.
+ *  - **Séance faite** : ce qui a été fait.
  *
- * Le démarrage est verrouillé hors-jour : impossible d'avancer une séance
- * planifiée si la date ne correspond pas à aujourd'hui (cf. `loadPlannedSessionForRunner`).
+ * Le statut se relit dans le store : noter un jour ou ne plus le prévoir met la
+ * feuille à jour sans la fermer.
  */
 export function PlanDaySheet({ open, day, cyclePlan, onClose }: PlanDaySheetProps) {
   const engine = useEngine();
@@ -52,382 +52,219 @@ export function PlanDaySheet({ open, day, cyclePlan, onClose }: PlanDaySheetProp
   const catalog = useCoachOsStore((s) => s.catalog);
   const feedbacks = useCoachOsStore((s) => s.history.feedbacks);
   const sessions = useCoachOsStore((s) => s.history.sessions);
-  const userState = useCoachOsStore((s) => s.userState);
+  const sources = useProposalSources();
   const today = useToday();
-  const [pending, setPending] = useState<number | null>(null);
-  const [cancelling, setCancelling] = useState(false);
-  const [plannedSession, setPlannedSession] = useState<SessionRow | null>(null);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // 2 — feedback du jour pour status='completed' (mini-bilan inline).
-  const completedFeedback = useMemo(() => {
-    if (day === null || day.status !== 'completed') return null;
-    return feedbacks.find((f) => f.feedback.seance_date === day.date) ?? null;
-  }, [day, feedbacks]);
+  const todayKey = dateKey(today);
+  const date = day?.date ?? todayKey;
+  const isToday = date === todayKey;
+  const isPast = date < todayKey;
+  const kotsh = sources === null || isKotshMode(sources.state);
 
-  // Suggestion prédictive de séance / repos au planning. Rotation
-  // stricte (A→B→C…) + cadence de repos selon la fréquence hebdo (cf.
-  // `lib/session-suggestion`). Remplace l'ancien rythme imposé du calendrier,
-  // la rotation par muscles et le nudge de périodicité. On n'alimente que les
-  // séances faites + planifiées (date + label) ; la fonction ignore tout ce qui
-  // est daté après le jour visé.
-  const suggestion = useMemo<SessionSuggestion>(() => {
-    if (day === null || userState === null) return null;
-    const cyclePlan = userState.current_cycle_plan;
-    if (cyclePlan === null) return null;
-    if (day.status !== 'free-future') return null;
-    const dayLabels = cyclePlan.days.map((d) => d.label);
-    // Date ancrée sur la démo si active (cf. `useToday`).
-    const todayKey = dateKey(today);
-    const recent: { date: string; label: string }[] = [];
-    for (const fb of feedbacks) {
-      recent.push({ date: fb.feedback.seance_date, label: fb.feedback.label });
-    }
-    for (const s of sessions) {
-      if (s.status !== 'planned') continue;
-      // Une séance planifiée mais déjà passée sans avoir été faite
-      // (annulée, ou simplement non honorée) ne doit PAS compter comme une
-      // séance effectuée : sinon la reco du lendemain enchaîne la rotation et
-      // la cadence de repos comme si elle avait eu lieu. Seules comptent les
-      // séances faites (feedbacks) et les séances planifiées encore à venir.
-      if (s.seance_date < todayKey) continue;
-      recent.push({ date: s.seance_date, label: s.plan.label });
-    }
-    return suggestNextSession(
-      day.date,
-      dayLabels,
-      recent,
-      userState.profile.sessions_per_week,
-    );
-  }, [day, feedbacks, sessions, userState, today]);
+  const feedback = useMemo(
+    () => feedbacks.find((f) => f.feedback.seance_date === date)?.feedback ?? null,
+    [feedbacks, date],
+  );
+  const planned = useMemo(
+    () => sessions.find((s) => s.status === 'planned' && s.seance_date === date) ?? null,
+    [sessions, date],
+  );
+  const kept = planned !== null && keepsContent(planned.plan, kotsh) ? planned.plan : null;
 
-  // Charge la session planifiée correspondant à ce jour (si statut planned).
-  useEffect(() => {
-    if (day === null || (day.sessionId === null && day.status !== 'planned')) {
-      setPlannedSession(null);
-      return;
-    }
-    if (day.sessionId !== null) {
-      void getDb().sessions.get(day.sessionId).then((row) => {
-        setPlannedSession(row ?? null);
-      });
-    } else {
-      setPlannedSession(null);
-    }
-  }, [day]);
+  // Contenu à montrer : celui d'une séance gardée telle quelle, sinon la séance
+  // proposée (aujourd'hui) ou prévue (jour noté).
+  const proposal = useMemo<DayProposal | null>(() => {
+    if (sources === null || day === null || isPast || kept !== null) return null;
+    if (isToday) return proposeToday(sources, todayKey);
+    if (planned === null) return null;
+    return forecastNotedDays(sources, todayKey).get(date) ?? null;
+  }, [sources, day, isPast, kept, isToday, todayKey, planned, date]);
 
   if (day === null) return null;
+  const completed = day.status === 'completed' || feedback !== null;
 
-  const todayKey = dateKey(today);
-  const isToday = day.date === todayKey;
-  const isFuture = day.date > todayKey;
-  const isPast = day.date < todayKey;
-
-  async function planSession(dayIndex: number, startNow: boolean) {
-    if (day === null) return;
-    setPending(dayIndex);
+  async function run(action: () => Promise<unknown>, then?: () => void) {
+    setPending(true);
     setError(null);
     try {
-      if (startNow) {
-        await engine.generateAndStoreSession({ dayIndex, seanceDate: day.date });
-        onClose();
-        navigate('/seance/runner');
-      } else {
-        await engine.planSessionForDay({ dayIndex, seanceDate: day.date });
-        onClose();
-      }
+      await action();
+      then?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setPending(null);
+      setPending(false);
     }
   }
 
-  async function startPlanned(sessionId: number) {
-    setPending(-1);
-    setError(null);
-    try {
-      await engine.loadPlannedSessionForRunner(sessionId);
-      onClose();
-      navigate('/seance/runner');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setPending(null);
-    }
-  }
+  const unnote =
+    planned?.id === undefined
+      ? null
+      : () => void run(() => engine.cancelPlannedSession(planned.id!));
 
-  async function cancelPlanned(sessionId: number) {
-    setCancelling(true);
-    setError(null);
-    try {
-      await engine.cancelPlannedSession(sessionId);
-      onClose();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setCancelling(false);
-    }
+  let content: ReactNode;
+  if (completed) {
+    content = (
+      <CompletedSessionBlock day={day} feedback={feedback} catalog={catalog} cyclePlan={cyclePlan} />
+    );
+  } else if (isToday) {
+    content = (
+      <>
+        {kept !== null ? (
+          <KeptContent plan={kept} catalog={catalog} />
+        ) : (
+          proposal !== null && <DayContent proposal={proposal} catalog={catalog} cyclePlan={cyclePlan} />
+        )}
+        <Button
+          size="lg"
+          fullWidth
+          disabled={pending}
+          data-testid="btn-new-session"
+          onClick={() =>
+            void run(
+              () => engine.openTodaySession(todayKey),
+              () => {
+                onClose();
+                navigate('/seance/runner');
+              },
+            )
+          }
+        >
+          {pending ? 'Ouverture…' : 'Nouvelle séance'}
+        </Button>
+        {unnote !== null && (
+          <Button variant="ghost" fullWidth disabled={pending} onClick={unnote} data-testid="btn-unnote-day">
+            Ne plus prévoir ce jour
+          </Button>
+        )}
+      </>
+    );
+  } else if (isPast) {
+    content = (
+      <p className="text-sm text-anthracite-200" data-testid="day-status-text">
+        Pas de séance ce jour-là.
+      </p>
+    );
+  } else if (planned !== null) {
+    content = (
+      <>
+        <Pill className="border-blue-500 bg-blue-800/60 text-white">Séance prévue</Pill>
+        {kept !== null ? (
+          <KeptContent plan={kept} catalog={catalog} />
+        ) : (
+          proposal !== null && (
+            <div className="flex flex-col gap-2" data-testid="day-forecast">
+              <span className="text-sm font-semibold text-white">Contenu prévisionnel</span>
+              <DayContent proposal={proposal} catalog={catalog} cyclePlan={cyclePlan} />
+              <p className="text-xs leading-relaxed text-anthracite-300">
+                Il changera selon tes séances d'ici là.
+              </p>
+            </div>
+          )
+        )}
+        <Button variant="secondary" fullWidth disabled={pending} onClick={unnote ?? undefined} data-testid="btn-unnote-day">
+          Ne plus prévoir ce jour
+        </Button>
+      </>
+    );
+  } else {
+    content = (
+      <Button
+        size="lg"
+        fullWidth
+        disabled={pending}
+        data-testid="btn-note-day"
+        onClick={() => void run(() => engine.noteDay(date))}
+      >
+        Prévoir une séance
+      </Button>
+    );
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={formatHumanDate(day.date)}>
+    <Sheet open={open} onClose={onClose} title={formatLongDate(date)}>
       <div className="flex flex-col gap-4" data-testid="plan-day-sheet-content">
-        {day.status === 'completed' && (
-          <CompletedSessionBlock
-            day={day}
-            feedback={completedFeedback?.feedback ?? null}
-            catalog={catalog}
-            cyclePlan={cyclePlan}
-          />
-        )}
-
-        {day.status === 'rest-past' && (
-          <p className="text-sm text-anthracite-300" data-testid="day-status-text">
-            Jour passé. Aucune séance enregistrée.
-          </p>
-        )}
-
-        {day.status === 'planned' && plannedSession !== null && (
-          <PlannedSessionBlock
-            session={plannedSession}
-            catalog={catalog}
-            isToday={isToday}
-            isFuture={isFuture}
-            isPast={isPast}
-            pending={pending === -1}
-            cancelling={cancelling}
-            onStart={() => startPlanned(plannedSession.id!)}
-            onCancel={() => cancelPlanned(plannedSession.id!)}
-          />
-        )}
-
-        {day.status === 'free-future' && (
-          <>
-            {suggestion?.kind === 'rest' && (
-              <RestSuggestion recentLabels={suggestion.recentLabels} cyclePlan={cyclePlan} />
-            )}
-            <FreeFutureBlock
-              cyclePlan={cyclePlan}
-              catalog={catalog}
-              isToday={isToday}
-              seanceDate={day.date}
-              pending={pending}
-              suggestion={suggestion?.kind === 'session' ? suggestion : null}
-              onPick={(dayIndex) => planSession(dayIndex, isToday)}
-              onClose={onClose}
-            />
-          </>
-        )}
-
-        {error && (
-          <p
-            role="alert"
-            data-testid="plan-day-error"
-            className="text-sm text-sang-500"
-          >
+        {content}
+        {error !== null && (
+          <p role="alert" data-testid="plan-day-error" className="text-sm text-sang-500">
             {error}
           </p>
         )}
-
-        <Button
-          variant="ghost"
-          size="md"
-          fullWidth
-          onClick={onClose}
-          data-testid="plan-day-close"
-        >
-          Fermer
-        </Button>
       </div>
     </Sheet>
   );
 }
 
-function PlannedSessionBlock({
-  session,
-  catalog,
-  isToday,
-  isFuture,
-  isPast,
-  pending,
-  cancelling,
-  onStart,
-  onCancel,
-}: {
-  readonly session: SessionRow;
-  readonly catalog: Catalog | null;
-  readonly isToday: boolean;
-  readonly isFuture: boolean;
-  readonly isPast: boolean;
-  readonly pending: boolean;
-  readonly cancelling: boolean;
-  readonly onStart: () => void;
-  readonly onCancel: () => void;
-}) {
-  const plan: SessionPlan = session.plan;
-  const brand = useGymBrand();
+function Pill({ className, children }: { readonly className: string; readonly children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3" data-testid="day-status-text">
-      <p className="text-sm text-anthracite-100">
-        La séance <strong className="text-white">{sessionDisplayName(plan)}</strong> est
-        programmée
-        {isFuture && ' pour ce jour'}
-        {isToday && " aujourd'hui"}
-        {isPast && ' (non faite)'}.
-      </p>
+    <span className={cn('self-start rounded-full border px-2.5 py-1 text-xs font-medium', className)}>
+      {children}
+    </span>
+  );
+}
 
-      <Card className="flex flex-col gap-1.5">
-        <span className="text-xs uppercase tracking-wide text-anthracite-300">
-          Exercices prévus
+/** Séance proposée ou prévue : ses exercices, ou pourquoi il n'y en a pas. */
+function DayContent({
+  proposal,
+  catalog,
+  cyclePlan,
+}: {
+  readonly proposal: DayProposal;
+  readonly catalog: Catalog | null;
+  readonly cyclePlan: WeeklyTemplate | null;
+}) {
+  const { day, restAfter } = proposal;
+  return (
+    <div className="flex flex-col gap-2">
+      {restAfter !== null && <RestSuggestion recentLabels={restAfter} cyclePlan={cyclePlan} />}
+      {day !== null && (
+        <span className="text-sm text-anthracite-100">
+          Séance <strong className="text-white">{sessionDisplayName(day)}</strong>
         </span>
-        <ul
-          className="flex flex-col gap-1 text-sm text-anthracite-100"
-          data-testid="planned-session-items"
-        >
-          {plan.items.map((item, i) => {
-            // Nom FR depuis le catalog (fallback exercise_id si
-            // absent). Cohérent avec l'affichage "séance faite" en dessous.
-            const name =
-              catalog !== null && catalog.has(item.exercise_id)
-                ? displayExerciseName(catalog.get(item.exercise_id), brand ?? undefined)
-                : item.exercise_id;
-            return (
-              <li key={`${item.exercise_id}-${i}`}>{name}</li>
-            );
-          })}
-        </ul>
-      </Card>
-
-      {isToday && (
-        <Button
-          variant="primary"
-          size="md"
-          fullWidth
-          onClick={onStart}
-          disabled={pending}
-          data-testid="btn-start-planned"
-        >
-          {pending ? 'Démarrage…' : 'Démarrer la séance'}
-        </Button>
       )}
-
-      {isFuture && (
-        <p className="text-xs text-anthracite-300">
-          Tu pourras la démarrer le jour prévu.
+      {proposal.exercises.length > 0 ? (
+        <ProposedExerciseList items={proposal.exercises} catalog={catalog} testId="day-exercises" />
+      ) : (
+        <p className="text-sm leading-relaxed text-anthracite-200" data-testid="day-no-exercise">
+          {proposal.marksReached
+            ? 'Aucun exercice : tes objectifs de la semaine seront atteints.'
+            : proposal.resting.length > 0
+              ? `Aucun exercice : ces muscles auront travaillé la veille : ${muscleListInSentence(proposal.resting)}.`
+              : 'Aucun exercice.'}
         </p>
       )}
-
-      <Button
-        variant="secondary"
-        size="md"
-        fullWidth
-        onClick={onCancel}
-        disabled={cancelling}
-        data-testid="btn-cancel-planned"
-      >
-        {cancelling ? 'Annulation…' : 'Annuler cette séance'}
-      </Button>
     </div>
   );
 }
 
-function FreeFutureBlock({
-  cyclePlan,
+/** Séance gardée telle quelle (déjà ouverte, ou programmée en mode programme). */
+function KeptContent({
+  plan,
   catalog,
-  isToday,
-  seanceDate,
-  pending,
-  suggestion,
-  onPick,
-  onClose,
 }: {
-  readonly cyclePlan: WeeklyTemplate | null;
+  readonly plan: { readonly label: string; readonly custom_name?: string | null; readonly items: readonly { readonly exercise_id: string; readonly sets: readonly unknown[] }[] };
   readonly catalog: Catalog | null;
-  readonly isToday: boolean;
-  readonly seanceDate: string;
-  readonly pending: number | null;
-  readonly suggestion: {
-    readonly dayIndex: number;
-    readonly previousLabel: string | null;
-  } | null;
-  readonly onPick: (dayIndex: number) => void;
-  readonly onClose: () => void;
 }) {
-  if (cyclePlan === null || cyclePlan.days.length === 0) {
-    return (
-      <p className="text-sm text-anthracite-300" data-testid="day-status-text">
-        Aucun programme pour le moment.
-      </p>
-    );
-  }
+  const name = sessionDisplayName(plan);
+  const items: ProposedItem[] = plan.items.map((it) => ({
+    exercise_id: it.exercise_id,
+    sets: it.sets.length,
+  }));
   return (
-    <div className="flex flex-col gap-2" data-testid="day-status-text">
-      <p className="text-sm text-anthracite-300">
-        {isToday
-          ? 'Choisis la séance à démarrer maintenant'
-          : 'Choisis la séance à programmer ce jour'}
-        .
-      </p>
-      {suggestion !== null && suggestion.previousLabel !== null && (
-        <p
-          className="rounded-lg border border-blue-700/40 bg-blue-900/20 px-3 py-2 text-xs leading-relaxed text-anthracite-100"
-          data-testid="session-suggestion"
-        >
-          Tu as fait la séance{' '}
-          <strong className="text-white">
-            {dayDisplayName(suggestion.previousLabel, cyclePlan)}
-          </strong>{' '}
-          récemment. Pour varier les muscles, passe sur la séance{' '}
-          <strong className="text-blue-200">
-            {sessionDisplayName(cyclePlan.days[suggestion.dayIndex] ?? { label: '' })}
-          </strong>
-          .
-        </p>
+    <div className="flex flex-col gap-2">
+      {name.length > 0 && (
+        <span className="text-sm text-anthracite-100">
+          Séance <strong className="text-white">{name}</strong>
+        </span>
       )}
-      <ul className="flex flex-col gap-2">
-        {cyclePlan.days.map((d, i) => {
-          const isSuggested = suggestion?.dayIndex === i;
-          const nExos = d.exercises.length;
-          const nSets = d.exercises.reduce((acc, e) => acc + e.base_sets, 0);
-          const durationMin =
-            catalog !== null ? Math.round(estimateDayDurationMinutes(d, catalog)) : 0;
-          return (
-            <li key={i} className="flex items-stretch gap-2">
-              <Button
-                variant={isSuggested ? 'primary' : 'secondary'}
-                size="md"
-                fullWidth
-                disabled={pending !== null}
-                onClick={() => onPick(i)}
-                data-testid={`plan-slot-${i}`}
-                className="!h-auto !min-h-[2.75rem] flex-col gap-0.5 py-2"
-              >
-                <span className="font-medium">
-                  {pending === i ? '…' : sessionDisplayName(d)}
-                  {isSuggested ? ' ★' : ''}
-                </span>
-                <span className="text-[11px] font-normal opacity-75 tabular-nums">
-                  {nExos} exos · {nSets} séries
-                  {durationMin > 0 ? ` · ~${durationMin} min` : ''}
-                </span>
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-      <CreateSessionButton
-        isToday={isToday}
-        seanceDate={seanceDate}
-        catalog={catalog}
-        onPlanned={onClose}
-      />
+      <ProposedExerciseList items={items} catalog={catalog} testId="day-exercises" />
     </div>
   );
 }
 
 // =============================================================================
-// Bilan inline pour status='completed' (Conv #14b-2)
+// Séance faite : ce qui a été fait
 // =============================================================================
 
 interface ExerciseRollup {
@@ -490,11 +327,12 @@ function CompletedSessionBlock({
   readonly catalog: Catalog | null;
   readonly cyclePlan: WeeklyTemplate | null;
 }) {
+  const brand = useGymBrand();
   if (feedback === null) {
     return (
       <p className="text-sm text-anthracite-300" data-testid="day-status-text">
         La séance{' '}
-        {day.sessionLabel !== null && (
+        {day.sessionLabel !== null && day.sessionLabel !== '' && (
           <>
             <strong className="text-white">{dayDisplayName(day.sessionLabel, cyclePlan)}</strong>{' '}
           </>
@@ -505,13 +343,16 @@ function CompletedSessionBlock({
   }
   const rollups = rollupByExercise(feedback.sets);
   const volume = totalVolumeKg(feedback.sets);
-  const brand = useGymBrand();
+  const name = sessionDisplayName(feedback);
   return (
     <div className="flex flex-col gap-3" data-testid="day-status-text">
-      <p className="text-sm text-anthracite-100">
-        La séance <strong className="text-white">{sessionDisplayName(feedback)}</strong> est
-        faite.
-      </p>
+      {name.length > 0 ? (
+        <p className="text-sm text-anthracite-100">
+          La séance <strong className="text-white">{name}</strong> est faite.
+        </p>
+      ) : (
+        <Pill className="border-emerald-500 bg-emerald-700/70 text-white">Séance faite</Pill>
+      )}
       {rollups.length > 0 && (
         <Card className="flex flex-col gap-1.5" data-testid="completed-session-rollup">
           <span className="text-xs uppercase tracking-wide text-anthracite-300">
@@ -587,18 +428,4 @@ function RestSuggestion({
       </p>
     </Card>
   );
-}
-
-function formatHumanDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const date = new Date(y!, (m ?? 1) - 1, d ?? 1);
-  const formatted = date.toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  // Majuscule sur le jour de la semaine ("lundi 23 mai" →
-  // "Lundi 23 mai") en titre de sheet. fr-FR renvoie en minuscules par
-  // défaut, ce qui paraît bâclé en titre.
-  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }

@@ -9,7 +9,7 @@ import { useGymBrand } from '@/store/selectors';
 import { cn } from '@/lib/cn';
 import { MOTION } from '@/lib/motion';
 import { useCountUp } from '@/hooks/useMotion';
-import { sessionDisplayName } from '@/lib/session-label';
+import { sessionNameOrDate } from '@/lib/session-label';
 import { muscleLabel, volumeScale } from '@/lib/progress';
 import { formatSets, markLabel, VolumeBar, VOLUME_TEXT } from '@/components/VolumeBar';
 import type { RepRangeSuggestion } from '@/engine/progression';
@@ -27,6 +27,8 @@ interface SessionSummaryProps {
   readonly label: string;
   /** Nom custom de la séance, s'il y en a un. */
   readonly customName?: string | null;
+  /** Date de la séance : le nom d'une séance sans nom. */
+  readonly seanceDate: string;
   readonly data: SessionSummaryData;
   readonly catalog: Catalog | null;
   /** Exercices dont la fourchette est trop étroite pour ses crans. */
@@ -60,6 +62,7 @@ const BAR_BASE_DELAY_MS = cardDelayMs(2) + 260;
 export function SessionSummary({
   label,
   customName,
+  seanceDate,
   data,
   catalog,
   rangeSuggestions = [],
@@ -74,7 +77,7 @@ export function SessionSummary({
       >
         <div className="flex flex-col gap-1">
           <span className="text-xs uppercase tracking-wide text-anthracite-300">
-            Bilan — {sessionDisplayName({ custom_name: customName, label })}
+            Bilan — {sessionNameOrDate({ custom_name: customName, label, seance_date: seanceDate })}
           </span>
           <span className="text-lg font-semibold text-white">
             Séance bouclée.

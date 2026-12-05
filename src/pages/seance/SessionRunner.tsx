@@ -7,8 +7,9 @@ import { Dialog } from '@/components/Dialog';
 import { ProgressRing } from '@/components/ProgressRing';
 import { cn } from '@/lib/cn';
 import { triggerHaptic } from '@/lib/haptics';
+import { Check } from '@/components/icons';
 import type { Catalog } from '@/engine/catalog';
-import { ChargeType, type SessionPlan } from '@/engine/models';
+import { ChargeType, type Exercise, type SessionPlan } from '@/engine/models';
 import { BODYWEIGHT_REPS_CAP, progressesByReps } from '@/engine/progression';
 import { useEngine } from '@/hooks/useEngine';
 import { useReducedMotion } from '@/hooks/useMotion';
@@ -16,7 +17,10 @@ import { MOTION } from '@/lib/motion';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand, useToday } from '@/store/selectors';
 import { displayExerciseName } from '@/lib/catalog-filter';
-import { sessionDisplayName } from '@/lib/session-label';
+import { formatLongDate, sessionDisplayName } from '@/lib/session-label';
+import { muscleListInSentence } from '@/lib/progress';
+import { proposeToday, type DayProposal } from '@/lib/session-proposal';
+import { useProposalSources } from '@/hooks/useProposalSources';
 import {
   countDoneSets,
   countPlannedSets,
@@ -123,9 +127,6 @@ export function SessionRunner({
   // Ajout/retrait d'exo en cours de séance.
   const [addOpen, setAddOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<number | null>(null);
-  // Proposition d'ajout aux favoris à la 3ᵉ utilisation
-  // (ajout ad-hoc ou variante). Contient l'exercise_id à proposer, ou null.
-  const [suggestFav, setSuggestFav] = useState<string | null>(null);
   // Repli (collapse) des cartes d'exo, par défaut selon `isExerciseCollapsed`.
   // L'override (nom ou chevron touché, exercice ajouté) est clé par
   // `exercise_id` et vit dans le store (`currentSessionCollapsed`) pour survivre
@@ -140,6 +141,32 @@ export function SessionRunner({
   const incomplete = done < total;
   const reducedMotion = useReducedMotion();
   const today = useToday();
+  const name = sessionDisplayName(plan);
+  const empty = plan.items.length === 0;
+
+  // Séance proposée pour ce jour : sert à « Remettre les exercices suggérés »
+  // et à dire pourquoi une séance est vide. Elle ne dépend que des séances
+  // faites : rien ne bouge pendant la séance.
+  const sources = useProposalSources();
+  const proposal = useMemo(
+    () => (sources === null ? null : proposeToday(sources, plan.seance_date)),
+    [sources, plan.seance_date],
+  );
+  const resting = proposal?.resting ?? [];
+
+  // Favoris à cocher dans une séance vide, par nom.
+  const favorites = useMemo<readonly Exercise[]>(() => {
+    if (catalog === null) return [];
+    const inSession = new Set(plan.items.map((it) => it.exercise_id));
+    return (userState?.favorite_exercise_ids ?? [])
+      .filter((id) => catalog.has(id) && !inSession.has(id))
+      .map((id) => catalog.get(id))
+      .sort((a, b) =>
+        displayExerciseName(a, brand ?? undefined).localeCompare(
+          displayExerciseName(b, brand ?? undefined),
+        ),
+      );
+  }, [catalog, plan.items, userState?.favorite_exercise_ids, brand]);
 
   // Signal ponctuel « l'algo vient de changer cette case ».
   const [recalibratedKeys, setRecalibratedKeys] = useState<ReadonlySet<string>>(NO_KEYS);
@@ -346,15 +373,21 @@ export function SessionRunner({
   return (
     <div className="flex flex-col gap-3" data-testid="session-runner">
       <Card accent data-testid="session-progress" className="flex items-center justify-between">
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] uppercase tracking-[0.18em] text-sang-400/90">
-            Séance
+        <div className="flex min-w-0 flex-col gap-1">
+          {/* Mode programme : le nom du jour (il se modifie dans l'éditeur du
+              programme). Mode Kotsh : pas de nom, la date suffit. */}
+          {name.length > 0 && (
+            <span className="text-[10px] uppercase tracking-[0.18em] text-sang-400/90">
+              Séance
+            </span>
+          )}
+          <span
+            className="font-display text-2xl leading-none tracking-wide text-white"
+            data-testid="session-title"
+          >
+            {name.length > 0 ? name : 'Séance'}
           </span>
-          {/* Le nom de séance ne se modifie plus ici (crayon
-              retiré) : programme → éditeur de cycle, custom → champ de création. */}
-          <span className="font-display text-2xl leading-none tracking-wide text-white">
-            {sessionDisplayName(plan)}
-          </span>
+          <span className="text-xs text-anthracite-200">{formatLongDate(plan.seance_date)}</span>
           <span className="flex items-center gap-1.5 text-xs text-anthracite-300">
             Cycle {plan.cycle_index} · Semaine {plan.week_in_cycle}
           </span>
@@ -380,6 +413,58 @@ export function SessionRunner({
           />
         </div>
       </Card>
+
+      {!empty && (
+        <div className="-my-1 flex min-h-[44px] items-center justify-between">
+          <span className="text-xs tabular-nums text-anthracite-200" data-testid="session-count">
+            {plan.items.length} exercice{plan.items.length > 1 ? 's' : ''}
+          </span>
+          {/* Partir de zéro : seulement avant la première série cochée. */}
+          {done === 0 && !demoActive && (
+            <button
+              type="button"
+              onClick={() => void engine.setCurrentSessionItems([])}
+              disabled={finishing}
+              data-testid="btn-clear-session"
+              className="flex min-h-[44px] items-center px-2 text-xs text-anthracite-200 underline decoration-anthracite-500 underline-offset-4 hover:text-white"
+            >
+              Tout retirer
+            </button>
+          )}
+        </div>
+      )}
+
+      {!empty && resting.length > 0 && (
+        <p
+          data-testid="session-resting"
+          className="rounded-lg border border-blue-700/40 bg-blue-900/20 px-3 py-2 text-xs leading-relaxed text-blue-100"
+        >
+          Travaillés hier, gardés pour une prochaine séance&nbsp;: {muscleListInSentence(resting)}.
+        </p>
+      )}
+
+      {empty && (
+        <EmptySession
+          proposal={proposal}
+          onRestore={() =>
+            void engine.setCurrentSessionItems(
+              (proposal?.exercises ?? []).map((e) => ({ exerciseId: e.exercise_id, nSets: e.sets })),
+            )
+          }
+        />
+      )}
+
+      {empty && !demoActive && (
+        <FavoritePicker
+          favorites={favorites}
+          disabled={finishing}
+          onAdd={(ids) =>
+            void engine.setCurrentSessionItems(
+              ids.map((exerciseId) => ({ exerciseId, nSets: ADDED_SETS })),
+            )
+          }
+        />
+      )}
 
       <ul className="flex flex-col gap-3">
         {plan.items.map((item, i) => {
@@ -637,7 +722,7 @@ export function SessionRunner({
           mais ne pas concurrencer le tap principal. Désactivé en démo et
           pendant qu'une finalisation est en vol. */}
       <Button
-        variant="ghost"
+        variant={empty ? 'secondary' : 'ghost'}
         size="md"
         fullWidth
         onClick={() => setAddOpen(true)}
@@ -738,7 +823,6 @@ export function SessionRunner({
                   ...useCoachOsStore.getState().currentSessionCollapsed,
                   [newExId]: wasCollapsed,
                 });
-                if (engine.shouldSuggestFavorite(newExId)) setSuggestFav(newExId);
               }
         }
       />
@@ -757,33 +841,7 @@ export function SessionRunner({
             ...useCoachOsStore.getState().currentSessionCollapsed,
             [id]: false,
           });
-          if (engine.shouldSuggestFavorite(id)) setSuggestFav(id);
         }}
-      />
-
-      {/* Proposer l'ajout aux favoris à la 3ᵉ utilisation. */}
-      <Dialog
-        open={suggestFav !== null}
-        title="Ajouter aux favoris ?"
-        description={(() => {
-          if (suggestFav === null) return null;
-          const ex = safeGet(catalog, suggestFav);
-          const name = ex ? displayExerciseName(ex, brand ?? undefined) : suggestFav;
-          return (
-            <>
-              Tu utilises souvent <strong>{name}</strong>. En favori, tu le
-              retrouves en tête du Catalogue.
-            </>
-          );
-        })()}
-        confirmLabel="Ajouter aux favoris"
-        cancelLabel="Non merci"
-        onConfirm={() => {
-          const id = suggestFav;
-          setSuggestFav(null);
-          if (id !== null) void engine.toggleFavorite(id);
-        }}
-        onCancel={() => setSuggestFav(null)}
       />
 
       {/* Confirmation systématique avant retrait d'un exo. Texte
@@ -821,6 +879,122 @@ export function SessionRunner({
         }}
         onCancel={() => setConfirmRemove(null)}
       />
+    </div>
+  );
+}
+
+/** Séries d'un favori ajouté à une séance vide. */
+const ADDED_SETS = 3;
+
+/**
+ * Séance sans exercice : vidée par l'utilisateur (on peut remettre la séance
+ * proposée), objectifs de la semaine atteints, ou muscles à laisser récupérer.
+ */
+function EmptySession({
+  proposal,
+  onRestore,
+}: {
+  readonly proposal: DayProposal | null;
+  readonly onRestore: () => void;
+}) {
+  const cleared = proposal !== null && proposal.exercises.length > 0;
+  const { title, text } = cleared
+    ? { title: 'Séance vide', text: 'Ajoute les exercices que tu veux faire.' }
+    : proposal?.marksReached === true
+      ? {
+          title: 'Objectifs de la semaine atteints',
+          text: "Ce que tu ajoutes aujourd'hui, c'est en plus.",
+        }
+      : proposal !== null && proposal.resting.length > 0
+        ? {
+            title: 'Laisse récupérer tes muscles',
+            text: `Ils ont travaillé hier : ${muscleListInSentence(proposal.resting)}. Tu peux quand même ajouter ce que tu veux.`,
+          }
+        : { title: 'Séance vide', text: 'Ajoute les exercices que tu veux faire.' };
+  return (
+    <Card className="flex flex-col gap-2" data-testid="empty-session">
+      <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+        {!cleared && proposal?.marksReached === true && (
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-700/70 text-white">
+            <Check />
+          </span>
+        )}
+        {title}
+      </h2>
+      <p className="text-sm leading-relaxed text-anthracite-200">{text}</p>
+      {cleared && (
+        <Button
+          variant="secondary"
+          className="mt-1 self-start"
+          onClick={onRestore}
+          data-testid="btn-restore-session"
+        >
+          Remettre les exercices suggérés
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+/** Favoris à cocher, puis ajoutés d'un coup : ils ne disparaissent pas au premier choix. */
+function FavoritePicker({
+  favorites,
+  disabled,
+  onAdd,
+}: {
+  readonly favorites: readonly Exercise[];
+  readonly disabled: boolean;
+  readonly onAdd: (ids: readonly string[]) => void;
+}) {
+  const brand = useGymBrand() ?? undefined;
+  const [checked, setChecked] = useState<readonly string[]>([]);
+  if (favorites.length === 0) return null;
+  const toggle = (id: string) =>
+    setChecked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs text-anthracite-200">Tes favoris</span>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Tes favoris">
+        {favorites.map((ex) => {
+          const on = checked.includes(ex.id);
+          return (
+            <button
+              key={ex.id}
+              type="button"
+              aria-pressed={on}
+              data-testid={`fav-${ex.id}`}
+              onClick={() => toggle(ex.id)}
+              className={cn(
+                'flex min-h-[44px] items-center gap-2 rounded-full border py-1 pl-2 pr-3.5 text-left text-[13px] text-white transition active:scale-[0.98]',
+                on ? 'border-sang-500 bg-sang-900/40' : 'border-anthracite-600 bg-anthracite-800',
+              )}
+            >
+              {on ? (
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sang-600 text-white">
+                  <Check />
+                </span>
+              ) : (
+                <ChargeBadge charge={ex.charge} size={24} />
+              )}
+              {displayExerciseName(ex, brand)}
+            </button>
+          );
+        })}
+      </div>
+      {checked.length > 0 && (
+        <Button
+          fullWidth
+          className="mt-1"
+          disabled={disabled}
+          data-testid="btn-add-favorites"
+          onClick={() => {
+            onAdd(checked);
+            setChecked([]);
+          }}
+        >
+          {checked.length > 1 ? `Ajouter ces ${checked.length} exercices` : 'Ajouter cet exercice'}
+        </Button>
+      )}
     </div>
   );
 }

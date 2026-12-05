@@ -4,8 +4,8 @@ import { runOnboardingMinimal } from './_helpers';
 /**
  * E2E runner séance — Conv #14b-1 (onglet "Séance" supprimé).
  *
- * Le démarrage passe désormais 100 % par le `PlanDaySheet` du Programme :
- *  - tap sur un jour libre d'aujourd'hui → "Démarrer" → /seance/runner
+ * Le démarrage passe par la feuille du jour (`PlanDaySheet`) :
+ *  - tap sur aujourd'hui → « Nouvelle séance » (préremplie) → /seance/runner
  *  - cocher / saisir → "Terminer" → bilan
  *  - bouton « Retour à l'accueil » → /programme
  */
@@ -30,8 +30,9 @@ test('seance : depuis programme → runner → terminer → bilan → retour', a
   await future.click();
   await expect(page.getByTestId('plan-day-sheet-content')).toBeVisible();
 
-  // Démarrer le 1er slot du programme (jour d'aujourd'hui → start immédiat).
-  await page.getByTestId('plan-slot-0').click();
+  // La séance du jour est proposée, puis ouverte par « Nouvelle séance ».
+  await expect(page.getByTestId('day-exercises')).toBeVisible();
+  await page.getByTestId('btn-new-session').click();
   await expect(page).toHaveURL(/\/seance\/runner$/);
   await expect(page.getByTestId('session-runner')).toBeVisible();
   await expect(page.getByTestId('session-progress')).toBeVisible();
@@ -72,11 +73,27 @@ test('seance : détail exo affiche le nom + muscles', async ({ page }) => {
   await runOnboardingMinimal(page);
   const future = page.locator('[data-testid^="day-"][data-status="free-future"]').first();
   await future.click();
-  await page.getByTestId('plan-slot-0').click();
+  await page.getByTestId('btn-new-session').click();
   await expect(page.getByTestId('session-runner')).toBeVisible();
 
   await page.getByTestId('btn-detail-0').click();
   await expect(page.getByTestId('exercise-detail-content')).toBeVisible();
+});
+
+test('seance : tout retirer, remettre les exercices suggérés', async ({ page }) => {
+  await runOnboardingMinimal(page);
+  await page.locator('[data-testid^="day-"][data-status="free-future"]').first().click();
+  await page.getByTestId('btn-new-session').click();
+  const cards = page.locator('[data-testid^="exo-card-"]');
+  await expect(cards.first()).toBeVisible();
+  const n = await cards.count();
+
+  await page.getByTestId('btn-clear-session').click();
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByTestId('empty-session')).toContainText('Séance vide');
+
+  await page.getByTestId('btn-restore-session').click();
+  await expect(cards).toHaveCount(n);
 });
 
 // Conv #27 (1.17.8) : le bouton « Sauter cette séance » a été retiré de

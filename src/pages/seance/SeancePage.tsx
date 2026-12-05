@@ -53,6 +53,7 @@ export default function SeancePage() {
   const [summary, setSummary] = useState<{
     label: string;
     customName?: string | null;
+    seanceDate: string;
     data: SessionSummaryData;
     rangeSuggestions?: readonly RepRangeSuggestion[];
   } | null>(null);
@@ -171,7 +172,16 @@ export default function SeancePage() {
     // plan à l'ancien `prev` décalé d'un cran et EFFACERAIT la progression des
     // exos situés après celui retiré (bug #8). On ne garde la fusion que pour le
     // remplacement d'exo (même nb d'items, un slot change d'`exercise_id`).
-    if (prev.items.length !== currentSessionPlan.items.length) return;
+    // Contenu entièrement remplacé (`setCurrentSessionItems` remet les saisies à
+    // null) : on les reconstruit, calibration comprise pour les nouveaux exos.
+    if (prev.items.length !== currentSessionPlan.items.length) {
+      if (storedEntries === null) {
+        const calibration = computeCalibrationSet(currentSessionPlan);
+        calibrationSetRef.current = { sessionId: currentSessionId, set: calibration };
+        setStoredEntries(initEntries(currentSessionPlan, { calibrationExoIds: calibration }));
+      }
+      return;
+    }
 
     const current = storedEntries ?? [];
     const merged: SessionEntries = currentSessionPlan.items.map((item, i) => {
@@ -230,6 +240,7 @@ export default function SeancePage() {
           <SessionSummary
             label={summary.label}
             customName={summary.customName}
+            seanceDate={summary.seanceDate}
             data={summary.data}
             catalog={catalog}
             rangeSuggestions={summary.rangeSuggestions}
@@ -323,6 +334,7 @@ export default function SeancePage() {
               setSummary({
                 label: fb.label,
                 customName: fb.custom_name,
+                seanceDate: fb.seance_date,
                 data,
                 rangeSuggestions,
               });

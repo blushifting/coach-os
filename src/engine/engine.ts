@@ -207,30 +207,30 @@ export function refreshSessionTargets(
   return { ...plan, items, rpe_target: INTERNAL_RPE };
 }
 
-export interface BuildCustomSessionArgs {
+export interface BuildSessionArgs {
   readonly seanceDate: string;
-  /** Slots (exo + nb de séries) déjà choisis par l'UI (feuille de création). */
+  /** Exercices retenus et leur nombre de séries. */
   readonly slots: readonly { readonly exerciseId: string; readonly nSets: number }[];
-  /** Nom affiché choisi par l'user (sinon `null`). */
-  readonly displayName?: string | null;
+  /**
+   * Nom de rotation : celui du jour du programme en mode programme, vide en
+   * mode Kotsh (la date suffit). Défaut : vide.
+   */
+  readonly label?: string;
+  readonly customName?: string | null;
   /** Semaine du cycle de `seanceDate` (cf. `generateSession`). Défaut : semaine courante. */
   readonly weekInCycle?: number;
 }
 
 /**
- * Construit le `SessionPlan` d'une séance custom
- * (hors-rotation) à partir de slots déjà choisis. Pose une prescription par
- * série via `buildPrescriptions` (+ bootstrap e1RM transitoire NON persisté,
- * comme `generateSession`/`replaceSessionItem`).
- *
- * `label` reste `'Séance libre'` : une séance custom n'entre jamais dans la
- * rotation A/B/C (cf. `suggestNextSession`). Le nom lisible vit dans
- * `custom_name`.
+ * Construit le `SessionPlan` d'une séance à partir d'exercices déjà choisis
+ * (séance proposée, favoris cochés). Pose une prescription par série via
+ * `buildPrescriptions` (+ bootstrap e1RM transitoire NON persisté, comme
+ * `generateSession`/`replaceSessionItem`).
  */
-export function buildCustomSessionPlan(
+export function buildSessionPlan(
   state: UserState,
   catalog: Catalog,
-  args: BuildCustomSessionArgs,
+  args: BuildSessionArgs,
 ): SessionPlan {
   const week = args.weekInCycle ?? state.current_week_in_cycle;
   const items: SessionItem[] = [];
@@ -241,15 +241,14 @@ export function buildCustomSessionPlan(
     const sets = buildPrescriptions(state, ex, e1rmTotal, n);
     items.push({ exercise_id: slot.exerciseId, sets });
   }
-  const name = args.displayName?.trim();
   return {
     seance_date: args.seanceDate,
     week_in_cycle: week,
     cycle_index: state.cycle_index,
     rpe_target: INTERNAL_RPE,
     items,
-    label: 'Séance libre',
-    custom_name: name !== undefined && name.length > 0 ? name : null,
+    label: args.label ?? '',
+    custom_name: args.customName ?? null,
   };
 }
 

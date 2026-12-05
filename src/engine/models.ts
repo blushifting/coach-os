@@ -729,10 +729,9 @@ export interface UserState {
    */
   favorite_exercise_ids?: string[];
   /**
-   * Nombre de fois où l'utilisateur a choisi un exo en
-   * ajout ad-hoc / variante de remplacement en séance. Sert à proposer de
-   * l'ajouter aux favoris à la 3ᵉ utilisation (s'il ne l'est pas déjà).
-   * Clé = exercise_id. Absent sur anciens blobs.
+   * Ancien compteur d'ajouts en séance (proposition de favori à la 3ᵉ fois,
+   * retirée avec le programme au jour le jour). Plus lu ni incrémenté ; gardé
+   * pour que les anciennes versions relisent les données. À retirer ensuite.
    */
   exercise_pick_counts?: Record<string, number>;
   /**

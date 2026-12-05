@@ -53,8 +53,18 @@ test('programme : widgets + calendrier 5×7 + sheet planifier', async ({ page })
   await expect(page.getByTestId('plan-day-sheet-content')).toBeVisible();
 
   // Fermer la sheet
-  await page.getByTestId('plan-day-close').click();
+  await page.getByRole('button', { name: 'Fermer' }).click();
   await expect(page.getByTestId('plan-day-sheet-content')).toHaveCount(0);
+});
+
+test('calendrier : prévoir un jour, voir son contenu prévisionnel, ne plus le prévoir', async ({ page }) => {
+  await runOnboardingMinimal(page);
+  // Le 2e jour libre à venir (le 1er est aujourd'hui).
+  await page.locator('[data-testid^="day-"][data-status="free-future"]').nth(1).click();
+  await page.getByTestId('btn-note-day').click();
+  await expect(page.getByTestId('day-forecast')).toContainText('Contenu prévisionnel');
+  await page.getByTestId('btn-unnote-day').click();
+  await expect(page.getByTestId('btn-note-day')).toBeVisible();
 });
 
 test('cycle-bilan : page accessible et affiche message vide si pas de bilan', async ({ page }) => {
