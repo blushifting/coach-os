@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { cn } from '@/lib/cn';
 import { ChargeType } from '@/engine/models';
-import { kgUnitLabelShort } from '@/lib/catalog-filter';
 import { triggerHaptic } from '@/lib/haptics';
 import { type SetEntry, DEFAULT_RPE } from '@/lib/session-runner';
 
@@ -194,7 +193,6 @@ export function SetInput({
           index={index}
           load={effectiveLoad}
           bodyweightOnly={bodyweightOnly}
-          chargeType={chargeType}
           disabled={disableInputs}
           recalibrated={loadRecalibrated}
           onChange={(v) => onChange({ load_kg: v })}
@@ -366,7 +364,6 @@ interface LoadFieldProps {
   readonly index: number;
   readonly load: number | null;
   readonly bodyweightOnly: boolean;
-  readonly chargeType?: ChargeType;
   readonly disabled: boolean;
   readonly recalibrated?: boolean;
   readonly onChange: (v: number | null) => void;
@@ -376,7 +373,6 @@ function LoadField({
   index,
   load,
   bodyweightOnly,
-  chargeType,
   disabled,
   recalibrated = false,
   onChange,
@@ -397,15 +393,10 @@ function LoadField({
     );
   }
 
-  // Pour les exos DUMBBELL, on affiche "kg/halt" pour rappeler
-  // que la saisie est par haltère (pas le total bilatéral). Voir
-  // `kgUnitLabelShort` + convention dans `bootstrapE1rmIfMissing`.
-  const kgLabel = kgUnitLabelShort(chargeType);
-
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="text-[10px] uppercase tracking-wide text-anthracite-300">
-        {kgLabel}
+        kg
       </span>
       <KgStepper
         index={index}

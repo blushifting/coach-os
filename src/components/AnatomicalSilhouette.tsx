@@ -70,7 +70,7 @@ export type SilhouetteStatus =
  *     (orange), comme partout dans l'app.
  *  - `volume` — mono-teinte sang pour la vue Progrès → Volume. La couleur
  *     graduée signale uniquement la position relative au volume cible
- *     (sang-800 travaillé → sang-600 dans la cible → sang-400 volume élevé).
+ *     (sang-900 travaillé → sang-600 dans la cible → sang-400 volume élevé).
  *  - `objective` — objectifs par muscle (onboarding, Profil) : `highlight` =
  *     développer (or vif), `ok` = entretenir (or sombre).
  */
@@ -126,11 +126,12 @@ const PALETTES: Record<SilhouettePalette, ToneFill> = {
   },
   // Mono-teinte sang : le contraste fait tout le travail (pas de trait ni
   // d'animation). Correspondance des statuts : `statusToSilhouette`.
-  //   travaillé hors de la bonne zone → sang-800 (sombre, mais distinct du gris)
+  //   travaillé hors de la bonne zone → sang-900 (sombre : sang-800, plus vif,
+  //     tranche trop fort sur le liseré gris ; la carte de l'accueil le garde)
   //   dans la cible (repère → 20)     → sang-600 (couleur marque pleine)
   //   volume élevé (au-delà de 20)    → sang-400 (clair vif)
   volume: {
-    low: 'fill-sang-800',
+    low: 'fill-sang-900',
     ok: 'fill-sang-600',
     high: 'fill-sang-400',
   },

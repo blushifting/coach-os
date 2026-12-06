@@ -4,7 +4,7 @@ import { Card } from '@/components/Card';
 import { Concept } from '@/components/Concept';
 import { TrendArrow } from '@/components/icons';
 import type { Catalog } from '@/engine/catalog';
-import { exerciseNameById, kgUnitLabel } from '@/lib/catalog-filter';
+import { exerciseNameById } from '@/lib/catalog-filter';
 import { useGymBrand } from '@/store/selectors';
 import { cn } from '@/lib/cn';
 import { MOTION } from '@/lib/motion';
@@ -140,7 +140,6 @@ export function SessionSummary({
                 key={c.exerciseId}
                 change={c}
                 name={exerciseNameById(catalog, c.exerciseId, brand)}
-                chargeLabel={chargeLabelOf(catalog, c.exerciseId)}
               />
             ))}
           </ul>
@@ -226,15 +225,6 @@ function MuscleVolumeRow({
   );
 }
 
-function chargeLabelOf(catalog: Catalog | null, exerciseId: string): string {
-  if (catalog === null) return 'kg';
-  try {
-    return kgUnitLabel(catalog.get(exerciseId).charge);
-  } catch {
-    return 'kg';
-  }
-}
-
 /**
  * Ligne d'évolution plafond pour un exo. Quatre rendus :
  *   - première calibration : "X kg · 1re mesure" (vert — on a un repère)
@@ -248,11 +238,9 @@ function chargeLabelOf(catalog: Catalog | null, exerciseId: string): string {
 function PlafondRow({
   change,
   name,
-  chargeLabel,
 }: {
   change: PlafondChange;
   name: string;
-  chargeLabel: string;
 }) {
   const { exerciseId, oldE, newE, deltaKg, record } = change;
   const isFirst = oldE === null;
@@ -279,14 +267,14 @@ function PlafondRow({
       </span>
       {isFirst ? (
         <span className={cn('shrink-0 tabular-nums', TREND_TEXT.up)}>
-          {formatDecimal(newE)}&nbsp;{chargeLabel} · 1re&nbsp;mesure
+          {formatDecimal(newE)}&nbsp;kg · 1re&nbsp;mesure
         </span>
       ) : (
         <span
           className={cn('flex shrink-0 items-baseline gap-1 tabular-nums', TREND_TEXT[trend])}
         >
           <TrendArrow trend={trend} className="self-center text-[0.9em]" />
-          {formatDecimal(oldE!)} → {formatDecimal(newE)}&nbsp;{chargeLabel}
+          {formatDecimal(oldE!)} → {formatDecimal(newE)}&nbsp;kg
           {deltaKg !== null && Math.abs(deltaKg) >= 0.05 ? (
             <span className="text-xs">({formatSigned(deltaKg)})</span>
           ) : null}

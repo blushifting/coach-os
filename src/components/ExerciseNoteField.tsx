@@ -5,9 +5,12 @@
  *
  * Le champ a la hauteur de son texte : une ligne vide ou d'une ligne, et il ne
  * grandit que quand le texte passe vraiment à la ligne.
+ *
+ * Pendant la saisie, une croix au bout du champ vide la note ; le champ garde
+ * le focus, et la note vide s'enregistre quand il le perd, comme une frappe.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useEngine } from '@/hooks/useEngine';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode } from '@/store/selectors';
@@ -17,6 +20,7 @@ export function ExerciseNoteField({ exerciseId }: { readonly exerciseId: string 
   const demoActive = useDemoMode();
   const saved = useCoachOsStore((s) => s.userState?.exercise_notes[exerciseId] ?? '');
   const [draft, setDraft] = useState(saved);
+  const id = useId();
   const champ = useRef<HTMLTextAreaElement>(null);
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -51,23 +55,46 @@ export function ExerciseNoteField({ exerciseId }: { readonly exerciseId: string 
     void engine.setExerciseNote(exerciseId, draft);
   }
 
+  function effacer() {
+    setDraft('');
+    champ.current?.focus();
+  }
+
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-[10px] uppercase tracking-wide text-anthracite-300">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-[10px] uppercase tracking-wide text-anthracite-300">
         Notes sur l'exercice
-      </span>
-      <textarea
-        data-testid={`exercise-note-${exerciseId}`}
-        value={draft}
-        disabled={demoActive}
-        ref={champ}
-        rows={1}
-        maxLength={500}
-        placeholder="Réglages de la machine, placement, consignes…"
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        className="w-full resize-none rounded-lg border border-anthracite-700 bg-anthracite-900 px-3 py-1.5 text-sm leading-relaxed text-white outline-none placeholder:text-anthracite-500 focus:border-sang-700/60 disabled:opacity-60"
-      />
-    </label>
+      </label>
+      {/* `group` : la croix n'apparaît que pendant la saisie (focus dans le bloc). */}
+      <div className="group relative">
+        <textarea
+          id={id}
+          data-testid={`exercise-note-${exerciseId}`}
+          value={draft}
+          disabled={demoActive}
+          ref={champ}
+          rows={1}
+          maxLength={500}
+          placeholder="Réglages de la machine, placement, consignes…"
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          className="w-full resize-none rounded-lg border border-anthracite-700 bg-anthracite-900 py-1.5 pl-3 pr-9 text-sm leading-relaxed text-white outline-none placeholder:text-anthracite-500 focus:border-sang-700/60 disabled:opacity-60"
+        />
+        {draft !== '' && !demoActive && (
+          <button
+            type="button"
+            aria-label="Effacer la note"
+            data-testid={`exercise-note-clear-${exerciseId}`}
+            // Empêche le champ de perdre le focus au toucher : sans cela, la
+            // croix disparaîtrait avant que le clic ne l'atteigne.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={effacer}
+            className="absolute right-0 top-0 hidden h-9 w-9 items-center justify-center text-lg leading-none text-anthracite-400 transition hover:text-white group-focus-within:flex"
+          >
+            ×
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

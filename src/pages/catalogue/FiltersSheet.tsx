@@ -73,7 +73,7 @@ export function FiltersSheet({
   return (
     <Sheet open={open} onClose={onClose} title="Filtres">
       <div className="flex flex-col gap-4" data-testid="filters-sheet-content">
-        <Section title="Mon programme">
+        <Section title="Ton programme">
           <Chip
             active={filters.habitualOnly}
             onClick={toggleHabitual}

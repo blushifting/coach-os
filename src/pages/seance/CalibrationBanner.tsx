@@ -19,7 +19,6 @@
 import { useMemo } from 'react';
 import { Concept } from '@/components/Concept';
 import type { Exercise } from '@/engine/models';
-import { kgUnitLabel } from '@/lib/catalog-filter';
 import {
   computeLiveE1rmFromEntries,
   lastCheckedSetTooEasy,
@@ -66,8 +65,6 @@ export function CalibrationBanner({
   if (confidence === 'measured') return null;
 
   const isStale = confidence === 'stale';
-  // Pour DB, l'e1rm appris et la suggestion sont per-haltère.
-  const unit = kgUnitLabel(exercise.charge);
 
   return (
     <div
@@ -79,7 +76,7 @@ export function CalibrationBanner({
         <p className="text-blue-200">
           <span className="font-semibold text-white">
             <Concept topic="plafond">Plafond</Concept> appris&nbsp;:{' '}
-            {liveE1rm.toFixed(1)} {unit}
+            {liveE1rm.toFixed(1)} kg
           </span>{' '}
           — les séries suivantes sont ajustées automatiquement.
         </p>
@@ -94,7 +91,7 @@ export function CalibrationBanner({
               {' '}
               À la série suivante, essaie autour de{' '}
               <span className="font-semibold text-white">
-                {suggestedLoad} {unit}
+                {suggestedLoad} kg
               </span>
               .
             </>

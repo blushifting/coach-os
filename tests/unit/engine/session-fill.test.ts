@@ -24,6 +24,7 @@ import {
   forecastSessions,
   MAX_SETS_ONE_EXERCISE,
   MAX_SETS_PER_MUSCLE,
+  posteOf,
   proposeSession,
   REFERENCE_SETS,
   ROTATION_WINDOW_DAYS,
@@ -281,19 +282,66 @@ describe('Séries', () => {
   });
 });
 
+describe('Exercices d’un même poste', () => {
+  const first = (state: FillState) =>
+    ids(proposeSession({ state, catalog, history: [], cycleStart: START }, START));
+
+  it('postes : haltères, poulies, barre, Smith et les machines partagées', () => {
+    const poste = (id: string) => posteOf(catalog.get(id));
+    expect(poste('bench_db')).toBe(poste('db_shrug'));
+    expect(poste('cable_lateral_raise')).toBe(poste('face_pull'));
+    expect(poste('bb_row')).toBe(poste('squat_bb_high'));
+    expect(poste('smith_squat')).toBe(poste('machine_shrug'));
+    expect(poste('smith_squat')).not.toBe(poste('squat_bb_high'));
+    expect(poste('pec_deck')).toBe(poste('reverse_pec_deck'));
+    expect(poste('pullup_assisted')).toBe(poste('dips_assisted'));
+    expect(poste('hip_abductor_machine')).toBe(poste('hip_adductor_machine'));
+    expect(poste('chest_press_machine')).toBeNull();
+    expect(poste('leg_press_45')).toBeNull();
+  });
+
+  it('une isolation remonte juste après son poste, devant un polyarticulaire', () => {
+    const state = makeState(
+      ['deltos_lateraux'],
+      ['dos_largeur', 'biceps'],
+      ['cable_lateral_raise', 'lat_pulldown', 'cable_curl'],
+    );
+    expect(first(state)).toEqual(['cable_lateral_raise', 'cable_curl', 'lat_pulldown']);
+  });
+
+  it('un polyarticulaire garde sa place', () => {
+    // Le squat goblet (haltères) ne remonte pas vers le développé haltères.
+    const state = makeState(
+      ['pectoraux', 'dos_largeur'],
+      ['quadriceps'],
+      ['bench_db', 'lat_pulldown', 'goblet_squat'],
+    );
+    expect(first(state)).toEqual(['bench_db', 'lat_pulldown', 'goblet_squat']);
+  });
+
+  it('le gainage reste à la fin, même au même poste', () => {
+    const state = makeState(
+      ['deltos_lateraux', 'abdos'],
+      ['dos_largeur'],
+      ['cable_lateral_raise', 'lat_pulldown', 'cable_crunch'],
+    );
+    expect(first(state)).toEqual(['cable_lateral_raise', 'lat_pulldown', 'cable_crunch']);
+  });
+});
+
 describe('Ordre, sans priorité choisie', () => {
   it('à développer, puis à entretenir, polyarticulaires d’abord, gainage à la fin', () => {
     const state = makeState(
       ['deltos_lateraux', 'abdos'],
       ['dos_largeur', 'biceps'],
-      ['cable_lateral_raise', 'cable_crunch', 'lat_pulldown', 'cable_curl'],
+      ['machine_lateral_raise', 'crunch_machine', 'lat_pulldown', 'bicep_curl_machine'],
     );
     const proposal = proposeSession({ state, catalog, history: [], cycleStart: START }, START);
     expect(ids(proposal)).toEqual([
-      'cable_lateral_raise',
+      'machine_lateral_raise',
       'lat_pulldown',
-      'cable_curl',
-      'cable_crunch',
+      'bicep_curl_machine',
+      'crunch_machine',
     ]);
   });
 

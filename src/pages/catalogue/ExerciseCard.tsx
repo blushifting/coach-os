@@ -1,6 +1,5 @@
 import { exercisePrimaires, exerciseSynergistes } from '@/engine/models';
 import type { Exercise } from '@/engine/models';
-import { kgUnitLabelShort } from '@/lib/catalog-filter';
 import { cn } from '@/lib/cn';
 import { muscleLabel } from '@/lib/progress';
 import { ChargeBadge } from './ChargeBadge';
@@ -69,8 +68,10 @@ export function ExerciseCard({
           </div>
         </div>
         {/* Pictogramme de charge et Plafond, l'un sous l'autre, centrés en
-            hauteur dans leur colonne. */}
-        <div className="flex shrink-0 flex-col items-center justify-center gap-1.5">
+            hauteur. Colonne de largeur fixe (« 000 kg » y tient) : d'une carte
+            à l'autre, pictogrammes et Plafonds restent sur la même verticale,
+            quelle que soit la longueur du chiffre. */}
+        <div className="flex w-16 shrink-0 flex-col items-center justify-center gap-1.5">
           <ChargeBadge charge={exercise.charge} size={28} />
           {e1rm !== null && e1rm > 0 && (
             <span
@@ -78,7 +79,7 @@ export function ExerciseCard({
               className="rounded-md bg-gradient-to-b from-sang-600 to-sang-800 px-2 py-0.5 font-display text-xs leading-none tabular-nums text-white shadow-glow-sang"
               title="Ton Plafond mesuré (1 rep)"
             >
-              {e1rm.toFixed(0)} {kgUnitLabelShort(exercise.charge)}
+              {e1rm.toFixed(0)} kg
             </span>
           )}
         </div>

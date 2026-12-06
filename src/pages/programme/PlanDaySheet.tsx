@@ -21,7 +21,7 @@ import {
 import { useCoachOsStore } from '@/store';
 import type { Catalog } from '@/engine/catalog';
 import type { SessionFeedback, SetFeedback, WeeklyTemplate } from '@/engine/models';
-import { displayExerciseName, kgUnitLabelShort } from '@/lib/catalog-filter';
+import { displayExerciseName } from '@/lib/catalog-filter';
 import { useGymBrand, useToday } from '@/store/selectors';
 
 interface PlanDaySheetProps {
@@ -365,9 +365,6 @@ function CompletedSessionBlock({
                 : null;
               const name = ex !== null ? displayExerciseName(ex, brand ?? undefined) : r.exerciseId;
               const repsPerSet = Math.round(r.repsTotal / r.setsDone);
-              // Kg/halt pour les exos DUMBBELL (load_kg stocké
-              // est en per-haltère par convention catalogue).
-              const unit = kgUnitLabelShort(ex?.charge);
               return (
                 <li
                   key={r.exerciseId}
@@ -376,7 +373,7 @@ function CompletedSessionBlock({
                 >
                   <span className="min-w-0 truncate">{name}</span>
                   <span className="shrink-0 tabular-nums text-anthracite-300">
-                    {r.setsDone}×{repsPerSet} @ {r.avgLoadKg.toFixed(1)} {unit} ·
+                    {r.setsDone}×{repsPerSet} @ {r.avgLoadKg.toFixed(1)} kg ·
                     réserve {(10 - r.avgRpe).toFixed(1)}
                   </span>
                 </li>

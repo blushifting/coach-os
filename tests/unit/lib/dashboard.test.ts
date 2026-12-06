@@ -13,9 +13,13 @@ import {
   weekStartFor,
   isCycleFinished,
   parseDateKey,
+  plannedCycleSessions,
   plannedSessionsForCycle,
   startOfWeekMonday,
 } from '@/lib/dashboard';
+import { Catalog } from '@/engine/catalog';
+import { estimateWeek } from '@/engine/session-fill';
+import { developGoals } from '@/test-utils/fixtures';
 import type {
   DayTemplate,
   PlannedExercise,
@@ -239,6 +243,21 @@ describe('plannedSessionsForCycle', () => {
 
   it('3 jours × 5 sem = 15 séances', () => {
     expect(plannedSessionsForCycle(makeWeekly(3))).toBe(15);
+  });
+});
+
+describe('plannedCycleSessions (tuile « Cycle »)', () => {
+  const catalog = new Catalog();
+  const goals = developGoals(['pectoraux', 'dos_largeur', 'quadriceps']);
+
+  it('mode programme : les séances du programme sur 5 semaines', () => {
+    const state = makeState({ build_mode: 'manual', current_cycle_plan: makeWeekly(4), muscle_goals: goals });
+    expect(plannedCycleSessions(state, catalog)).toBe(20);
+  });
+
+  it('mode Kotsh : le rythme de départ de l’onboarding sur 5 semaines', () => {
+    const state = makeState({ build_mode: 'auto', current_cycle_plan: makeWeekly(4), muscle_goals: goals });
+    expect(plannedCycleSessions(state, catalog)).toBe(estimateWeek(state, catalog).sessions * 5);
   });
 });
 

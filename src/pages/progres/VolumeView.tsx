@@ -256,7 +256,7 @@ function Legend() {
   return (
     <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10px] text-anthracite-300">
       <LegendItem dotClass="bg-anthracite-500" label="pas travaillé" />
-      <LegendItem dotClass="bg-sang-800 ring-1 ring-anthracite-600" label="travaillé" />
+      <LegendItem dotClass="bg-sang-900 ring-1 ring-anthracite-600" label="travaillé" />
       <LegendItem dotClass="bg-sang-600" label="dans la cible" />
       <LegendItem dotClass="bg-sang-400" label="volume élevé" />
     </div>

@@ -1,8 +1,8 @@
 /**
  * Tuiles de l'accueil, en 2 × 2 :
  *  - Régularité     → flamme + semaines d'affilée (ouvrira l'écran Statistiques) ;
- *  - Cycle          → anneau qui se remplit au fil des 5 semaines, séances faites ;
- *    ouvre Progrès › Cycles ; devient
+ *  - Cycle          → séances faites sur les séances prévues du cycle, et l'anneau
+ *    qui le montre ; ouvre Progrès › Cycles ; devient
  *    l'entrée du bilan quand le cycle est fini ;
  *  - Volume hebdo   → repères atteints cette semaine, une case par muscle suivi,
  *    dans les teintes de la silhouette de Progrès › Volume, qu'elle ouvre ;
@@ -28,8 +28,8 @@ interface WidgetsProps {
   readonly streak: number;
   /** Séances faites dans le cycle en cours. */
   readonly cycleSessions: number;
-  /** Avancement du cycle dans le temps, 0 à 100. */
-  readonly cyclePct: number;
+  /** Séances prévues sur le cycle (`plannedCycleSessions`). */
+  readonly cyclePlanned: number;
   /** Cycle terminé : la tuile « Cycle » devient l'entrée du bilan. */
   readonly cycleFinished: boolean;
   readonly week: WeekVolumeSummary;
@@ -41,7 +41,7 @@ interface WidgetsProps {
 export function Widgets({
   streak,
   cycleSessions,
-  cyclePct,
+  cyclePlanned,
   cycleFinished,
   week,
   record,
@@ -53,7 +53,7 @@ export function Widgets({
       {cycleFinished ? (
         <BilanReadyWidget />
       ) : (
-        <CycleWidget sessions={cycleSessions} pct={cyclePct} />
+        <CycleWidget sessions={cycleSessions} planned={cyclePlanned} />
       )}
       <WeekVolumeWidget week={week} />
       <RecordWidget record={record} today={today} />
@@ -141,21 +141,21 @@ function Flame({ active }: { readonly active: boolean }) {
 // Cycle — séances faites
 // =============================================================================
 
-function CycleWidget({ sessions, pct }: { readonly sessions: number; readonly pct: number }) {
-  const pctSafe = Math.max(0, Math.min(100, Math.round(pct)));
+/** Même lecture que la tuile Volume hebdo voisine : « 3 / 15 », puis ce qui est compté. */
+function CycleWidget({ sessions, planned }: { readonly sessions: number; readonly planned: number }) {
   return (
     <TileLink to="/progres?tab=cycles">
       <WidgetShell testId="widget-cycle" label="Cycle">
         <div className="flex flex-1 items-center gap-3.5">
-          <div className="relative inline-flex items-center justify-center">
-            <ProgressRing value={pctSafe} total={100} size={56} strokeWidth={5} />
-            <span className="absolute font-display text-[11px] font-semibold leading-none tabular-nums text-white">
-              {pctSafe}%
-            </span>
-          </div>
+          <ProgressRing value={sessions} total={planned} size={56} strokeWidth={5} />
           <div className="flex flex-col leading-none">
-            <span className="font-display text-3xl font-bold tabular-nums text-white">
-              {sessions}
+            <span className="flex items-baseline gap-1">
+              <span className="font-display text-3xl font-bold tabular-nums text-white">
+                {sessions}
+              </span>
+              <span className="text-sm tabular-nums text-anthracite-300" data-testid="widget-cycle-planned">
+                / {planned}
+              </span>
             </span>
             <span className="mt-1 text-xs text-anthracite-300">
               {sessions > 1 ? 'séances faites' : 'séance faite'}

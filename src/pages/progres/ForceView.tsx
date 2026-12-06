@@ -19,7 +19,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Concept } from '@/components/Concept';
 import { forceTrend } from '@/engine/feedback';
-import { displayExerciseName, kgUnitLabel } from '@/lib/catalog-filter';
+import { displayExerciseName } from '@/lib/catalog-filter';
 import { formatDecimal, formatSigned } from '@/lib/format';
 import { TREND_TEXT } from '@/lib/trend-colors';
 import { useCatalog, useGymBrand } from '@/store/selectors';
@@ -187,7 +187,7 @@ export function ForceView({
                 className="font-display text-base leading-none tabular-nums text-white"
                 data-testid={`force-current-${s.exercise_id}`}
               >
-                {formatDecimal(s.current)}&nbsp;{kgUnitLabel(s.charge)}
+                {formatDecimal(s.current)}&nbsp;kg
               </span>
               <span
                 className={cn(

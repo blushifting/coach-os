@@ -19,6 +19,7 @@ import { EXERCISE_CHOICES } from '@/data/exercise-choices';
 import type { Catalog } from './catalog';
 import { addDaysToKey, daysBetween } from './cycle-week';
 import {
+  ChargeType,
   exercisePrimaires,
   ExType,
   MUSCLES,
@@ -179,6 +180,64 @@ const CORE: ReadonlySet<string> = new Set(['abdos', 'obliques', 'lombaires']);
 function sessionOrder(catalog: Catalog, target: Target, exerciseId: string): readonly number[] {
   const compound = catalog.get(exerciseId).type === ExType.COMPOUND;
   return [Number(CORE.has(target.muscle)), Number(!target.develop), Number(!compound), target.rank];
+}
+
+/** Les machines qui servent à plusieurs exercices : le catalogue ne le dit pas. */
+const SHARED_MACHINES: Readonly<Record<string, string>> = {
+  pec_deck: 'pec_deck',
+  reverse_pec_deck: 'pec_deck',
+  pullup_assisted: 'machine_assistee',
+  dips_assisted: 'machine_assistee',
+  hip_abductor_machine: 'abducteurs_adducteurs',
+  hip_adductor_machine: 'abducteurs_adducteurs',
+};
+
+/**
+ * Poste d'un exercice : le matériel qu'on garde en passant à l'exercice suivant.
+ * Tous les haltères, toutes les poulies, la barre olympique, la Smith, et les
+ * quelques machines partagées. `null` : un poste qui ne sert qu'à lui.
+ */
+export function posteOf(exercise: Exercise): string | null {
+  const machine = SHARED_MACHINES[exercise.id];
+  if (machine !== undefined) return machine;
+  if (exercise.equip.includes('smith')) return 'smith';
+  if (exercise.charge === ChargeType.DUMBBELL) return 'halteres';
+  if (exercise.charge === ChargeType.CABLE) return 'poulie';
+  if (exercise.charge === ChargeType.BARBELL && exercise.equip.includes('bb_oly')) return 'barre';
+  return null;
+}
+
+/**
+ * Rapproche les exercices d'un même poste, sur une séance déjà rangée par
+ * `sessionOrder` : une isolation remonte juste après le premier exercice de son
+ * poste, quitte à passer devant des polyarticulaires. Un polyarticulaire garde
+ * sa place, et le gainage reste à la fin.
+ */
+function groupByPoste<T extends { readonly exercise_id: string; readonly order: readonly number[] }>(
+  sorted: readonly T[],
+  catalog: Catalog,
+): T[] {
+  const isCore = (item: T) => item.order[0] === 1;
+  const movable = (item: T) =>
+    !isCore(item) && catalog.get(item.exercise_id).type !== ExType.COMPOUND;
+  const rest = [...sorted];
+  const out: T[] = [];
+  while (rest.length > 0) {
+    const head = rest.shift()!;
+    out.push(head);
+    const poste = posteOf(catalog.get(head.exercise_id));
+    if (poste === null || isCore(head)) continue;
+    for (let i = 0; i < rest.length; ) {
+      const item = rest[i]!;
+      if (movable(item) && posteOf(catalog.get(item.exercise_id)) === poste) {
+        out.push(item);
+        rest.splice(i, 1);
+      } else {
+        i++;
+      }
+    }
+  }
+  return out;
 }
 
 function compareKeys(a: readonly number[], b: readonly number[]): number {
@@ -484,7 +543,11 @@ function propose(
   }
   chosen.sort((a, b) => compareKeys(a.order, b.order));
   return {
-    exercises: chosen.map(({ exercise_id, sets, muscle }) => ({ exercise_id, sets, muscle })),
+    exercises: groupByPoste(chosen, catalog).map(({ exercise_id, sets, muscle }) => ({
+      exercise_id,
+      sets,
+      muscle,
+    })),
     resting,
     marksReached: needs.length === 0,
     sessionsLeft,

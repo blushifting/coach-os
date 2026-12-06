@@ -14,8 +14,10 @@
  * lisent l'état via les sélecteurs Zustand puis appellent ces fonctions.
  */
 
+import type { Catalog } from '@/engine/catalog';
 import type { UserState, WeeklyTemplate } from '@/engine/models';
 import { weekOfCycle } from '@/engine/cycle-week';
+import { estimateWeek, type FillState } from '@/engine/session-fill';
 import type { CycleRow, FeedbackRow, SessionRow } from '@/db/schema';
 
 export const CYCLE_LENGTH_WEEKS = 5;
@@ -128,6 +130,23 @@ export function computeStreak(
 export function plannedSessionsForCycle(plan: WeeklyTemplate | null): number {
   if (plan === null) return 0;
   return plan.days.length * CYCLE_LENGTH_WEEKS;
+}
+
+/**
+ * Séances prévues sur le cycle, pour la tuile « Cycle » de l'accueil : celles
+ * du programme en mode programme ; en mode Kotsh, le rythme de départ indiqué
+ * à la fin de l'onboarding (`estimateWeek`) sur les 5 semaines. C'est un
+ * repère, pas un réglage : il se recalcule si les objectifs ou les favoris
+ * changent, et ne déclenche pas la fin du cycle (`isCycleFinished`).
+ */
+export function plannedCycleSessions(
+  state: Pick<UserState, 'build_mode' | 'current_cycle_plan'> & FillState,
+  catalog: Catalog,
+): number {
+  const fromPlan =
+    state.build_mode === 'manual' ? plannedSessionsForCycle(state.current_cycle_plan) : 0;
+  if (fromPlan > 0) return fromPlan;
+  return estimateWeek(state, catalog).sessions * CYCLE_LENGTH_WEEKS;
 }
 
 // =============================================================================

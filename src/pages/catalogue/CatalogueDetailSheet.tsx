@@ -7,10 +7,7 @@ import { Dialog } from '@/components/Dialog';
 import { ExerciseNoteField } from '@/components/ExerciseNoteField';
 import type { Exercise } from '@/engine/models';
 import { useEngine } from '@/hooks/useEngine';
-import {
-  displayExerciseName,
-  kgUnitLabel,
-} from '@/lib/catalog-filter';
+import { displayExerciseName } from '@/lib/catalog-filter';
 import { cn } from '@/lib/cn';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand } from '@/store/selectors';
@@ -133,7 +130,7 @@ export function CatalogueDetailSheet({
               Ton <Concept topic="plafond">Plafond</Concept>
             </span>
             <span className="font-display text-xl tabular-nums text-white">
-              {e1rm.toFixed(1)} {kgUnitLabel(exercise.charge)}
+              {e1rm.toFixed(1)} kg
             </span>
           </div>
         ) : null}

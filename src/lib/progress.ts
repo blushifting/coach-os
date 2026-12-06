@@ -14,7 +14,6 @@
 import type { Catalog } from '@/engine/catalog';
 import type { CycleRow, E1rmSnapshotRow, FeedbackRow } from '@/db/schema';
 import type {
-  ChargeType,
   CycleReview,
   SessionFeedback,
   UserState,
@@ -739,11 +738,6 @@ export interface ExerciseE1rmSeries {
   readonly deltaReps: number | null;
   /** Ce que vaut une rep de Plafond, à la charge de la dernière séance mesurée. */
   readonly repKg: number | null;
-  /**
-   * ChargeType de l'exo. Permet à `ForceView` d'afficher le suffixe
-   * "kg / haltère" pour les exos DUMBBELL au lieu du "kg" générique.
-   */
-  readonly charge: ChargeType;
 }
 
 /**
@@ -797,7 +791,7 @@ export function computeE1rmSeriesFromSnapshots(
       }));
     const repKg = latestRepKg(exId, sessions, catalog, bodyweightKg);
     result.push(
-      seriesOf({ exercise_id: exId, nom_fr: exercise.nom_fr, charge: exercise.charge, repKg }, points),
+      seriesOf({ exercise_id: exId, nom_fr: exercise.nom_fr, repKg }, points),
     );
   }
 
@@ -813,9 +807,9 @@ export function computeE1rmSeriesFromSnapshots(
 }
 
 function seriesOf(
-  { exercise_id, nom_fr, charge, repKg }: Pick<
+  { exercise_id, nom_fr, repKg }: Pick<
     ExerciseE1rmSeries,
-    'exercise_id' | 'nom_fr' | 'charge' | 'repKg'
+    'exercise_id' | 'nom_fr' | 'repKg'
   >,
   points: E1rmPoint[],
 ): ExerciseE1rmSeries {
@@ -830,7 +824,6 @@ function seriesOf(
     deltaPct: initial > 0 ? (current / initial - 1) * 100 : 0,
     deltaReps: repKg === null ? null : (current - initial) / repKg,
     repKg,
-    charge,
   };
 }
 

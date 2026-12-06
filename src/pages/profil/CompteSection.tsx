@@ -1,5 +1,5 @@
 /**
- * Carte « Mon compte », en tête du Profil, avec dessous ce qui décrit
+ * Carte « Ton compte », en tête du Profil, avec dessous ce qui décrit
  * l'utilisateur (`children` : poids et marque des machines).
  *
  * Quand la couche en ligne n'est pas configurée (développement, tests), la
@@ -78,7 +78,7 @@ export function CompteSection({
     if (result.ok) await onLocalWipe();
   }
 
-  // Chaque action referme la feuille « Mon compte » avant d'ouvrir la sienne :
+  // Chaque action referme la feuille « Ton compte » avant d'ouvrir la sienne :
   // deux voiles superposés assombrissent tout et donnent l'impression d'un
   // écran bloqué.
   async function handleBackupNow() {
@@ -117,7 +117,7 @@ export function CompteSection({
     <Card data-testid="profil-compte">
       {userId === null ? (
         <div className="flex flex-col gap-3">
-          <div className="text-sm font-semibold text-white">Mon compte</div>
+          <div className="text-sm font-semibold text-white">Ton compte</div>
           <p className="text-xs leading-relaxed text-anthracite-300">
             Ta session a expiré. Reconnecte-toi pour que tes séances repartent
             en sauvegarde.
@@ -135,7 +135,7 @@ export function CompteSection({
       ) : (
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-white">Mon compte</div>
+            <div className="text-sm font-semibold text-white">Ton compte</div>
             <div
               className="truncate text-xs text-anthracite-300"
               data-testid="compte-email"
@@ -179,7 +179,7 @@ export function CompteSection({
       <Sheet
         open={manageOpen}
         onClose={() => setManageOpen(false)}
-        title="Mon compte"
+        title="Ton compte"
       >
         <dl className="mb-4 grid grid-cols-1 gap-y-2 text-sm">
           <div className="flex items-baseline justify-between gap-3">

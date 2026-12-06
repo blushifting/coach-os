@@ -5,11 +5,11 @@ import { Card } from '@/components/Card';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand, useToday } from '@/store/selectors';
 import {
-  CYCLE_LENGTH_WEEKS,
   buildCalendarMatrix,
   computeStreak,
   dateKey,
   isCycleFinished,
+  plannedCycleSessions,
   type CalendarDay,
 } from '@/lib/dashboard';
 import {
@@ -20,7 +20,7 @@ import {
   weekVolumeSummary,
 } from '@/lib/progress';
 import { displayExerciseName } from '@/lib/catalog-filter';
-import { daysBetween, weekOfCycle } from '@/engine/cycle-week';
+import { weekOfCycle } from '@/engine/cycle-week';
 import { CondensedCalendar } from './CondensedCalendar';
 import { PlanDaySheet } from './PlanDaySheet';
 import { WelcomeBanner } from './WelcomeBanner';
@@ -35,8 +35,6 @@ import { Widgets } from './Widgets';
  * 2. Calendrier condensé 5 sem × 7 jours avec badges intégrés.
  * 3. Sheet "Planifier" sur tap d'une case (stub 5a — démarrage en 5b).
  */
-const CYCLE_DAYS = CYCLE_LENGTH_WEEKS * 7;
-
 export default function ProgrammePage() {
   const userState = useCoachOsStore((s) => s.userState);
   const history = useCoachOsStore((s) => s.history);
@@ -96,11 +94,7 @@ export default function ProgrammePage() {
       streak: computeStreak(history.feedbacks, now, cycleStart),
       cycleSessions: history.feedbacks.filter((f) => f.cycle_index === userState.cycle_index)
         .length,
-      // Avancement dans le temps : jours écoulés sur les 5 semaines du cycle.
-      cyclePct:
-        cycleStart === null
-          ? 0
-          : (Math.min(CYCLE_DAYS, Math.max(0, daysBetween(cycleStart, todayKey))) / CYCLE_DAYS) * 100,
+      cyclePlanned: plannedCycleSessions(userState, catalog),
       cycleFinished: isCycleFinished(userState, history.feedbacks, history.cycles, now),
       week:
         volume === null || cycleStart === null
@@ -150,7 +144,7 @@ export default function ProgrammePage() {
           <Widgets
             streak={dashboard.streak}
             cycleSessions={dashboard.cycleSessions}
-            cyclePct={dashboard.cyclePct}
+            cyclePlanned={dashboard.cyclePlanned}
             cycleFinished={dashboard.cycleFinished}
             week={dashboard.week}
             record={dashboard.record}

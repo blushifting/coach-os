@@ -5,7 +5,7 @@ import type { Catalog } from '@/engine/catalog';
 import { repRangeLabel, type RepRangeSuggestion } from '@/engine/progression';
 import type { RepRangeKey } from '@/engine/models';
 import { useEngine } from '@/hooks/useEngine';
-import { displayExerciseName, kgUnitLabel } from '@/lib/catalog-filter';
+import { displayExerciseName } from '@/lib/catalog-filter';
 import { useDemoMode, useGymBrand } from '@/store/selectors';
 
 /** Charge lisible (virgule décimale). */
@@ -36,7 +36,6 @@ export function RepRangeSuggestionCard({
 
   const ex = catalog !== null && catalog.has(suggestion.exercise_id) ? catalog.get(suggestion.exercise_id) : null;
   const name = ex !== null ? displayExerciseName(ex, brand) : suggestion.exercise_id;
-  const unit = ex !== null ? kgUnitLabel(ex.charge) : 'kg';
   const { trap, from, to } = suggestion;
 
   const choose = async (key: RepRangeKey): Promise<void> => {
@@ -61,9 +60,9 @@ export function RepRangeSuggestionCard({
       {answer === null ? (
         <>
           <p className="text-justify text-xs leading-relaxed text-blue-100">
-            À {fmtLoad(trap.toLoad)}&nbsp;{unit}, tu tombes à {trap.toReps}&nbsp;reps, sous ta
-            fourchette {repRangeLabel(from)}&nbsp;: la charge redescend à {fmtLoad(trap.fromLoad)}&nbsp;{unit}{' '}
-            à chaque fois. En {repRangeLabel(to)}, tu gagnes des reps à {fmtLoad(trap.fromLoad)}&nbsp;{unit}{' '}
+            À {fmtLoad(trap.toLoad)}&nbsp;kg, tu tombes à {trap.toReps}&nbsp;reps, sous ta
+            fourchette {repRangeLabel(from)}&nbsp;: la charge redescend à {fmtLoad(trap.fromLoad)}&nbsp;kg{' '}
+            à chaque fois. En {repRangeLabel(to)}, tu gagnes des reps à {fmtLoad(trap.fromLoad)}&nbsp;kg{' '}
             avant de monter, et tu restes dans la fourchette.
           </p>
           <div className="flex gap-2">
