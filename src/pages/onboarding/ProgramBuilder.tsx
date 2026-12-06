@@ -25,7 +25,7 @@ import {
 } from '@/lib/onboarding-preview';
 import { alternativeVariantsFor } from '@/lib/calibration';
 import { displayExerciseName } from '@/lib/catalog-filter';
-import { favoritesFirst } from '@/lib/favorites';
+import { searchExercises } from '@/lib/favorites';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand } from '@/store/selectors';
 import { cn } from '@/lib/cn';
@@ -56,14 +56,6 @@ interface SlotPickerState {
   readonly dayIndex: number;
   readonly slotIndex: number;
   readonly currentExerciseId: string;
-}
-
-function normalize(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
 }
 
 export function ProgramBuilder({
@@ -109,16 +101,11 @@ export function ProgramBuilder({
     const existing = new Set(
       template.days[addDay]?.exercises.map((e) => e.exercise_id) ?? [],
     );
-    const q = normalize(addQuery);
-    const all = catalog.all().filter((ex) => !existing.has(ex.id));
-    const matched =
-      q.length === 0
-        ? [...all].sort((a, b) => a.nom_fr.localeCompare(b.nom_fr))
-        : all.filter((ex) => {
-            if (normalize(ex.nom_fr).includes(q)) return true;
-            return ex.synonymes.some((syn) => normalize(syn).includes(q));
-          });
-    return favoritesFirst(matched, favoriteIds);
+    return searchExercises(
+      catalog.all().filter((ex) => !existing.has(ex.id)),
+      addQuery,
+      favoriteIds,
+    );
   }, [catalog, addDay, addQuery, template, favoriteIds]);
 
   function openPicker(dayIndex: number, slotIndex: number, currentExerciseId: string) {

@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  CYCLE_LENGTH_WEEKS,
   addDays,
   buildCalendarMatrix,
   computeStreak,
@@ -18,6 +17,7 @@ import {
   startOfWeekMonday,
 } from '@/lib/dashboard';
 import { Catalog } from '@/engine/catalog';
+import { CYCLE_WEEKS } from '@/engine/cycle-week';
 import { estimateWeek } from '@/engine/session-fill';
 import { developGoals } from '@/test-utils/fixtures';
 import type {
@@ -345,7 +345,7 @@ describe('buildCalendarMatrix', () => {
     ];
     const m = buildCalendarMatrix(state, cycles, [], [], parseDateKey('2026-05-13'));
     expect(m).not.toBeNull();
-    expect(m!.weeks).toHaveLength(CYCLE_LENGTH_WEEKS);
+    expect(m!.weeks).toHaveLength(CYCLE_WEEKS);
     expect(m!.weeks[0]!).toHaveLength(7);
     expect(m!.cycleStart).toBe('2026-05-13');
     expect(m!.weeks[0]![0]!.date).toBe('2026-05-13');

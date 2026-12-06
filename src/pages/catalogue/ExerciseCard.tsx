@@ -31,9 +31,8 @@ export function ExerciseCard({
   const primaires = exercisePrimaires(exercise);
   const synergistes = exerciseSynergistes(exercise);
 
-  // Carte = deux zones SŒURS non imbriquées (cf.
-  // `VariantCellSheet.VariantRow`) : la zone principale ouvre la fiche, la
-  // colonne étoile à droite bascule le favori. Pas de <button> dans <button>.
+  // Carte = deux zones SŒURS non imbriquées : la zone principale ouvre la fiche,
+  // la colonne étoile à droite bascule le favori. Pas de <button> dans <button>.
   return (
     <div
       className={cn(

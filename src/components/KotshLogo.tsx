@@ -1,5 +1,5 @@
 /**
- * Logotype Kotsh (Conv #14a-3).
+ * Logotype Kotsh.
  *
  * Le `o` de "Kotsh" est remplacé par un anneau ouvert sang dont l'épaisseur
  * fait écho au trait des lettres voisines. Utilisé en gros sur l'écran de

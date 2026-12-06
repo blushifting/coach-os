@@ -36,10 +36,8 @@ export function pickReviewToDisplay(
  * calendrier s'arrête à la fin de la semaine 5.
  *
  * On calcule donc la review du cycle courant dès qu'il est terminé.
- * `generateCycleReview` est une fonction **pure** (aucune mutation de `state`,
- * contrairement à `engine.endOfCycle` qui enchaîne sur
- * `adjustVolumeBoundsAtCycleEnd`) : l'afficher avant validation ne change rien
- * à l'état. Elle sera recalculée à l'identique — mêmes entrées — au moment où
+ * `generateCycleReview` est une fonction **pure** (aucune mutation de `state`) :
+ * l'afficher avant validation ne change rien à l'état. Elle sera recalculée à l'identique — mêmes entrées — au moment où
  * l'utilisateur valide, et c'est cette exécution-là qui persiste.
  *
  * Retourne `null` si le cycle n'est pas terminé, ou s'il a déjà sa review

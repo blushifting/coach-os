@@ -1,5 +1,5 @@
 /**
- * Bannière d'accueil — Conv #12b.
+ * Bannière d'accueil.
  *
  * Affichée sur `/programme` à la 1re visite (post-onboarding), tant que
  * l'utilisateur n'a pas dismissé OU pas encore fait une séance. Remplace

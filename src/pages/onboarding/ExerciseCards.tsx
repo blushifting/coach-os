@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { SharedExerciseAnimation } from '@/components/SharedExerciseAnimation';
+import { aUneAnimation, SharedExerciseAnimation } from '@/components/ExerciseAnimation';
 import { Sheet } from '@/components/Sheet';
 import { EXERCISE_CHOICES } from '@/data/exercise-choices';
 import type { Catalog } from '@/engine/catalog';
@@ -16,7 +16,6 @@ import { cn } from '@/lib/cn';
 import { chosenFor } from '@/lib/onboarding-state';
 import { muscleLabel } from '@/lib/progress';
 import { ChargeBadge } from '@/pages/catalogue/ChargeBadge';
-import { poseValidee } from '@/visuels/poses';
 import { CardTitle } from './OnboardingFrame';
 
 function Tick({ size = 14 }: { readonly size?: number }) {
@@ -146,7 +145,6 @@ export function ExerciseChoiceCard({
 
       <div className="grid grid-cols-4 gap-2.5" role="group" aria-label={muscleLabel(muscle)}>
         {proposed.map((id, i) => {
-          const pose = poseValidee(id);
           const ex = catalog.get(id);
           const on = chosen.has(id);
           return (
@@ -163,7 +161,7 @@ export function ExerciseChoiceCard({
               )}
             >
               <span className="mx-auto block aspect-square w-[88%]">
-                {pose !== null && <SharedExerciseAnimation pose={pose} muscles={ex.muscles} />}
+                {aUneAnimation(id) && <SharedExerciseAnimation exerciseId={id} muscles={ex.muscles} />}
               </span>
               <span className="flex min-h-[2.75rem] items-center justify-center px-2 pb-2 text-center text-[13px] font-medium leading-tight text-white">
                 {displayExerciseName(ex, brand)}

@@ -78,7 +78,7 @@ export function formatRest(seconds: number): string {
  * plancher de l'échelle). Chaque série démarre « facile » et l'utilisateur ne
  * fait que glisser vers plus d'effort — plus motivant et plus rapide que de
  * partir d'un état vide qu'il fallait toucher pour valider. Remplace l'ancien
- * `rpe = null` (Conv #16, biais d'ancrage) : la réserve n'étant pas une mesure
+ * `rpe = null` (biais d'ancrage) : la réserve n'étant pas une mesure
  * de précision comme la charge, un défaut assumé sert mieux l'UX.
  */
 export const DEFAULT_RPE = 6;
@@ -201,7 +201,7 @@ export function computeLiveE1rmFromEntries(
 /**
  * La dernière série cochée était-elle « trop facile » (réserve 4+, RPE ≤ plancher) ?
  * Sert à afficher un message correctif + une charge suggérée plus lourde dans le
- * bandeau de calibration (Bloc R — critère 4+, cf. Conv #34).
+ * bandeau de calibration (Bloc R — critère 4+).
  */
 export function lastCheckedSetTooEasy(entries: ReadonlyArray<SetEntry>): {
   reps: number;

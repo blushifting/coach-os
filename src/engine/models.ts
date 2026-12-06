@@ -1,9 +1,9 @@
 /**
  * Types du domaine Coach OS.
  *
- * Tous les types métier sont ici. Les modules suivants (prescription, feedback,
- * volume, selection, engine, balance, split, cycle_planner, lifecycle)
- * consomment ces structures sans en définir.
+ * Tous les types métier sont ici. Les modules du moteur (prescription,
+ * feedback, volume, engine, balance, lifecycle…) consomment ces structures sans
+ * en définir.
  */
 
 import type { StoredMuscleGoal } from './intentions';
@@ -63,7 +63,7 @@ export enum EquipmentPreference {
 }
 
 /**
- * Marque d'équipement de la salle de l'utilisateur (Conv #23, item O).
+ * Marque d'équipement de la salle de l'utilisateur.
  *
  * Optionnelle, affecte uniquement les **intitulés affichés** des exos
  * machine (et indirectement la recherche fuzzy via les synonymes

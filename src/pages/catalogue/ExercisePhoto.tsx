@@ -1,5 +1,5 @@
 /**
- * Photo d'un exo, format GIF-like (Conv #23, item W).
+ * Photo d'un exo, format GIF-like.
  *
  * Sourcée depuis free-exercise-db (domaine public) — voir
  * `src/data/exercise-photos.ts`. Crop carré CSS centré sur le sujet,

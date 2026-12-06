@@ -12,10 +12,8 @@
  * aucune migration de données.
  *
  * Règles :
- *  - « Full A » (préfixe + lettre A-F finale) → « A — Full ».
- *    Depuis Conv #28, `renumberSessionLabels` lettre TOUTES les séances custom
- *    avec une lettre globale unique (« Upper A / Lower B / Focus E ») ; ce cas
- *    couvre donc tous les plans custom.
+ *  - « Full A » (préfixe + lettre A-F finale) → « A — Full » : les plans
+ *    construits par l'ancien générateur portent ces libellés.
  *  - tout le reste (« Push », « A2 », labels d'auteur guidés) → tel quel.
  */
 

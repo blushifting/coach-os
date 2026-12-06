@@ -1,5 +1,5 @@
 /**
- * Sheet "Personnaliser les bornes d'équipement" — Conv #18.
+ * Sheet "Personnaliser les bornes d'équipement".
  *
  * Permet de poser un `EquipmentOverride` pour un exo donné, quand le
  * matériel local diffère du catalogue (haltères qui s'incrémentent par 2 kg

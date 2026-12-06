@@ -1,5 +1,5 @@
 /**
- * Onglet Progrès → vue "Force" (Conv #11g, refonte lisibilité Conv #14a).
+ * Onglet Progrès → vue "Force".
  *
  * Pour chaque exercice présent dans l'historique avec ≥ 2 points : nom,
  * plafond actuel (kg), delta % depuis le 1er point, et une mini-courbe

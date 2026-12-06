@@ -2,7 +2,7 @@
  * Suggestion prédictive de séance au moment de planifier.
  *
  * Remplace l'ancien « rythme imposé » du calendrier (`weeklyTrainingPattern`,
- * retiré) ET la 1re version « chevauchement musculaire » (Conv #30, abandonnée :
+ * retiré) ET la 1re version « chevauchement musculaire » (abandonnée :
  * elle ne respectait pas la rotation et ne cadençait pas le repos).
  *
  * Modèle retenu : **rotation stricte + cadence selon la fréquence**. La

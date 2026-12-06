@@ -17,7 +17,7 @@
 import { photosFor } from '@/data/exercise-photos';
 import { loadExercises } from '@/engine/catalog';
 import { angleNormal, corpsPour, dessinerImage } from '../animation';
-import { brasEnAngles, brasEnCible, egal, fichierPose, fichierRegistre, jambeEnAngles, jambeEnCible } from '../edition';
+import { brasEnAngles, brasEnCible, egal, fichierPose, fichierRegistre, fichierValides, jambeEnAngles, jambeEnCible } from '../edition';
 import type { Cote } from '../edition';
 import { ebaucher, piedsAuSol, piedsImmobiles } from '../ebauche';
 import type { PointDetecte } from '../ebauche';
@@ -669,6 +669,9 @@ async function enregistrer(): Promise<void> {
   const ids = [...new Set([...Object.keys(POSES), s.pose.id])];
   const fichiers = [{ nom: `${s.pose.id}.ts`, contenu: fichierPose(s.pose, nomDe(s.pose.id)) }];
   if (s.nouveau) fichiers.push({ nom: 'index.ts', contenu: fichierRegistre(ids) });
+  // La liste des poses validées suit chaque enregistrement : valider une pose la fait entrer dans l'app.
+  const poses = ids.map((id) => (id === s.pose.id ? s.pose : POSES[id]!));
+  fichiers.push({ nom: 'valides.ts', contenu: fichierValides(poses) });
   // L'enregistrement fait recharger la page par le serveur de développement :
   // le brouillon de ce sujet disparaît, l'interface et les autres brouillons restent.
   s.modifie = false;

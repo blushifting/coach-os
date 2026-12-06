@@ -152,6 +152,28 @@ export function fichierRegistre(ids: readonly string[]): string {
   ].join('\n');
 }
 
+/**
+ * La liste des exercices dont la pose est validée
+ * (`src/visuels/poses/valides.ts`). Légère, elle est lue au démarrage de l'app
+ * pour savoir quels exercices s'animent ; le moteur et les poses, eux, se
+ * chargent à la demande.
+ */
+export function fichierValides(poses: readonly PoseExercice[]): string {
+  const ids = poses.filter((p) => p.valide).map((p) => p.id).sort();
+  return [
+    '/**',
+    " * Les exercices dont la pose est validée : ceux qui s'animent dans l'app.",
+    ' *',
+    " * Écrit par l'atelier des visuels à chaque enregistrement. Cette liste est",
+    ' * lue au démarrage ; le moteur 3D et les poses se chargent à la demande.',
+    ' */',
+    'export const POSES_VALIDEES: ReadonlySet<string> = new Set([',
+    ...ids.map((id) => `  '${id}',`),
+    ']);',
+    '',
+  ].join('\n');
+}
+
 // -----------------------------------------------------------------------------
 // Angles ↔ cible
 // -----------------------------------------------------------------------------

@@ -4,8 +4,7 @@
  *
  * Utilisé depuis :
  *  - le choix d'une variante (`VariantPickerSheet`) ;
- *  - les listes d'exercices à choisir (`ExerciseEyeButton`) ;
- *  - le programme proposé à l'inscription (`Step5Preview`).
+ *  - les listes d'exercices à choisir (`ExerciseEyeButton`).
  *
  * Montre la même animation que la fiche (pose validée et WebGL présent), sinon
  * les deux photos de free-exercise-db en alternance. Croix, clic en dehors ou
@@ -14,10 +13,9 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ExerciseAnimation } from '@/components/ExerciseAnimation';
+import { aUneAnimation, ExerciseAnimation } from '@/components/ExerciseAnimation';
 import { photosFor } from '@/data/exercise-photos';
 import type { Exercise } from '@/engine/models';
-import { poseValidee } from '@/visuels/poses';
 
 interface ExercisePreviewPopinProps {
   readonly exercise: Exercise;
@@ -28,7 +26,6 @@ interface ExercisePreviewPopinProps {
 const ANIMATION_INTERVAL_MS = 1400;
 
 export function ExercisePreviewPopin({ exercise, title, onClose }: ExercisePreviewPopinProps) {
-  const pose = poseValidee(exercise.id);
   const [indisponible, setIndisponible] = useState(false);
   const photos = photosFor(exercise.id);
 
@@ -74,9 +71,9 @@ export function ExercisePreviewPopin({ exercise, title, onClose }: ExercisePrevi
             <line x1="18" y1="6" x2="6" y2="18" />
           </svg>
         </button>
-        {pose !== null && !indisponible ? (
+        {aUneAnimation(exercise.id) && !indisponible ? (
           <ExerciseAnimation
-            pose={pose}
+            exerciseId={exercise.id}
             muscles={exercise.muscles}
             onIndisponible={() => setIndisponible(true)}
           />

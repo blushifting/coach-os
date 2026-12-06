@@ -3,7 +3,7 @@
  *
  * Mode où l'utilisateur construit son programme lui-même : une grille de N
  * séances VIDES (N = séances/sem), non typées (jours nus, aucun focus muscle
- * suggéré), qu'il remplit via la machinerie d'ajout du récap (Step5Preview),
+ * suggéré), qu'il remplit à l'onboarding (`ProgramBuilder`),
  * guidé par les jauges de volume. Aucun passage par le moteur de génération.
  */
 
@@ -20,10 +20,7 @@ const DAY_LETTERS = 'ABCDEFGH';
 /**
  * Construit un plan VIDE de `sessionsPerWeek` séances : jours nus labellisés
  * A/B/C…, sans focus muscle ni exercice. L'utilisateur le remplit ensuite.
- *
- * ⚠️ Ne JAMAIS router ce plan par `generateCyclePlan(V2)`/`renumberSessionLabels` :
- * la regex de relabellisation transformerait un label nu « A » en « A A ». Le
- * plan manuel est posé tel quel via `setCurrentCyclePlan`.
+ * Le plan est posé tel quel via `setCurrentCyclePlan`.
  */
 export function buildEmptyManualPlan(
   sessionsPerWeek: number,

@@ -1,5 +1,5 @@
 /**
- * Mode démo Coach OS — visite guidée linéaire (Conv #13d/e, refonte de #13c).
+ * Mode démo Coach OS — visite guidée linéaire.
  *
  * Le tuto est désormais un parcours **scénarisé en 6 étapes** orchestré par
  * `<GuidedTour>` : pas de checklist, pas de bulles éparpillées par route.
@@ -47,7 +47,7 @@ interface TourStep {
    */
   pointTo?: string;
   /**
-   * Conv #15 vague 3 — force la position du bandeau ('top' ou 'bottom').
+   * Force la position du bandeau ('top' ou 'bottom').
    * Sans ça, défaut = 'bottom' (auto-positionnement Conv #14d retiré car
    * il sautait visuellement entre étapes — Azur préfère une position
    * stable).
@@ -342,7 +342,7 @@ function GuidedTourBanner({
   const measure = useTargetMeasure(step.pointTo);
   if (hidden) return null;
   const isLast = index === total - 1;
-  // Conv #15 vague 3 — position fixe par step (défaut 'bottom'). L'auto-
+  // Position fixe par step (défaut 'bottom'). L'auto-
   // positionnement de Conv #14d était trop instable visuellement (le
   // bandeau sautait entre les étapes). Azur préfère une position stable :
   // 'top' uniquement sur l'étape 1 (programme), 'bottom' partout ailleurs.

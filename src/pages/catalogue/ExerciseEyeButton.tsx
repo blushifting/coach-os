@@ -11,9 +11,6 @@ import { ExercisePreviewPopin } from './ExercisePreviewPopin';
  * Ouvre l'aperçu du mouvement (`ExercisePreviewPopin`). Pensé comme une
  * zone SŒUR à côté d'une carte/ligne cliquable (jamais imbriqué dans un autre
  * bouton). Ne rend rien si l'exercice n'a ni animation ni photo.
- *
- * Mutualise le motif déjà présent dans `VariantCellSheet` / `VariantPickerSheet`
- * pour pouvoir l'ajouter partout où on liste des exos à choisir.
  */
 interface ExerciseEyeButtonProps {
   readonly exercise: Exercise;

@@ -562,7 +562,7 @@ export async function loadPlannedSessionForRunner(
   // semaine du jour où elle a été programmée ; le feedback en hérite. On la
   // recale sur sa date avant de la jouer.
   const week = weekForDate(row.seance_date);
-  // Conv #15 vague 2 — si on rouvre la session déjà en cours, ne pas
+  // Si on rouvre la session déjà en cours, ne pas
   // ré-écrire le plan (sinon la ref change et SeancePage re-init les entries
   // via son useEffect, perdant les coches en cours).
   const store = useCoachOsStore.getState();
@@ -692,7 +692,7 @@ export async function addExerciseToCurrentSession(
   }
   const next = requireUserState();
   const exercise = catalog.get(exerciseId);
-  // bootstrap transitoire (cf. Conv #20.2 — pas de persistance), juste pour
+  // bootstrap transitoire (pas de persistance), juste pour
   // poser une prescription cohérente sur le nouvel exo.
   const e1rmTotal = engine.bootstrapE1rmIfMissing(next, exercise);
   const safeSets = Math.max(1, Math.min(10, nSets));
@@ -823,7 +823,7 @@ export async function setCurrentSessionItems(
 // =============================================================================
 // Édition chirurgicale du cycle EN COURS (juste les exos /
 // le nom). On patche `current_cycle_plan` en place et on
-// persiste, sans rappeler `generateCyclePlan` : e1RM / historique intacts.
+// persiste : e1RM / historique intacts.
 // =============================================================================
 
 /** Renomme un jour du cycle en cours (nom affiché). `label` (rotation) inchangé. */
@@ -1132,13 +1132,10 @@ export interface EndOfCycleArgs {
 /**
  * Remplace le `Profile` courant.
  *
- * Recalcule `volume_min` (seuils de croissance) parce qu'il dépend de
- * `level` (cf. `initialGrowthThresholds`). Tout le reste (e1rm, history,
- * muscle_goals, current_cycle_plan, équipement overrides…) est conservé.
- *
- * Note : ne régénère pas `current_cycle_plan` — la régénération éventuelle
- * (changement de sessions_per_week / équipement qui invalide le plan) est
- * laissée au flux Cycle-Bilan (`endOfCycle` puis nouveau `generateInitialCyclePlan`).
+ * Remet `volume_min` (seuils de croissance) à ses valeurs de départ
+ * (`initialGrowthThresholds`). Tout le reste (e1rm, history, muscle_goals,
+ * current_cycle_plan, équipement overrides…) est conservé : le programme
+ * n'est pas refait.
  */
 export async function updateProfile(profile: Profile): Promise<UserState> {
   const next = requireUserState();

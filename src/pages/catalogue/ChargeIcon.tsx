@@ -1,5 +1,5 @@
 /**
- * Picto catégorie d'équipement (Conv #23, item P).
+ * Picto catégorie d'équipement.
  *
  * 5 catégories rendues distinctes au coup d'œil sur la fiche exo :
  *   - Barre (BARBELL)              — barre olympique avec disques

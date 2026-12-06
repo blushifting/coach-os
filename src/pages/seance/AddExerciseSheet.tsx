@@ -27,13 +27,10 @@ import {
 } from '@/lib/progress';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand, useToday } from '@/store/selectors';
-import { favoritesFirst } from '@/lib/favorites';
+import { searchExercises } from '@/lib/favorites';
 import { ExerciseEyeButton } from '@/pages/catalogue/ExerciseEyeButton';
 
 /** Normalisation simple (lowercase + retire accents) pour le search inline. */
-function normalize(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-}
 
 interface AddExerciseSheetProps {
   readonly open: boolean;
@@ -98,22 +95,7 @@ export function AddExerciseSheet({
   const favoriteIds = useMemo(() => new Set(userState?.favorite_exercise_ids ?? []), [userState]);
   const results = useMemo<readonly Exercise[]>(() => {
     if (catalog === null) return [];
-    // Favoris d'abord, par-dessus le tri/recherche habituel.
-    const q = normalize(query);
-    const all = catalog.all();
-    if (q.length === 0) {
-      // Sans recherche, tri stable par nom puis favoris remontés en tête.
-      const sorted = [...all].sort((a, b) => a.nom_fr.localeCompare(b.nom_fr));
-      return favoritesFirst(sorted, favoriteIds);
-    }
-    const matched = all.filter((ex) => {
-      if (normalize(ex.nom_fr).includes(q)) return true;
-      for (const syn of ex.synonymes) {
-        if (normalize(syn).includes(q)) return true;
-      }
-      return false;
-    });
-    return favoritesFirst(matched, favoriteIds);
+    return searchExercises(catalog.all(), query, favoriteIds);
   }, [catalog, query, favoriteIds]);
 
   function close() {

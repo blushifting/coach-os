@@ -89,7 +89,7 @@ interface VolumeBarProps {
   /** Barre plus épaisse (cartes de Progrès). */
   readonly size?: 'sm' | 'md';
   /**
-   * Bilan de séance (conv #66) : séries apportées par la séance. La barre part
+   * Bilan de séance : séries apportées par la séance. La barre part
    * de son niveau d'avant-séance et pousse jusqu'au total ; la part du jour est
    * éclaircie le temps de sa course, puis se fond. Le repère flashe quand la
    * séance le fait franchir.

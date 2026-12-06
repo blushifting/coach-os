@@ -84,7 +84,7 @@ const BOOTSTRAP_PCT: Record<string, number> = {
  * est calibré sur les ratios barbell totaux → on divise par 2 pour les
  * DUMBBELL. Pour les unilatéraux (concentration_curl, bulgarian_split…),
  * l'approximation reste correcte au premier ordre — la calibration
- * intra-séance corrige en 1-2 séries fiables. Cf. Conv #17b
+ * intra-séance corrige en 1-2 séries fiables.
  * (`ALEX_SWAP_E1RM.ohp_db_seated = 20 kg/haltère` posé manuellement parce
  * que le bootstrap retournait ~34 kg).
  */
@@ -138,8 +138,7 @@ export function generateSession(
 ): SessionPlan {
   if (state.current_cycle_plan === null) {
     throw new Error(
-      'state.current_cycle_plan est null — appelle autoGenerateCyclePlanV3 ' +
-      'avant generateSession.',
+      'state.current_cycle_plan est null : pas de programme pour generateSession.',
     );
   }
   const days = state.current_cycle_plan.days;
@@ -311,7 +310,7 @@ export interface RecordFeedbackOptions {
    * snapshot e1RM existait pour eux en BDD). Les exos absents sont en
    * première vraie mesure : on saute le filtre EMA pour ne pas mélanger
    * l'agrégation fiable avec un éventuel bootstrap heuristique. Cf. décision
-   * conv #16 — calibration série-par-série uniquement à la 1re séance d'un exo.
+   * calibration série-par-série uniquement à la 1re séance d'un exo.
    *
    * Si non fourni, fallback comportement historique (EMA partout).
    */
@@ -377,10 +376,9 @@ export function endOfWeek(state: UserState): EndOfWeekResult {
 // =============================================================================
 
 /**
- * Ne mute plus rien. `adjustVolumeBoundsAtCycleEnd` a été supprimé
- * (cf. `lifecycle.ts` §3) : une fin de cycle produit un bilan, elle ne touche
- * plus aux bornes de volume. La fonction reste le point d'entrée du bilan pour
- * ne pas disperser l'API du moteur.
+ * Ne mute rien : une fin de cycle produit un bilan, elle ne touche pas aux
+ * bornes de volume (cf. `lifecycle.ts` §3). La fonction reste le point
+ * d'entrée du bilan pour ne pas disperser l'API du moteur.
  */
 export function endOfCycle(state: UserState, catalog: Catalog) {
   return generateCycleReview(state, catalog);

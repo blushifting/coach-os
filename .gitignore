@@ -52,3 +52,4 @@ pnpm-debug.log*
 
 # Local scratch (previews de design, expérimentations hors repo)
 temp/
+.tmp-*/

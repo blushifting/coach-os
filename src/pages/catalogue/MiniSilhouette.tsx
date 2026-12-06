@@ -1,5 +1,5 @@
 /**
- * Mini-silhouette pour les cards Catalogue — Conv #8b.
+ * Mini-silhouette pour les cards Catalogue.
  *
  * Wrapper compact autour de `AnatomicalSilhouette` (vue face uniquement),
  * qui illumine :

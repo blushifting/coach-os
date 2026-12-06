@@ -171,6 +171,6 @@ export function generateCycleReview(state: UserState, catalog: Catalog): CycleRe
  *     rendements décroissants, sans seuil de récupération localisable. Deviner
  *     ce seuil puis muter l'état silencieusement n'était pas défendable.
  *
- * Décision Azur : les bornes ne bougent plus que via `updateProfile` (niveau). Le signal de surcharge n'est pas perdu — il devient une
+ * Décision Azur : les bornes ne bougent plus que via `updateProfile`, qui les remet à leurs valeurs de départ. Le signal de surcharge n'est pas perdu — il devient une
  * **alerte lisible** dans le bilan, qui laisse l'utilisateur décider.
  */

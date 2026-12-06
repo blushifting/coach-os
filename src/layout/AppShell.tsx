@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { CloudConflictDialog } from '@/components/CloudConflictDialog';
+import { prechargerAnimations } from '@/components/ExerciseAnimation';
 import { HelpProvider } from '@/components/help-context';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { DemoModeProvider } from '@/components/DemoMode';
@@ -16,7 +17,10 @@ export function AppShell() {
     // `initAuth` APRÈS `bootstrap` : la réconciliation a besoin
     // de savoir si cet appareil porte déjà des données, ce que seul le store
     // moteur hydraté peut dire. Inerte si la couche cloud n'est pas configurée.
-    void bootstrap().then(() => initAuth());
+    void bootstrap().then(() => {
+      void initAuth();
+      prechargerAnimations();
+    });
     return watchWeekOnResume();
   }, []);
 

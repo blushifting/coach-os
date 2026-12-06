@@ -44,27 +44,6 @@ export const PULL_MUSCLES = [
   'biceps',
 ] as const;
 
-// Découpe haut/bas pour la sélection de split (utilisé par split.ts).
-export const UPPER_BODY = [
-  'pectoraux',
-  'dos_largeur',
-  'dos_epaisseur',
-  'trapezes_hauts',
-  'deltos_anterieurs',
-  'deltos_lateraux',
-  'deltos_posterieurs',
-  'biceps',
-  'triceps',
-] as const;
-
-export const LOWER_BODY = [
-  'quadriceps',
-  'ischios',
-  'fessiers',
-  'adducteurs',
-  'mollets',
-] as const;
-
 // R3 — Core
 export const CORE_MUSCLES = ['abdos', 'lombaires'] as const;
 

@@ -104,7 +104,7 @@ function clampToRange(reps: number, range: RepRange): number {
 }
 
 /**
- * Les trois fourchettes (conv #82, doc 14 §6 ter). Largeurs progressives (4, 5,
+ * Les trois fourchettes (doc 14 §6 ter). Largeurs progressives (4, 5,
  * 6) : plus les crans d'une machine sont gros par rapport à la charge, plus un
  * cran coûte de reps, plus la fourchette doit être large pour qu'on y retombe
  * après une montée. Jamais au-delà de 16 : le Plafond se mesure mal plus haut.

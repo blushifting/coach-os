@@ -67,11 +67,14 @@ export default function CataloguePage() {
   const [customOpen, setCustomOpen] = useState(false);
   const [selected, setSelected] = useState<Exercise | null>(null);
 
-  // Conv #21bis — Plafond affiché = `state.e1rm[id]`, la dernière valeur
+  // Plafond affiché = `state.e1rm[id]`, la dernière valeur
   // calculée par le moteur (EMA des mesures fiables). Aligné avec le
   // dernier point de la courbe Force, qui correspond au snapshot de la dernière
   // séance mesurée.
-  const e1rmMap: Readonly<Record<string, number>> = userState?.e1rm ?? {};
+  const e1rmMap = useMemo<Readonly<Record<string, number>>>(
+    () => userState?.e1rm ?? {},
+    [userState],
+  );
 
   // Contexte pour les filtres "habituels" / "avec plafond mesuré".
   // habitualIds = exos présents dans le programme courant.

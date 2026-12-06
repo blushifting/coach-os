@@ -1,5 +1,5 @@
 /**
- * Noms marketing des machines par marque (Conv #23, item O extension).
+ * Noms marketing des machines par marque.
  *
  * Quand l'utilisateur déclare la marque de ses machines (via
  * `Profile.gym_brand`), les exos machine s'affichent avec le nom

@@ -9,8 +9,6 @@ import {
   applyBalanceRules,
   PUSH_MUSCLES,
   PULL_MUSCLES,
-  UPPER_BODY,
-  LOWER_BODY,
 } from '@/engine/balance';
 import { MuscleIntention, type MuscleGoal } from '@/engine/models';
 
@@ -55,7 +53,6 @@ function inter<T>(a: Set<T>, b: ReadonlySet<T> | Set<T>): Set<T> {
 
 const PUSH_SET = new Set<string>(PUSH_MUSCLES);
 const PULL_SET = new Set<string>(PULL_MUSCLES);
-const LOWER_SET = new Set<string>(LOWER_BODY);
 
 // =============================================================================
 // 1. Constantes muscles
@@ -64,10 +61,6 @@ const LOWER_SET = new Set<string>(LOWER_BODY);
 describe('constantes muscles', () => {
   it('Push et Pull sont disjoints', () => {
     for (const m of PUSH_MUSCLES) expect(PULL_SET.has(m)).toBe(false);
-  });
-
-  it('Upper et Lower sont disjoints', () => {
-    for (const m of UPPER_BODY) expect(LOWER_SET.has(m)).toBe(false);
   });
 
   it('Push + Pull couvrent pec, dos_largeur, dos_epaisseur', () => {

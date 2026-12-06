@@ -1,6 +1,6 @@
 /**
- * Banner de calibration affiché au-dessus des séries d'un exo en séance
- * (Conv #12b, refondu Conv #16). Apparaît si la confidence est
+ * Banner de calibration affiché au-dessus des séries d'un exo en séance.
+ * Apparaît si la confidence est
  * `'not_calibrated'` ou `'stale'`.
  *
  * États affichés (du plus rare au plus fréquent) :

@@ -222,11 +222,8 @@ export default function ProfilPage() {
         />
       )}
 
-      {/* Card "Aide / Ouvrir" peu ergonomique → gros bouton
-          secondary size=lg directement cliquable. La description courte reste
-          sous le bouton pour donner du contexte. Les HelpButton "?" répartis
-          dans l'app (ForceView, VolumeView, Widgets, Step2…) restent en place
-          comme entrée contextuelle ; ce bouton-ci est l'entrée principale. */}
+      {/* L'entrée principale de l'aide ; les termes soulignés (`Concept`) et
+          les « ? » des titres de carte en sont les entrées contextuelles. */}
       <Button
         variant="secondary"
         size="lg"

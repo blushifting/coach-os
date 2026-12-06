@@ -14,7 +14,7 @@
  *    on ne réécrit pas "Squat" pour `squat_bb_high`, on ajoute "back squat".
  *  - Tout en minuscule (la comparaison est case-insensitive de toute façon).
  *
- * Marques machines salles FR (Conv #23, item O) : Technogym (Selection
+ * Marques machines salles FR : Technogym (Selection
  * 700/900, Pure Strength), Hammer Strength (Iso-Lateral), Matrix
  * (Aura, Versa, Magnum), Life Fitness, Cybex, Nautilus. Présentes
  * notamment dans Fitness Park (HS + Technogym), Basic-Fit (Life Fitness

@@ -165,12 +165,12 @@ export interface CatalogFilters {
   lengthenedBiasOnly: boolean;
   /**
    * Si vrai : ne garder que les exos présents dans le programme courant
-   * (i.e. dans `state.current_cycle_plan.days[].exercises[]`). Conv #11h.
+   * (i.e. dans `state.current_cycle_plan.days[].exercises[]`).
    */
   habitualOnly: boolean;
   /**
    * Si vrai : ne garder que les exos avec un plafond mesuré strictement > 0
-   * dans `state.e1rm`. Conv #11h.
+   * dans `state.e1rm`.
    */
   measuredOnly: boolean;
 }

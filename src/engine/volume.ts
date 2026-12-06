@@ -32,7 +32,7 @@ export const V_MIN_BASE: Readonly<Record<string, number>> = {
   ischios: 8,
   fessiers: 10,
   // Antérieurs et adducteurs : aucune source propre
-  // trouvée (conv #84) ; valeurs des petits muscles, comme les ischios et les
+  // trouvée ; valeurs des petits muscles, comme les ischios et les
   // deltos postérieurs. Les développés comptent déjà 0,5 sur les antérieurs.
   adducteurs: 8,
   mollets: 10,
@@ -51,7 +51,7 @@ export const V_MIN_BASE: Readonly<Record<string, number>> = {
  * muscles, en séries pondérées par semaine. Au-delà, le volume est dit « élevé »
  * (orange) : un constat, jamais un blocage.
  *
- * Sources (vérifiées en conv #81) : Baz-Valle et al. 2022 (J Hum Kinet,
+ * Sources (vérifiées) : Baz-Valle et al. 2022 (J Hum Kinet,
  * méta-analyse, 6 essais sur sujets entraînés) recommandent 12 à 20 séries par
  * muscle et par semaine ; au-delà de 20, pas de gain supplémentaire mesuré sur
  * quadriceps et biceps, un gain sur triceps. Pelland et al. 2025 (prépublication

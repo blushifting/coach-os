@@ -47,7 +47,7 @@ export default function ProgrammePage() {
   const navigate = useNavigate();
   const [openDay, setOpenDay] = useState<CalendarDay | null>(null);
 
-  // Conv #15 vague 2 — si l'utilisateur clique sur la case du jour ET qu'une
+  // Si l'utilisateur clique sur la case du jour ET qu'une
   // séance est déjà en cours pour cette date, on saute la sheet "Démarrer"
   // et on rouvre direct la séance (entries du store déjà préservés).
   function handleDayClick(day: CalendarDay) {
@@ -117,7 +117,7 @@ export default function ProgrammePage() {
         now,
       ),
     };
-  }, [userState, catalog, brand, history, demoActive, currentSessionPlan, today]);
+  }, [userState, catalog, brand, history, today]);
 
   if (userState === null) {
     return <Navigate to="/welcome" replace />;

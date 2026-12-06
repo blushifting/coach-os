@@ -19,17 +19,9 @@ import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand } from '@/store/selectors';
 import { displayExerciseName } from '@/lib/catalog-filter';
 import { sessionDisplayName } from '@/lib/session-label';
-import { favoritesFirst } from '@/lib/favorites';
+import { searchExercises } from '@/lib/favorites';
 import { ExerciseEyeButton } from '@/pages/catalogue/ExerciseEyeButton';
 import { PlannedExerciseRow } from '@/components/PlannedExerciseRow';
-
-function normalize(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
-}
 
 export default function EditCyclePage() {
   const navigate = useNavigate();
@@ -50,6 +42,17 @@ export default function EditCyclePage() {
   const [busy, setBusy] = useState(false);
 
   const plan = userState?.current_cycle_plan ?? null;
+
+  const pickerResults = useMemo<readonly Exercise[]>(() => {
+    if (catalog === null || pickerDay === null || plan === null) return [];
+    const day = plan.days[pickerDay];
+    const existing = new Set(day?.exercises.map((e) => e.exercise_id) ?? []);
+    return searchExercises(
+      catalog.all().filter((ex) => !existing.has(ex.id)),
+      query,
+      favoriteIds,
+    );
+  }, [catalog, pickerDay, query, plan, favoriteIds]);
 
   // Garde : pas de cycle / catalog / ou démo → on rebondit sur le Programme.
   if (userState === null || plan === null || catalog === null || demoActive) {
@@ -94,22 +97,6 @@ export default function EditCyclePage() {
       setBusy(false);
     }
   }
-
-  const pickerResults = useMemo<readonly Exercise[]>(() => {
-    if (catalog === null || pickerDay === null || plan === null) return [];
-    const day = plan.days[pickerDay];
-    const existing = new Set(day?.exercises.map((e) => e.exercise_id) ?? []);
-    const q = normalize(query);
-    const all = catalog.all().filter((ex) => !existing.has(ex.id));
-    const matched =
-      q.length === 0
-        ? [...all].sort((a, b) => a.nom_fr.localeCompare(b.nom_fr))
-        : all.filter((ex) => {
-            if (normalize(ex.nom_fr).includes(q)) return true;
-            return ex.synonymes.some((syn) => normalize(syn).includes(q));
-          });
-    return favoritesFirst(matched, favoriteIds);
-  }, [catalog, pickerDay, query, plan, favoriteIds]);
 
   return (
     <div

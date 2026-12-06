@@ -1,5 +1,5 @@
 /**
- * Confidence dérivée d'un plafond e1RM — Conv #12b.
+ * Confidence dérivée d'un plafond e1RM.
  *
  * Depuis le retrait de la Séance 0, la calibration est transparente :
  *   - Si un exo n'a pas encore été mesuré via une vraie série RPE-exploitable,
@@ -92,6 +92,3 @@ export function isStale(
   return daysSince(lastDate, today) >= STALE_DAYS;
 }
 
-// `calibrationConfidenceFor`/`exercisesEverDone` (cas spécial des exos
-// `e1RM_app:'non'`) supprimés : le modèle de mesure est unifié, tous les exos
-// passent désormais par les snapshots datés (`e1rmConfidenceFor`).

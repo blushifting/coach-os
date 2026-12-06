@@ -9,7 +9,7 @@ import path from 'node:path';
 import { transform } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 
-import { brasEnAngles, brasEnCible, decrirePose, egal, fichierPose, fichierRegistre, jambeEnAngles, jambeEnCible } from '@/visuels/edition';
+import { brasEnAngles, brasEnCible, decrirePose, egal, fichierPose, fichierRegistre, fichierValides, jambeEnAngles, jambeEnCible } from '@/visuels/edition';
 import type { Cote, ReperesEnPlus } from '@/visuels/edition';
 import { V } from '@/visuels/maths';
 import { reperesMateriel } from '@/visuels/materiel';
@@ -77,6 +77,11 @@ describe('visuels — édition : fichiers écrits', () => {
   it('le registre du dépôt est celui que l\'atelier écrirait', () => {
     const fichier = readFileSync(path.resolve(__dirname, '../../../src/visuels/poses/index.ts'), 'utf8');
     expect(fichier.replace(/\r\n/g, '\n')).toBe(fichierRegistre(Object.keys(POSES)));
+  });
+
+  it('la liste des poses validées du dépôt est celle que l\'atelier écrirait', () => {
+    const fichier = readFileSync(path.resolve(__dirname, '../../../src/visuels/poses/valides.ts'), 'utf8');
+    expect(fichier.replace(/\r\n/g, '\n')).toBe(fichierValides(Object.values(POSES)));
   });
 });
 

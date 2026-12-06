@@ -39,7 +39,7 @@ import {
 } from './selectors';
 
 /**
- * Page Bilan de cycle — Conv #5a.
+ * Page Bilan de cycle.
  *
  * Lecture seule d'un `CycleReview`, dans un ordre qui raconte le cycle
  * : ce que tu as fait (volume par muscle) → ce que ça a donné,
@@ -321,12 +321,11 @@ function Metric({
       className="flex flex-col items-center gap-0.5 text-center motion-safe:animate-reveal-up"
       style={{ animationDelay: `${delay}ms` }}
     >
-      {/* Min-h-5 réserve la hauteur du HelpButton (h-5) sur tous
-          les labels, pour aligner les baselines même sans HelpButton. */}
+      {/* Même hauteur pour tous les libellés, soulignés ou non : les chiffres restent alignés. */}
       <span className="flex min-h-5 items-center gap-1 text-xs uppercase tracking-wide text-anthracite-300">
         {helpTopic ? <Concept topic={helpTopic}>{label}</Concept> : label}
       </span>
-      {/* Conv #15 vague 3 — text-xl + whitespace-nowrap pour éviter
+      {/* `text-xl` + `whitespace-nowrap` pour éviter
           que "kg" passe à la ligne sur des volumes 4-5 chiffres. */}
       <span className="font-display text-xl leading-none text-white tabular-nums whitespace-nowrap">
         {value}
@@ -521,7 +520,7 @@ function ReviewActions({ overloaded }: { overloaded: ReadonlyArray<string> }) {
       <h2 className="text-sm font-semibold text-white">Et maintenant&nbsp;?</h2>
       {overloaded.length > 0 && <OverloadAlert muscles={overloaded} />}
       <div className="mt-2 flex flex-col gap-2">
-        {/* Conv #15 vague 3 — en mode démo, les boutons sont verrouillés :
+        {/* En mode démo, les boutons sont verrouillés :
             sinon l'utilisateur peut accidentellement valider le bilan d'Alex
             (= passer au cycle suivant dans le snapshot démo). */}
         <Button

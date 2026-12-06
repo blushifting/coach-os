@@ -14,11 +14,10 @@
 
 import { useState, type ReactNode } from 'react';
 import { AnatomicalSilhouette, type SilhouetteStatus } from '@/components/AnatomicalSilhouette';
-import { ExerciseAnimation } from '@/components/ExerciseAnimation';
+import { aUneAnimation, ExerciseAnimation } from '@/components/ExerciseAnimation';
 import { exercisePrimaires, exerciseSynergistes } from '@/engine/models';
 import type { Exercise } from '@/engine/models';
 import { muscleLabel } from '@/lib/progress';
-import { poseValidee } from '@/visuels/poses';
 import { cssCouleur, STYLE } from '@/visuels/style';
 import { ExercisePhoto } from './ExercisePhoto';
 
@@ -29,9 +28,8 @@ interface ExerciseVisualProps {
 }
 
 export function ExerciseVisual({ exercise, testIdPrefix }: ExerciseVisualProps) {
-  const pose = poseValidee(exercise.id);
   const [indisponible, setIndisponible] = useState(false);
-  const anime = pose !== null && !indisponible;
+  const anime = aUneAnimation(exercise.id) && !indisponible;
 
   const highlights: Record<string, SilhouetteStatus> = {};
   if (!anime) {
@@ -45,9 +43,9 @@ export function ExerciseVisual({ exercise, testIdPrefix }: ExerciseVisualProps) 
 
   return (
     <>
-      {pose !== null && anime ? (
+      {anime ? (
         <ExerciseAnimation
-          pose={pose}
+          exerciseId={exercise.id}
           muscles={exercise.muscles}
           onIndisponible={() => setIndisponible(true)}
         />

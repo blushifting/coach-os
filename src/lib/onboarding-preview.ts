@@ -23,8 +23,7 @@ import {
  * Séries **pondérées** par muscle sur le plan (Σ coef × base_sets sur
  * TOUS les muscles de l'exo, primaires + synergistes), pas seulement les
  * primaires. C'est l'unité des bandes de volume (`volumeMark`),
- * donc la base des barres du récap. Même logique que
- * `topUpMaintenance` (cycle_planner) / `sumMuscleSets` (progress).
+ * donc la base des barres du récap. Même logique que `sumMuscleSets` (progress).
  */
 export function weightedWeeklyVolumeByMuscle(
   template: WeeklyTemplate,

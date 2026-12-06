@@ -3,7 +3,7 @@
  *
  * Avant : un objectif (force, hypertrophie, endurance, maintien) et un statut
  * (prioritaire, suggéré, non couvert). Après : une intention (développer avec
- * un rang, entretenir) ou rien. Règle validée par Azur en conv #80 :
+ * un rang, entretenir) ou rien. Règle validée par Azur :
  *   - prioritaire hors maintien → développer (rang conservé, renuméroté 1, 2, 3…) ;
  *   - prioritaire en maintien, ou suggéré → entretenir ;
  *   - non couvert → rien (le muscle reste suivi, sans cible).

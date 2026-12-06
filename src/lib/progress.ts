@@ -655,7 +655,7 @@ export function formatCycleDates(start: string, end: string | null): string {
 }
 
 /**
- * Libellé court FR d'un muscle pour titres, listes et badges (Conv #14c-8).
+ * Libellé court FR d'un muscle pour titres, listes et badges.
  *
  * Capitalize sans article ("Pectoraux", pas "les pectoraux"). Les noms
  * tordus du dictionnaire interne (`dos_largeur`, `trapezes_hauts`,

@@ -131,7 +131,7 @@ function CycleCard({ item, catalog }: CycleCardProps) {
 }
 
 // =============================================================================
-// Visé vs fait par muscle (Conv #14c-7)
+// Visé vs fait par muscle
 // =============================================================================
 
 const INTENTION_LABEL: Readonly<Record<MuscleIntention, string>> = {

@@ -1,5 +1,5 @@
 /**
- * Wrapper minimal autour de la Vibration API (Conv #11i piste E).
+ * Wrapper minimal autour de la Vibration API.
  *
  * - Android Chrome + Firefox supportent `navigator.vibrate`.
  * - iOS Safari ne supporte **pas** la Vibration API web (et probablement

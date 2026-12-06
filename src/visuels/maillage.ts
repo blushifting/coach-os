@@ -72,6 +72,23 @@ export function affiner<T extends Omit<Fuseau, 'bouts'>>(g: T): T {
 
 const GRILLE = new Float32Array(64 * 48 * 3);
 
+/** Cosinus et sinus des `tour` points d'une section, calculés une fois par valeur de `tour`. */
+const CERCLES = new Map<number, { readonly cos: Float64Array; readonly sin: Float64Array }>();
+function cercle(tour: number): { readonly cos: Float64Array; readonly sin: Float64Array } {
+  let k = CERCLES.get(tour);
+  if (k === undefined) {
+    const cos = new Float64Array(tour), sin = new Float64Array(tour);
+    for (let j = 0; j < tour; j++) {
+      const th = (j * TAU) / tour;
+      cos[j] = Math.cos(th);
+      sin[j] = Math.sin(th);
+    }
+    k = { cos, sin };
+    CERCLES.set(tour, k);
+  }
+  return k;
+}
+
 /**
  * Ajoute un fuseau au maillage. `tour` : nombre de points autour de chaque
  * section. Les bouts ouverts (section non nulle) sont fermés par un disque.
@@ -80,13 +97,13 @@ export function ajouterFuseau(mesh: Maillage, g: Omit<Fuseau, 'bouts'>, rgb: Cou
   const { O, X, A, Z, L, st } = g;
   // Sens dans lequel tourner les triangles pour que leur face regarde dehors.
   const sens = V.dot(V.cross(X, A), Z) < 0;
-  const n0 = st.length, P = GRILLE, base = mesh.ns;
+  const n0 = st.length, P = GRILLE, base = mesh.ns, { cos, sin } = cercle(tour);
   // 1. Les points. `cr` rabat les bords de la section vers le corps.
   for (let i = 0; i < n0; i++) {
     // Le centre de la section se place dans le repère du fuseau ; son contour, dans le sien s'il en a un.
     const s = st[i]!, al = s.u * L, Xs = s.X ?? X, Zs = s.Z ?? Z;
     for (let j = 0; j < tour; j++) {
-      const th = (j * TAU) / tour, c = Math.cos(th), sn = Math.sin(th);
+      const c = cos[j]!, sn = sin[j]!;
       const ex = s.a * c, ez = s.b * sn - s.cr * c * c, k = (i * tour + j) * 3;
       P[k] = O[0] + A[0] * al + X[0] * s.cx + Z[0] * s.cz + Xs[0] * ex + Zs[0] * ez;
       P[k + 1] = O[1] + A[1] * al + X[1] * s.cx + Z[1] * s.cz + Xs[1] * ex + Zs[1] * ez;
@@ -213,19 +230,27 @@ function ajouterPaveArrondi(mesh: Maillage, centre: Vec3, axes: readonly [Vec3, 
     for (let k = 1; k <= RANGS_ARRONDI; k++) bord.push(di + r * Math.tan((k / RANGS_ARRONDI) * (Math.PI / 4)));
     return [...bord.map((x) => -x).reverse(), -di, di, ...bord];
   });
-  const vers = (l: readonly number[]): Vec3 => V.add(V.add(V.mul(e[0]!, l[0]!), V.mul(e[1]!, l[1]!)), V.mul(e[2]!, l[2]!));
+  // Calcul en nombres, sans tableau par sommet : c'est la forme la plus construite de la
+  // scène (le matériel), à chaque image. Mêmes opérations dans le même ordre que
+  // `V.add(centre, Σ e_k × l_k)` : le maillage est identique au bit près.
+  const [e0, e1, e2] = e as [Vec3, Vec3, Vec3];
+  const q = [0, 0, 0], coeur = [0, 0, 0], n = [0, 0, 0], pos = [0, 0, 0], nor = [0, 0, 0];
   for (let f = 0; f < 3; f++) {
     const b = (f + 1) % 3, c = (f + 2) % 3, Lb = cotes[b]!, Lc = cotes[c]!, nc = Lc.length;
     for (const s of [1, -1]) {
       const base = mesh.ns;
       for (const yb of Lb) {
         for (const zc of Lc) {
-          const q = [0, 0, 0];
           q[f] = s * h[f]!; q[b] = yb; q[c] = zc;
-          const coeur = q.map((x, k) => borneAbs(x, dedans[k]!));
-          const d = q.map((x, k) => x - coeur[k]!), l = Math.hypot(d[0]!, d[1]!, d[2]!);
-          const n = l > 1e-9 ? d.map((x) => x / l) : q.map((_, k) => (k === f ? s : 0));
-          mesh.sommet(V.add(centre, vers(coeur.map((x, k) => x + r * n[k]!))), vers(n), rgb, relief);
+          for (let k = 0; k < 3; k++) coeur[k] = borneAbs(q[k]!, dedans[k]!);
+          const d0 = q[0]! - coeur[0]!, d1 = q[1]! - coeur[1]!, d2 = q[2]! - coeur[2]!, l = Math.hypot(d0, d1, d2);
+          if (l > 1e-9) { n[0] = d0 / l; n[1] = d1 / l; n[2] = d2 / l; } else { n[0] = 0; n[1] = 0; n[2] = 0; n[f] = s; }
+          const l0 = coeur[0]! + r * n[0]!, l1 = coeur[1]! + r * n[1]!, l2 = coeur[2]! + r * n[2]!;
+          for (let x = 0; x < 3; x++) {
+            pos[x] = centre[x]! + (e0[x]! * l0 + e1[x]! * l1 + e2[x]! * l2);
+            nor[x] = e0[x]! * n[0]! + e1[x]! * n[1]! + e2[x]! * n[2]!;
+          }
+          mesh.sommet(pos, nor, rgb, relief);
         }
       }
       // La face regarde dehors si (e_b × e_c) va dans le sens de sa normale.

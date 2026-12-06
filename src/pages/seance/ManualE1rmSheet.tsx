@@ -1,5 +1,5 @@
 /**
- * Sheet "Je connais mon plafond" — Conv #12b.
+ * Sheet "Je connais mon plafond".
  *
  * Saisie d'une charge à 1 rep pour un exo donné. Au validate :
  *   - `effectiveLoadForE1rm` pour intégrer le poids du corps si applicable

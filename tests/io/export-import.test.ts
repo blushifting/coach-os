@@ -11,10 +11,7 @@ import {
 } from '@/io/import';
 import { APP_NAME, EXPORT_VERSION } from '@/io/schema';
 import { loadUserState } from '@/db/repositories/userState.repo';
-import { listAllSessions } from '@/db/repositories/sessions.repo';
-import { listAllFeedbacks } from '@/db/repositories/feedbacks.repo';
-import { listAllSnapshots } from '@/db/repositories/e1rmSnapshots.repo';
-import { listAllCycles } from '@/db/repositories/cycles.repo';
+import { listAllCycles, listAllFeedbacks, listAllSessions, listAllSnapshots } from '../db/lire';
 import { makeTestMuscleGoals, makeTestProfile } from '@/test-utils/fixtures';
 import type { SessionFeedback, SessionPlan } from '@/engine/models';
 

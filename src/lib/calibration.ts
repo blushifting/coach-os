@@ -1,11 +1,7 @@
 /**
- * Helpers pour la sélection de variantes/remplaçants d'un exercice.
- *
- * Historique : ce module a porté les helpers de Séance 0 (calibration 1RM)
- * jusqu'à Conv #12 ; depuis le retrait de la Séance 0 (calibration transparente
- * intra-séance), il ne reste plus que `alternativeVariantsFor`, utilisé par :
- *   - `pages/onboarding/Step5Preview.tsx` (picker de variantes en preview),
- *   - `pages/seance/ExerciseDetailSheet.tsx` (remplacement d'exo en séance).
+ * Variantes et remplaçants d'un exercice (`alternativeVariantsFor`), proposés
+ * à la construction du programme (`ProgramBuilder`) et en séance
+ * (`ExerciseDetailSheet`).
  */
 
 import type { Catalog } from '@/engine/catalog';

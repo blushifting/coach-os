@@ -6,8 +6,7 @@
  * **La vraie DB Dexie n'est jamais touchée** : ni lecture pour entrer dans la
  * démo (le snapshot vient de `/demo/alex.json` commité, pas d'IndexedDB),
  * ni écriture (les actions destructrices ne sont pas exposées dans le parcours
- * tuto, et `useEngine.commitSessionFeedback` etc. ne tournent pas puisque
- * l'overlay guide vers la consultation seule).
+ * tuto, qui guide vers la consultation seule).
  *
  * Backup en variable de module (pas dans le store) : on n'a pas besoin que
  * l'UI sache que l'utilisateur "avait" un état avant — le flag `demoMode`

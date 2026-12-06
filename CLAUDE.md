@@ -29,7 +29,10 @@ reste consultable par `git show b44fcd1:CLAUDE.md`.
 - `visuels/` — moteur 3D des animations d'exercice (squelette, muscles, rendu WebGL sans
   bibliothèque), pur sauf `rendu.ts` et `animation.ts`. Une pose par exercice dans
   `visuels/poses/`. Page de travail : `visuels.html` à la racine, servie en développement
-  seulement (`/coach-os/visuels.html`), absente du build.
+  seulement (`/coach-os/visuels.html`), absente du build. Les écrans n'importent jamais le
+  moteur directement : `components/ExerciseAnimation.tsx` charge à la demande
+  `components/animations-3d.tsx` (fichier à part du build, préchargé au repos) et lit
+  `visuels/poses/valides.ts` (écrit par l'atelier) pour savoir si un exercice s'anime.
 - Tests : `tests/unit`, `tests/db`, `tests/io`, `tests/store`, `tests/e2e`
   (Vitest) et `tests/playwright` (Playwright).
 
@@ -45,8 +48,8 @@ reste consultable par `git show b44fcd1:CLAUDE.md`.
 ## Commandes
 | Commande | Effet | Durée mesurée (2026-11-14) |
 |---|---|---|
-| `npx vitest run --reporter=dot` | tous les tests unitaires et d'intégration (692) | ~2 s |
-| `npm run build` | vérification des types (`tsc -b`) puis bundle | ~8 s |
+| `npx vitest run --reporter=dot` | tous les tests unitaires et d'intégration (731) | ≈ 14 s (2026-12-06) |
+| `npm run build` | vérification des types (`tsc -b`) puis bundle | ≈ 4 s |
 | `npx playwright test` | parcours de bout en bout (26), 4 en parallèle, 3D coupée | ≈ 1 min (2026-12-06) |
 | `npm run dev` | serveur de développement (port 5173, chemin `/coach-os/`) | |
 | `npm run demo:generate` | régénère la démo `public/demo/alex.json` | |

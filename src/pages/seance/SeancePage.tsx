@@ -20,7 +20,7 @@ import { SessionRunner } from './SessionRunner';
 import { SessionSummary } from './SessionSummary';
 
 /**
- * Page runner — route `/seance/runner` (Conv #14b-1).
+ * Page runner — route `/seance/runner`.
  *
  * Sortie de la TabBar : on n'arrive ici qu'après avoir démarré une séance
  * depuis le `PlanDaySheet` du Programme. Deux états :
@@ -28,7 +28,6 @@ import { SessionSummary } from './SessionSummary';
  *   B. `currentSessionPlan !== null` → exécution + saisie set par set.
  *   C. `summary !== null` (vient d'être enregistré) → bilan, jusqu'au "Retour".
  *
- * Conv #15 :
  *  - Contenu wrappé dans un `<main>` scrollable (l'AppShell est en
  *    `overflow-hidden`, sans wrapper interne la séance n'était pas
  *    scrollable).
@@ -120,7 +119,7 @@ export default function SeancePage() {
     prevSessionIdRef.current = currentSessionId;
     if (currentSessionPlan === null) return;
 
-    // Conv #15 vague 3 — ordre des conditions corrigé : le 1er mount
+    // Ordre des conditions corrigé : le 1er mount
     // doit être traité AVANT le `sessionChanged` (sinon `prevId === null`
     // déclenche à tort un reset au remount du composant alors qu'on veut
     // préserver `storedEntries`). Le `sessionChanged` ne s'applique qu'aux
@@ -286,7 +285,7 @@ export default function SeancePage() {
 
       <main className="flex-1 overflow-y-auto px-4 py-3 pb-32">
         <SessionRunner
-          // Conv #15 vague 2 — key sur sessionId pour garantir le remount à
+          // Key sur sessionId pour garantir le remount à
           // chaque vraie nouvelle session (reset de l'état local du runner).
           key={currentSessionId ?? 'no-session'}
           plan={currentSessionPlan}

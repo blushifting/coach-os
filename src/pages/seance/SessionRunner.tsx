@@ -212,7 +212,7 @@ export function SessionRunner({
     return () => window.clearTimeout(t);
   }, [scrollToIdx, reducedMotion]);
 
-  // Conv #15 vague 3 — annulation : supprime la session de la DB (vs skip
+  // Annulation : supprime la session de la DB (vs skip
   // qui la marque `status='skipped'`). La case calendrier redevient libre.
   async function handleCancel() {
     setConfirmCancel(false);
@@ -764,7 +764,7 @@ export function SessionRunner({
         onCancel={() => setConfirmFinish(false)}
       />
 
-      {/* Conv #15 vague 3 — annuler : retire complètement la séance, comme
+      {/* Annuler : retire complètement la séance, comme
           si elle n'avait pas été programmée. */}
       <Button
         variant="ghost"

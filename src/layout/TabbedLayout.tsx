@@ -24,7 +24,7 @@ export function TabbedLayout() {
     prevTabIdx.current = tabIdx;
   }, [tabIdx]);
 
-  // Conv #15 vague 2 — repart en haut à chaque changement d'onglet (sinon
+  // Repart en haut à chaque changement d'onglet (sinon
   // un scroll laissé sur Catalogue reste appliqué quand on revient sur
   // Programme, ce qui désoriente).
   useEffect(() => {

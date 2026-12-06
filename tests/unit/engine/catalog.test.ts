@@ -63,7 +63,7 @@ describe('Catalog — accès direct', () => {
 
   it('itérable', () => {
     let count = 0;
-    for (const _ex of cat) count += 1;
+    for (const _ of cat) count += 1;
     expect(count).toBe(cat.length);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Silhouette anatomique double (face + dos) — Conv #8b.
+ * Silhouette anatomique double (face + dos).
  *
  * Polygones musculaires dérivés du projet open-source
  * `react-body-highlighter` (https://github.com/giavinh79/react-body-highlighter,
@@ -8,10 +8,10 @@
  *
  * Adaptation Coach OS :
  *  - Mapping FR → groupes RBH (cf. CO_TO_FACE / CO_TO_BACK).
- *  - Conv #65 — redécoupage du dos (cf. bloc BACK_POLYS pour le détail des
+ *  - redécoupage du dos (cf. bloc BACK_POLYS pour le détail des
  *    coupes). Les 3 muscles dorsaux suivis ne tombaient pas sur les bons
  *    polygones ; on recoupe les formes RBH d'origine au lieu d'en ajouter.
- *  - Conv #67 — refonte de la patte graphique. Les coordonnées ne sont PLUS
+ *  - refonte de la patte graphique. Les coordonnées ne sont PLUS
  *    celles de l'asset RBH : elles ont été re-générées hors-ligne par un
  *    pipeline de transformations validé visuellement, puis figées ici
  *    (aucun calcul à l'exécution hormis l'arrondi, cf. roundedPath) :
@@ -39,7 +39,7 @@
  *  - Rendu en <path> aux angles arrondis (rayon 3) au lieu de <polygon>,
  *    pour adoucir le côté anguleux sans déplacer aucun sommet.
  *  - Statut par muscle (off / low / ok / high / highlight / synergist) →
- *    classe Tailwind via `TONE_FILL`.
+ *    classe Tailwind de la palette choisie.
  *  - Zones neutres (tête, genoux, avant-bras) : gris constant.
  *
  * Composant utilisé par :
@@ -153,7 +153,7 @@ const STROKE = 'stroke-anthracite-400';
 //    `front_deltoids` est coupé en deux, antérieurs dedans, latéraux dehors,
 //    la coupe placée pour que les deux zones aient la même surface.
 //  - Cuisse : la figure d'origine avait une zone « intérieur de cuisse »
-//    (nommée `abductors` par la bibliothèque, à tort), supprimée en conv #67 et
+//    (nommée `abductors` par la bibliothèque, à tort), supprimée et
 //    absorbée par le fuseau intérieur du quadriceps. On la rend aux adducteurs,
 //    agrandie pour le doigt (creux de l'aine → mi-cuisse), coupe oblique comme
 //    le couturier ; le quadriceps garde la « goutte » du vaste interne.
@@ -270,7 +270,7 @@ const BACK_POLYS = {
   //    écartée : elle écrase le V lombaire, et à ce niveau le dorsal est
   //    aponévrotique, pas charnu.
   // Coutures des nouvelles coupes calées sur les coutures de l'asset
-  // (≈ 1,75 ; toutes égalisées à 1,7 en Conv #67). Formes définies sur la
+  // (≈ 1,75 ; toutes égalisées à 1,7). Formes définies sur la
   // moitié gauche puis mises en miroir (x → 100−x).
   // ---------------------------------------------------------------------------
   trapezius_upper: [

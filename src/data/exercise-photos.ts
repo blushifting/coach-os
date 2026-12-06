@@ -1,6 +1,5 @@
 /**
- * Mapping Coach OS exercise_id -> free-exercise-db exercise_id (Conv #23,
- * item W).
+ * Mapping Coach OS exercise_id -> free-exercise-db exercise_id.
  *
  * free-exercise-db (https://github.com/yuhonas/free-exercise-db) est en
  * **domaine public** (licence Unlicense). On référence directement les

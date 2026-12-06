@@ -27,7 +27,7 @@ interface CatalogueDetailSheetProps {
 }
 
 /**
- * Sheet de détail Catalogue — Conv #10d.
+ * Sheet de détail Catalogue.
  *
  * En haut, l'animation du mouvement et les muscles travaillés (`ExerciseVisual`,
  * repli sur la silhouette et les photos sans WebGL) ; dessous, la note, le Plafond, la

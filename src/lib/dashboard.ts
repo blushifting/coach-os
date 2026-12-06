@@ -16,11 +16,9 @@
 
 import type { Catalog } from '@/engine/catalog';
 import type { UserState, WeeklyTemplate } from '@/engine/models';
-import { weekOfCycle } from '@/engine/cycle-week';
+import { CYCLE_WEEKS, weekOfCycle } from '@/engine/cycle-week';
 import { estimateWeek, type FillState } from '@/engine/session-fill';
 import type { CycleRow, FeedbackRow, SessionRow } from '@/db/schema';
-
-export const CYCLE_LENGTH_WEEKS = 5;
 
 // =============================================================================
 // Helpers date (purs, sans dépendance externe)
@@ -129,7 +127,7 @@ export function computeStreak(
 
 export function plannedSessionsForCycle(plan: WeeklyTemplate | null): number {
   if (plan === null) return 0;
-  return plan.days.length * CYCLE_LENGTH_WEEKS;
+  return plan.days.length * CYCLE_WEEKS;
 }
 
 /**
@@ -146,7 +144,7 @@ export function plannedCycleSessions(
   const fromPlan =
     state.build_mode === 'manual' ? plannedSessionsForCycle(state.current_cycle_plan) : 0;
   if (fromPlan > 0) return fromPlan;
-  return estimateWeek(state, catalog).sessions * CYCLE_LENGTH_WEEKS;
+  return estimateWeek(state, catalog).sessions * CYCLE_WEEKS;
 }
 
 // =============================================================================
@@ -225,7 +223,7 @@ export function buildCalendarMatrix(
   }
 
   const weeks: CalendarDay[][] = [];
-  for (let w = 0; w < CYCLE_LENGTH_WEEKS; w++) {
+  for (let w = 0; w < CYCLE_WEEKS; w++) {
     const row: CalendarDay[] = [];
     for (let d = 0; d < 7; d++) {
       const date = addDays(anchor, w * 7 + d);
@@ -272,7 +270,7 @@ export function buildCalendarMatrix(
   return {
     weeks,
     cycleStart: dateKey(anchor),
-    cycleEnd: dateKey(addDays(anchor, CYCLE_LENGTH_WEEKS * 7 - 1)),
+    cycleEnd: dateKey(addDays(anchor, CYCLE_WEEKS * 7 - 1)),
     cycleIndex: state.cycle_index,
   };
 }
@@ -312,7 +310,7 @@ export function isCycleFinished(
   const cycle = cycles.find((c) => c.cycle_index === state.cycle_index);
   if (cycle === undefined) return false;
   const cycleEnd = dateKey(
-    addDays(parseDateKey(cycle.start_date), CYCLE_LENGTH_WEEKS * 7 - 1),
+    addDays(parseDateKey(cycle.start_date), CYCLE_WEEKS * 7 - 1),
   );
   return dateKey(now) > cycleEnd;
 }

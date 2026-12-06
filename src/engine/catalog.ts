@@ -144,7 +144,7 @@ export class Catalog {
           }
           if (!ok) continue;
         } else if (
-          // Conv #15 vague 2 — garde-fou : certains exos du catalogue ont
+          // Garde-fou : certains exos du catalogue ont
           // `equip=[]` mais une `charge` qui requiert clairement un appareil
           // (crunch_machine, good_morning_machine, leg_curl_standing,
           // pushup_loaded, etc.). On filtre via la charge plutôt que de
@@ -211,7 +211,7 @@ export class Catalog {
 }
 
 /** Minuscules + fold des accents (`é` → `e`). */
-function foldText(s: string): string {
+export function foldText(s: string): string {
   return s
     .toLowerCase()
     .normalize('NFD')

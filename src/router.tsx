@@ -11,10 +11,6 @@ import SeancePage from '@/pages/seance/SeancePage';
 import ProgresPage from '@/pages/ProgresPage';
 import CataloguePage from '@/pages/CataloguePage';
 import ProfilPage from '@/pages/ProfilPage';
-import DevPage from '@/pages/DevPage';
-import DevFontsPage from '@/pages/DevFontsPage';
-
-const isDev = import.meta.env.DEV;
 
 export const router = createBrowserRouter(
   [
@@ -47,12 +43,6 @@ export const router = createBrowserRouter(
             { path: 'seance/runner', element: <SeancePage /> },
             // Éditeur du cycle en cours (plein écran).
             { path: 'programme/modifier', element: <EditCyclePage /> },
-            ...(isDev
-              ? [
-                  { path: 'dev', element: <DevPage /> },
-                  { path: 'dev/fonts', element: <DevFontsPage /> },
-                ]
-              : []),
             { path: '*', element: <Navigate to="/programme" replace /> },
           ],
         },

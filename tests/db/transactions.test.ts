@@ -10,11 +10,13 @@ import {
   txSaveSessionPlan,
 } from '@/db/transactions';
 import { loadUserState } from '@/db/repositories/userState.repo';
-import { listAllCycles } from '@/db/repositories/cycles.repo';
-import { listSessionsByCycle } from '@/db/repositories/sessions.repo';
-import { listAllFeedbacks } from '@/db/repositories/feedbacks.repo';
-import { listAllSnapshots } from '@/db/repositories/e1rmSnapshots.repo';
-import { loadOverridesAsRecord } from '@/db/repositories/equipmentOverrides.repo';
+import {
+  listAllCycles,
+  listAllFeedbacks,
+  listAllSnapshots,
+  listSessionsByCycle,
+  loadOverridesAsRecord,
+} from './lire';
 import { makeTestMuscleGoals, makeTestProfile } from '@/test-utils/fixtures';
 import type { SessionFeedback, SessionPlan } from '@/engine/models';
 

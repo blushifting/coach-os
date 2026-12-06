@@ -8,7 +8,7 @@
  * hautes reps : les reps fixes par exo×objectif gardent le biais constant → le
  * delta reste juste). Plus de cas spécial `e1RM_app` / double progression.
  * Le filtre de fiabilité n_équiv ≤ 15 ne BLOQUE plus la progression ; on
- * distingue deux niveaux fondés sur la réserve (critère 4+, cf. Conv #34) :
+ * distingue deux niveaux fondés sur la réserve (critère 4+) :
  *   - ≥ 1 série « informative » (RPE > 6) → mise à jour DÉFINITIVE (snapshot).
  *   - toutes les séries « trop faciles » (RPE = 6 / 4+) → mise à jour PROVISOIRE
  *     (ratchet vers le haut, pas de snapshot — l'exo reste en calibration).
