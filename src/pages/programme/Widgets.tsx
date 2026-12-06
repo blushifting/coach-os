@@ -79,11 +79,7 @@ function StreakWidget({ streak }: { readonly streak: number }) {
             {active ? streak : '—'}
           </span>
           <span className="mt-1 text-xs text-anthracite-300">
-            {active
-              ? streak === 1
-                ? "semaine d'affilée"
-                : "semaines d'affilée"
-              : 'à démarrer'}
+            {active ? (streak === 1 ? "semaine d'affilée" : "semaines d'affilée") : 'à démarrer'}
           </span>
         </div>
       </div>
@@ -103,11 +99,7 @@ function Flame({ active }: { readonly active: boolean }) {
       className="h-10 w-8 shrink-0"
       role="img"
       aria-hidden="true"
-      style={
-        active
-          ? { filter: 'drop-shadow(0 0 6px rgba(204,74,89,0.55))' }
-          : undefined
-      }
+      style={active ? { filter: 'drop-shadow(0 0 6px rgba(204,74,89,0.55))' } : undefined}
     >
       <defs>
         <linearGradient id="flame-grad" x1="0" y1="1" x2="0" y2="0">
@@ -162,7 +154,9 @@ function CycleWidget({ sessions, pct }: { readonly sessions: number; readonly pc
             </span>
           </div>
           <div className="flex flex-col leading-none">
-            <span className="font-display text-3xl font-bold tabular-nums text-white">{sessions}</span>
+            <span className="font-display text-3xl font-bold tabular-nums text-white">
+              {sessions}
+            </span>
             <span className="mt-1 text-xs text-anthracite-300">
               {sessions > 1 ? 'séances faites' : 'séance faite'}
             </span>
@@ -222,34 +216,31 @@ function RecordWidget({
   readonly record: LastRecordTile | null;
   readonly today: string;
 }) {
-  if (record === null) {
-    return (
-      <WidgetShell testId="widget-last-record" label="Dernier record">
-        <div className="flex flex-1 flex-col justify-center gap-1">
-          <span className="flex items-start gap-1.5">
-            <Star className="fill-anthracite-600" />
-            <span className="text-[15px] font-semibold leading-snug text-anthracite-200">
-              Pas encore de record
-            </span>
+  const body = (
+    <WidgetShell testId="widget-last-record" label="Dernier record">
+      {/* L'étoile dans sa colonne, le nom et la date alignés à sa droite. */}
+      <div className="flex flex-1 items-center gap-2">
+        <Star className={record === null ? 'fill-anthracite-600' : 'fill-amber-400'} />
+        <div className="flex min-w-0 flex-col gap-1">
+          <span
+            className={cn(
+              'line-clamp-2 text-[15px] font-semibold leading-tight',
+              record === null ? 'text-anthracite-200' : 'text-white',
+            )}
+          >
+            {record === null ? 'Pas encore de record' : record.name}
           </span>
-          <span className="text-xs text-anthracite-300">dès ta 2ᵉ séance sur un exercice</span>
+          <span className="text-xs leading-none text-anthracite-300">
+            {record === null ? 'dès ta 2ᵉ séance sur un exercice' : daysAgo(record.date, today)}
+          </span>
         </div>
-      </WidgetShell>
-    );
-  }
+      </div>
+    </WidgetShell>
+  );
+  if (record === null) return body;
   return (
     <TileLink to={`/progres?tab=force&exercice=${encodeURIComponent(record.exerciseId)}`}>
-      <WidgetShell testId="widget-last-record" label="Dernier record">
-        <div className="flex flex-1 flex-col justify-center gap-1">
-          <span className="flex items-start gap-1.5">
-            <Star className="fill-amber-400" />
-            <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-white">
-              {record.name}
-            </span>
-          </span>
-          <span className="text-xs text-anthracite-300">{daysAgo(record.date, today)}</span>
-        </div>
-      </WidgetShell>
+      {body}
     </TileLink>
   );
 }
@@ -258,16 +249,15 @@ function Star({ className }: { readonly className: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="16"
-      height="16"
+      width="20"
+      height="20"
       aria-hidden="true"
-      className={cn('mt-0.5 shrink-0', className)}
+      className={cn('shrink-0', className)}
     >
       <path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5-4.9-4.5 6.6-.8z" />
     </svg>
   );
 }
-
 
 // =============================================================================
 // Bilan prêt — la 4e tuile mute quand le cycle est terminé
@@ -308,9 +298,7 @@ function BilanReadyWidget() {
       >
         <div className="flex flex-1 items-center justify-between gap-2">
           <div className="flex flex-col leading-none">
-            <span className="font-display text-2xl font-bold leading-none text-white">
-              Prêt
-            </span>
+            <span className="font-display text-2xl font-bold leading-none text-white">Prêt</span>
             <span className="mt-1 text-xs text-white/80">cycle terminé</span>
           </div>
           <ChevronRight className="shrink-0 text-white" />
@@ -333,13 +321,7 @@ interface WidgetShellProps {
   readonly children: React.ReactNode;
 }
 
-function WidgetShell({
-  testId,
-  label,
-  className,
-  labelClassName,
-  children,
-}: WidgetShellProps) {
+function WidgetShell({ testId, label, className, labelClassName, children }: WidgetShellProps) {
   return (
     <Card
       className={cn('flex h-full min-h-[104px] flex-col gap-2.5', className)}

@@ -1051,7 +1051,21 @@ describe('lastRecord (tuile « Dernier record »)', () => {
     expect(lastRecord(fbs, makeCatalog(), 75)).toEqual({ exerciseId: 'bp', date: '2026-03-09' });
   });
 
-  it('deux records le même jour : le premier exercice de la séance', () => {
+  it('deux records le même jour : celui qui gagne le plus de reps', () => {
+    const fbs = [
+      session('2026-03-02', [
+        { exercise_id: 'squat', reps: 6 },
+        { exercise_id: 'bp', reps: 6 },
+      ]),
+      session('2026-03-09', [
+        { exercise_id: 'squat', reps: 9 },
+        { exercise_id: 'bp', reps: 11 },
+      ]),
+    ];
+    expect(lastRecord(fbs, makeCatalog(), 75)?.exerciseId).toBe('bp');
+  });
+
+  it('deux records égaux le même jour : le premier exercice de la séance', () => {
     const fbs = [
       session('2026-03-02', [
         { exercise_id: 'squat', reps: 6 },

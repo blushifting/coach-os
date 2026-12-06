@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { dayDisplayName, formatShortDate } from '@/lib/session-label';
+import { dayDisplayName, weekdayName } from '@/lib/session-label';
 
 describe('dayDisplayName — nom du jour du programme', () => {
   const plan = {
@@ -30,9 +30,9 @@ describe('dayDisplayName — nom du jour du programme', () => {
   });
 });
 
-describe('formatShortDate', () => {
-  it('jour de la semaine, puis jour et mois sur deux chiffres', () => {
-    expect(formatShortDate('2026-12-06')).toBe('Dimanche 06/12');
-    expect(formatShortDate('2026-06-01')).toBe('Lundi 01/06');
+describe('weekdayName', () => {
+  it('le jour de la semaine, avec une majuscule', () => {
+    expect(weekdayName('2026-12-06')).toBe('Dimanche');
+    expect(weekdayName('2026-06-01')).toBe('Lundi');
   });
 });

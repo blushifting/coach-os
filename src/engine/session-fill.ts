@@ -428,7 +428,7 @@ function propose(
   date: string,
   anchor: string,
 ): SessionProposal {
-  const { state, catalog, notedDates = [] } = input;
+  const { state, catalog } = input;
   const targets = targetsOf(state);
   const rotation = buildRotation(state, catalog, logs, date);
   const weekStart = weekStartOf(date, anchor);
@@ -436,10 +436,10 @@ function propose(
   const week = logs.filter((log) => log.date >= weekStart);
 
   const rhythm = learnedRhythm(logs, weekStart, () => estimateWeek(state, catalog).sessions);
-  // Celle-ci compte toujours, qu'elle ait été notée ou non.
-  const noted = new Set([date, ...notedDates.filter((d) => d > date && d <= weekEnd)]).size;
+  // Les jours notés plus tard ne comptent pas : la séance du jour ne dépend que
+  // de ce qui a été fait, ce sont les séances suivantes qui s'adaptent.
   const daysLeft = daysBetween(date, weekEnd) + 1;
-  const sessionsLeft = clamp(Math.max(rhythm - week.length, noted), 1, daysLeft);
+  const sessionsLeft = clamp(rhythm - week.length, 1, daysLeft);
 
   const needs = computeNeeds(targets, week, sessionsLeft, catalog, rotation);
   // Au plus un exercice de plus que d'habitude : un retard ne gonfle pas la séance.

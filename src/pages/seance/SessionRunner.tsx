@@ -17,7 +17,7 @@ import { MOTION } from '@/lib/motion';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand, useToday } from '@/store/selectors';
 import { displayExerciseName } from '@/lib/catalog-filter';
-import { formatShortDate } from '@/lib/session-label';
+import { weekdayName } from '@/lib/session-label';
 import { muscleListInSentence } from '@/lib/progress';
 import { proposeToday, type DayProposal } from '@/lib/session-proposal';
 import { useProposalSources } from '@/hooks/useProposalSources';
@@ -373,13 +373,13 @@ export function SessionRunner({
     <div className="flex flex-col gap-3" data-testid="session-runner">
       <Card accent data-testid="session-progress" className="flex items-center justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          {/* La date, dans les deux modes : le nom d'un jour de programme
-              n'apporte rien ici. */}
+          {/* Le jour de la semaine, dans les deux modes : le cycle et la semaine
+              sont dessous, et le nom d'un jour de programme n'apporte rien ici. */}
           <span
             className="font-display text-2xl leading-none tracking-wide text-white"
             data-testid="session-title"
           >
-            {formatShortDate(plan.seance_date)}
+            {weekdayName(plan.seance_date)}
           </span>
           <span className="flex items-center gap-1.5 text-xs text-anthracite-300">
             Cycle {plan.cycle_index} · Semaine {plan.week_in_cycle}

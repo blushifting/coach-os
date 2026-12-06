@@ -29,7 +29,7 @@ import {
   muscleForceChanges,
   type ForceChange,
 } from '@/engine/cycle-progress';
-import { forceTrend, recordDates } from '@/engine/feedback';
+import { forceTrend, recordDates, recordGains } from '@/engine/feedback';
 import {
   addDays,
   dateKey,
@@ -415,8 +415,9 @@ export interface LastRecord {
 
 /**
  * Le record le plus récent, toutes séances confondues (même règle que les
- * étoiles du bilan et des courbes : `recordDates`). Deux records le même jour :
- * le premier exercice de la séance.
+ * étoiles du bilan et des courbes : `recordGains`). Plusieurs records le même
+ * jour : celui qui bat sa meilleure séance du plus de reps, puis le premier
+ * exercice de la séance.
  */
 export function lastRecord(
   feedbacks: ReadonlyArray<Pick<FeedbackRow, 'feedback'>>,
@@ -427,22 +428,26 @@ export function lastRecord(
   const exerciseIds = new Set<string>();
   for (const s of sessions) for (const f of s.sets) exerciseIds.add(f.exercise_id);
 
-  let best: LastRecord | null = null;
+  let best: (LastRecord & { readonly gain: number }) | null = null;
   for (const id of exerciseIds) {
     if (!catalog.has(id)) continue;
-    const dates = recordDates(
+    const gains = recordGains(
       sessions.filter((s) => s.sets.some((f) => f.exercise_id === id)),
       catalog.get(id),
       bodyweightKg,
     );
-    for (const date of dates) {
-      if (best === null || date > best.date) best = { exerciseId: id, date };
-      else if (date === best.date && firstPosition(sessions, date, id) < firstPosition(sessions, date, best.exerciseId)) {
-        best = { exerciseId: id, date };
-      }
+    for (const [date, gain] of gains) {
+      const better =
+        best === null ||
+        date > best.date ||
+        (date === best.date &&
+          (gain > best.gain + 1e-9 ||
+            (Math.abs(gain - best.gain) <= 1e-9 &&
+              firstPosition(sessions, date, id) < firstPosition(sessions, date, best.exerciseId))));
+      if (better) best = { exerciseId: id, date, gain };
     }
   }
-  return best;
+  return best === null ? null : { exerciseId: best.exerciseId, date: best.date };
 }
 
 function firstPosition(

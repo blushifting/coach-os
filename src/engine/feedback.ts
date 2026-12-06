@@ -270,24 +270,34 @@ export function isRecord(measure: SessionMeasure, bestBefore: number | null): bo
 }
 
 /**
- * Dates des séances record d'un exercice, en parcourant son historique dans
- * l'ordre. La première mesure n'est jamais un record (rien à battre).
+ * Séances record d'un exercice, en parcourant son historique dans l'ordre :
+ * date → reps de mieux que la meilleure mesure passée. La première mesure
+ * n'est jamais un record (rien à battre).
  */
+export function recordGains(
+  sessions: ReadonlyArray<{ readonly seance_date: string; readonly sets: readonly SetFeedback[] }>,
+  exercise: Exercise,
+  bodyweightKg: number,
+): Map<string, number> {
+  const ordered = [...sessions].sort((a, b) =>
+    a.seance_date < b.seance_date ? -1 : a.seance_date > b.seance_date ? 1 : 0,
+  );
+  const out = new Map<string, number>();
+  let best: number | null = null;
+  for (const s of ordered) {
+    const m = sessionMeasure(s.sets, exercise, bodyweightKg);
+    if (m === null) continue;
+    if (isRecord(m, best)) out.set(s.seance_date, (m.measured - best!) / m.repKg);
+    best = best === null ? m.measured : Math.max(best, m.measured);
+  }
+  return out;
+}
+
+/** Dates des séances record d'un exercice (`recordGains`). */
 export function recordDates(
   sessions: ReadonlyArray<{ readonly seance_date: string; readonly sets: readonly SetFeedback[] }>,
   exercise: Exercise,
   bodyweightKg: number,
 ): Set<string> {
-  const ordered = [...sessions].sort((a, b) =>
-    a.seance_date < b.seance_date ? -1 : a.seance_date > b.seance_date ? 1 : 0,
-  );
-  const out = new Set<string>();
-  let best: number | null = null;
-  for (const s of ordered) {
-    const m = sessionMeasure(s.sets, exercise, bodyweightKg);
-    if (m === null) continue;
-    if (isRecord(m, best)) out.add(s.seance_date);
-    best = best === null ? m.measured : Math.max(best, m.measured);
-  }
-  return out;
+  return new Set(recordGains(sessions, exercise, bodyweightKg).keys());
 }

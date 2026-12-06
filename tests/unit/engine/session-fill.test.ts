@@ -466,18 +466,13 @@ describe('Rythme et longueur', () => {
     expect(proposeSession(input, at(1, 6)).sessionsLeft).toBe(1);
   });
 
-  it('les jours notés comptent s’ils sont plus nombreux, cette semaine seulement', () => {
+  it('les jours notés plus tard ne changent pas la séance du jour', () => {
     const base = { state, catalog, history: [], cycleStart: START };
-    const left = (notedDates: readonly string[]) =>
-      proposeSession({ ...base, notedDates }, at(0, 0)).sessionsLeft;
-    expect(left([])).toBe(2);
-    // Le jour même compte une seule fois, noté ou non.
-    expect(left([at(0, 2), at(0, 4)])).toBe(3);
-    expect(left([at(0, 0), at(0, 2), at(0, 4)])).toBe(3);
-    // Moins de jours notés que le rythme : le rythme l'emporte.
-    expect(left([at(0, 0)])).toBe(2);
-    // Passés ou la semaine suivante : ignorés.
-    expect(left([at(-1, 5), at(1, 0), at(1, 2), at(1, 4)])).toBe(2);
+    const propose = (notedDates: readonly string[]) =>
+      proposeSession({ ...base, notedDates }, at(0, 0));
+    expect(propose([]).sessionsLeft).toBe(2);
+    expect(propose([at(0, 2), at(0, 4)])).toEqual(propose([]));
+    expect(propose([at(0, 0), at(1, 0)])).toEqual(propose([]));
   });
 
   it('propose au plus un exercice de plus que d’habitude', () => {
