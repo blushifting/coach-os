@@ -14,7 +14,7 @@ les écrire ni de corriger le code.
 Tests de bout en bout (ton usage principal) :
 
 ```
-npx playwright test --workers 1
+npx playwright test
 ```
 
 Si on te le demande, la suite unitaire et la vérification des types :

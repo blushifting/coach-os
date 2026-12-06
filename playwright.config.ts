@@ -26,7 +26,17 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 390, height: 844 },
+        // Sans carte graphique, le navigateur des tests dessine la 3D en
+        // logiciel : les animations d'exercice (onboarding, catalogue, fiches)
+        // y tournent à quelques images par seconde et bloquent la page. Sans
+        // WebGL, l'app affiche leur photo à la place (repli prévu), et la suite
+        // passe de ≈ 10 min à quelques dizaines de secondes. La 3D se juge sur
+        // téléphone, pas ici.
+        launchOptions: { args: ['--disable-webgl', '--disable-3d-apis'] },
+      },
     },
   ],
   webServer: {

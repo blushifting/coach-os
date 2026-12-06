@@ -47,7 +47,7 @@ reste consultable par `git show b44fcd1:CLAUDE.md`.
 |---|---|---|
 | `npx vitest run --reporter=dot` | tous les tests unitaires et d'intégration (692) | ~2 s |
 | `npm run build` | vérification des types (`tsc -b`) puis bundle | ~8 s |
-| `npx playwright test --workers 1` | parcours de bout en bout (26) | lent |
+| `npx playwright test` | parcours de bout en bout (26), 4 en parallèle, 3D coupée | ≈ 1 min (2026-12-06) |
 | `npm run dev` | serveur de développement (port 5173, chemin `/coach-os/`) | |
 | `npm run demo:generate` | régénère la démo `public/demo/alex.json` | |
 | `npm run check:rls` | vérifie de l'extérieur la sécurité de la base en ligne | |
