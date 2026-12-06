@@ -5,15 +5,15 @@
 import { describe, expect, it } from 'vitest';
 import { developGoals } from '@/test-utils/fixtures';
 import { Catalog } from '@/engine/catalog';
-import { applyUserActionAfterCycle, generateCycleReview } from '@/engine/lifecycle';
+import { generateCycleReview } from '@/engine/lifecycle';
 import {
   endOfCycle,
   generateSession,
   startUser,
 } from '@/engine/engine';
 import { VOLUME_HIGH_MARK } from '@/engine/volume';
-import { autoGenerateCyclePlanV3 } from '@/engine/cycle_planner';
-import { MuscleIntention, SuggestedAction } from '@/engine/models';
+import { makeTestPlan } from '@/test-utils/fixtures';
+import { MuscleIntention } from '@/engine/models';
 import type { Profile, SessionFeedback, UserState } from '@/engine/models';
 import { profile } from './_helpers';
 
@@ -29,7 +29,7 @@ function stateWithPlan(): UserState {
     'pectoraux', 'dos_largeur', 'quadriceps', 'ischios',
   ]);
   const state = startUser(p, catalog, { muscleGoals: goals });
-  state.current_cycle_plan = autoGenerateCyclePlanV3(state, catalog);
+  state.current_cycle_plan = makeTestPlan();
   return state;
 }
 
@@ -210,29 +210,6 @@ describe('surcharge de volume (muscles_overshoot)', () => {
       label: '',
     });
     expect(generateCycleReview(state, catalog).muscles_undertrained).toContain('pectoraux');
-  });
-});
-
-// =============================================================================
-// 4. applyUserActionAfterCycle
-// =============================================================================
-
-describe('applyUserActionAfterCycle', () => {
-  it('CONTINUER → cycle++ et plan régénéré', () => {
-    const state = stateWithPlan();
-    const cycleAvant = state.cycle_index;
-    applyUserActionAfterCycle(state, catalog, SuggestedAction.CONTINUER_PAREIL);
-    expect(state.cycle_index).toBe(cycleAvant + 1);
-    expect(state.current_week_in_cycle).toBe(1);
-    expect(state.current_cycle_plan).not.toBeNull();
-  });
-
-  it('AJUSTER → pas de regen automatique', () => {
-    const state = stateWithPlan();
-    const planAvant = state.current_cycle_plan;
-    applyUserActionAfterCycle(state, catalog, SuggestedAction.AJUSTER_OBJECTIFS);
-    expect(state.current_cycle_plan).toBe(planAvant);
-    expect(state.cycle_index).toBeGreaterThanOrEqual(1);
   });
 });
 

@@ -1,9 +1,6 @@
 /**
- * Lifecycle de cycle : bilan, suggestion d'action, ajustement V.
- *
- * Pipeline en fin de cycle :
- *   1. generateCycleReview → CycleReview (volume, assiduité)
- *   2. applyUserActionAfterCycle (après choix utilisateur) → re-génère plan
+ * Bilan de fin de cycle : `generateCycleReview` → CycleReview (volume,
+ * assiduité). Le passage au cycle suivant se fait dans `useEngine.endOfCycle`.
  *
  * La progression de force n'est pas dans le bilan enregistré : elle se calcule
  * à la lecture, depuis les instantanés de Plafond (cf. `cycle-progress.ts`).
@@ -19,8 +16,6 @@ import type {
   UserState,
 } from './models';
 import {
-  DurationCategory,
-  SuggestedAction,
   exercisePrimaires,
   makeCycleReview,
 } from './models';
@@ -32,7 +27,6 @@ import {
   volumeMark,
 } from './volume';
 import { CYCLE_WEEKS } from './cycle-week';
-import { autoGenerateCyclePlanV3 } from './cycle_planner';
 
 // =============================================================================
 // 1. Helpers d'analyse
@@ -180,28 +174,3 @@ export function generateCycleReview(state: UserState, catalog: Catalog): CycleRe
  * Décision Azur : les bornes ne bougent plus que via `updateProfile` (niveau). Le signal de surcharge n'est pas perdu — il devient une
  * **alerte lisible** dans le bilan, qui laisse l'utilisateur décider.
  */
-
-// =============================================================================
-// 4. applyUserActionAfterCycle (cf. 09 §9.2)
-// =============================================================================
-
-export function applyUserActionAfterCycle(
-  state: UserState,
-  catalog: Catalog,
-  action: SuggestedAction,
-): void {
-  // Voie unique V3 (cf. endOfCycle de useEngine).
-  const regen = () =>
-    autoGenerateCyclePlanV3(
-      state,
-      catalog,
-      state.profile.duration_category ?? DurationCategory.MEDIUM,
-    );
-  if (action === SuggestedAction.CONTINUER_PAREIL) {
-    state.current_cycle_plan = regen();
-  }
-  // AJUSTER_OBJECTIFS : interaction UX, regen plan plus tard.
-
-  state.cycle_index += 1;
-  state.current_week_in_cycle = 1;
-}

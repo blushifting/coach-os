@@ -17,7 +17,7 @@ import { MOTION } from '@/lib/motion';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand, useToday } from '@/store/selectors';
 import { displayExerciseName } from '@/lib/catalog-filter';
-import { formatLongDate, sessionDisplayName } from '@/lib/session-label';
+import { formatShortDate } from '@/lib/session-label';
 import { muscleListInSentence } from '@/lib/progress';
 import { proposeToday, type DayProposal } from '@/lib/session-proposal';
 import { useProposalSources } from '@/hooks/useProposalSources';
@@ -141,7 +141,6 @@ export function SessionRunner({
   const incomplete = done < total;
   const reducedMotion = useReducedMotion();
   const today = useToday();
-  const name = sessionDisplayName(plan);
   const empty = plan.items.length === 0;
 
   // Séance proposée pour ce jour : sert à « Remettre les exercices suggérés »
@@ -374,20 +373,14 @@ export function SessionRunner({
     <div className="flex flex-col gap-3" data-testid="session-runner">
       <Card accent data-testid="session-progress" className="flex items-center justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          {/* Mode programme : le nom du jour (il se modifie dans l'éditeur du
-              programme). Mode Kotsh : pas de nom, la date suffit. */}
-          {name.length > 0 && (
-            <span className="text-[10px] uppercase tracking-[0.18em] text-sang-400/90">
-              Séance
-            </span>
-          )}
+          {/* La date, dans les deux modes : le nom d'un jour de programme
+              n'apporte rien ici. */}
           <span
             className="font-display text-2xl leading-none tracking-wide text-white"
             data-testid="session-title"
           >
-            {name.length > 0 ? name : 'Séance'}
+            {formatShortDate(plan.seance_date)}
           </span>
-          <span className="text-xs text-anthracite-200">{formatLongDate(plan.seance_date)}</span>
           <span className="flex items-center gap-1.5 text-xs text-anthracite-300">
             Cycle {plan.cycle_index} · Semaine {plan.week_in_cycle}
           </span>

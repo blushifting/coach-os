@@ -18,8 +18,13 @@ import {
   lastForceSeries,
   windowForceSeries,
   formatCycleDates,
+  lastRecord,
   muscleLabel,
+  sessionsPerWeek,
   volumeScale,
+  weekVolumeSummary,
+  type CycleVolume,
+  type MuscleCycleVolume,
 } from '@/lib/progress';
 import { Catalog } from '@/engine/catalog';
 import type { CycleRow, E1rmSnapshotRow, FeedbackRow } from '@/db/schema';
@@ -161,17 +166,23 @@ function makeCycleRow(
  * calcule depuis les instantanés (`computeCycleForce`, testé à part).
  */
 const plafondsByCycle = new Map<number, Record<string, number>>();
+/** Assiduité de chaque cycle de test, en séances par semaine. */
+const perWeekByCycle = new Map<number, number>();
 
 const buildCycleHistory = (cycles: readonly CycleRow[]) =>
-  buildHistory(cycles, (cycleIndex) => ({
-    byExercise: Object.fromEntries(
-      Object.entries(plafondsByCycle.get(cycleIndex) ?? {}).map(([id, kg]) => [
-        id,
-        { kg, reps: kg / 2 },
-      ]),
-    ),
-    byMuscle: {},
-  }));
+  buildHistory(
+    cycles,
+    (cycleIndex) => ({
+      byExercise: Object.fromEntries(
+        Object.entries(plafondsByCycle.get(cycleIndex) ?? {}).map(([id, kg]) => [
+          id,
+          { kg, reps: kg / 2 },
+        ]),
+      ),
+      byMuscle: {},
+    }),
+    (cycleIndex) => perWeekByCycle.get(cycleIndex) ?? 0,
+  );
 
 function makeReview(input: {
   cycle_index: number;
@@ -386,7 +397,7 @@ describe('buildCycleHistory', () => {
     const [item] = buildHistory([makeCycleRow(1, '2026-03-01', '2026-04-01', old)], () => ({
       byExercise: { bp: { kg: 9.5, reps: 3.5 } },
       byMuscle: { pectoraux: 3.5 },
-    }));
+    }), () => 0);
     expect(item!.plafondsTop).toEqual([['bp', { kg: 9.5, reps: 3.5 }]]);
     expect(item!.objectivesByMuscle![0]!.outcome).toBe('progressed');
   });
@@ -406,10 +417,11 @@ describe('buildCycleHistory', () => {
         muscles_overshoot: overshoot,
       };
       const byMuscle: Record<string, number> = reps === undefined ? {} : { pectoraux: reps };
-      return buildHistory([makeCycleRow(1, '2026-03-01', '2026-04-01', review)], () => ({
-        byExercise: {},
-        byMuscle,
-      }))[0]!.objectivesByMuscle![0]!.outcome;
+      return buildHistory(
+        [makeCycleRow(1, '2026-03-01', '2026-04-01', review)],
+        () => ({ byExercise: {}, byMuscle }),
+        () => 0,
+      )[0]!.objectivesByMuscle![0]!.outcome;
     };
     expect(outcomes(0.6, ['pectoraux'], [])).toBe('progressed');
     expect(outcomes(-1.2, [], ['pectoraux'])).toBe('declined');
@@ -419,7 +431,9 @@ describe('buildCycleHistory', () => {
     expect(outcomes(undefined, [], [])).toBe('unknown');
   });
 
-  it('calcule delta assiduité et delta top plafond vs cycle précédent', () => {
+  it('calcule delta assiduité (séances par semaine) et delta top plafond vs cycle précédent', () => {
+    perWeekByCycle.set(1, 2.4);
+    perWeekByCycle.set(2, 3);
     const items = buildCycleHistory(
       [
         makeCycleRow(
@@ -447,42 +461,12 @@ describe('buildCycleHistory', () => {
       ],
     );
     const latest = items[0]!;
-    expect(latest.adherencePct).toBe(0.85);
-    expect(latest.deltaAdherencePts).toBeCloseTo(25, 6);
+    expect(latest.sessionsPerWeek).toBe(3);
+    expect(latest.deltaSessionsPerWeek).toBeCloseTo(0.6, 6);
     expect(latest.deltaTopPlafondKg).toBe(3);
     const oldest = items[1]!;
-    expect(oldest.deltaAdherencePts).toBeNull();
+    expect(oldest.deltaSessionsPerWeek).toBeNull();
     expect(oldest.deltaTopPlafondKg).toBeNull();
-  });
-
-  it('assiduité > 100 % plafonnée des deux côtés du delta', () => {
-    // Les séances libres gonflent le numérateur : deux cycles « pleins » ne
-    // doivent pas afficher d'écart artificiel.
-    const items = buildCycleHistory([
-      makeCycleRow(
-        1,
-        '2026-03-01',
-        '2026-04-01',
-        makeReview({
-          cycle_index: 1,
-          plafonds: { bp: 5 },
-          volume_total_kg: 0,
-          adherence_pct: 1.2,
-        }),
-      ),
-      makeCycleRow(
-        2,
-        '2026-04-02',
-        '2026-05-01',
-        makeReview({
-          cycle_index: 2,
-          plafonds: { bp: 5 },
-          volume_total_kg: 0,
-          adherence_pct: 1.4,
-        }),
-      ),
-    ]);
-    expect(items[0]!.deltaAdherencePts).toBe(0);
   });
 
   it('objectivesByMuscle : un muscle à développer (rang 1) précède un muscle à entretenir alphabétiquement antérieur', () => {
@@ -788,7 +772,7 @@ describe('computeCycleVolume', () => {
   });
 
   describe('le bilan garde ses moyennes quand on clôture le cycle', () => {
-    /** Programme d'une séance par semaine : cinq séances finissent le cycle. */
+    /** Mode programme, une séance par semaine : cinq séances finissent le cycle. */
     const plan = {
       cycle_index: 1,
       days: [{ day_index: 0, label: 'A', target_muscles_focus: [], exercises: [] }],
@@ -798,14 +782,14 @@ describe('computeCycleVolume', () => {
     /** Moyennes lues le jour `today`, avant puis après une clôture ce jour-là. */
     function beforeAndAfter(feedbacks: FeedbackRow[], today: string) {
       const day = new Date(`${today}T12:00:00`);
-      const open = makeState({ current_cycle_plan: plan });
+      const open = makeState({ build_mode: 'manual', current_cycle_plan: plan });
       const openRow = makeCycleRow(1, START, null, null);
       const review = makeReview({ cycle_index: 1, plafonds: {}, volume_total_kg: 0 });
       const closedRows = [
         makeCycleRow(1, START, today, review),
         makeCycleRow(2, today, null, null),
       ];
-      const next = makeState({ cycle_index: 2, current_cycle_plan: plan });
+      const next = makeState({ cycle_index: 2, build_mode: 'manual', current_cycle_plan: plan });
       return {
         before: computeCycleVolume(
           open,
@@ -972,5 +956,112 @@ describe('courbe Force — étape 5', () => {
     expect(layout.gaps).toEqual([{ index: 2, weeks: 5 }]);
     expect(layout.cycleMarks).toEqual([{ x: 31 / 91, cycleIndex: 2 }]);
     expect(layout.monthTicks.map((m) => m.label)).toEqual(['sept.', 'oct.', 'nov.']);
+  });
+});
+
+// =============================================================================
+// Accueil : tuile « Volume hebdo », assiduité, dernier record
+// =============================================================================
+
+function muscleVolume(muscle: string, mark: number | null, perWeek: number[]): MuscleCycleVolume {
+  return {
+    muscle,
+    intention: mark === null ? null : MuscleIntention.DEVELOPPER,
+    priorityRank: null,
+    perWeek,
+    mark,
+    average: 0,
+    averageStatus: 'non_travaille',
+  };
+}
+
+function cycleVolumeOf(muscles: MuscleCycleVolume[], countedWeeks: number[] = [1, 2]): CycleVolume {
+  return {
+    cycleIndex: 1,
+    weeks: [
+      { week: 1, start: '2026-03-02', started: true },
+      { week: 2, start: '2026-03-09', started: true },
+    ],
+    countedWeeks,
+    muscles,
+  };
+}
+
+describe('weekVolumeSummary (tuile « Volume hebdo »)', () => {
+  it('une case par muscle suivi, de la plus remplie à la moins remplie', () => {
+    const volume = cycleVolumeOf([
+      muscleVolume('pectoraux', 10, [0, 4]),
+      muscleVolume('dos_largeur', 10, [0, 10]),
+      muscleVolume('quadriceps', 10, [0, 22]),
+      muscleVolume('biceps', 6, [0, 0]),
+      muscleVolume('mollets', null, [0, 8]),
+    ]);
+    expect(weekVolumeSummary(volume, 2)).toEqual({
+      tracked: 4,
+      reached: 2,
+      cells: ['eleve', 'atteint', 'commence', 'rien'],
+    });
+  });
+
+  it('se lit semaine par semaine', () => {
+    const volume = cycleVolumeOf([muscleVolume('pectoraux', 10, [12, 0])]);
+    expect(weekVolumeSummary(volume, 1).reached).toBe(1);
+    expect(weekVolumeSummary(volume, 2).reached).toBe(0);
+  });
+});
+
+describe('sessionsPerWeek (assiduité)', () => {
+  it('séances du cycle ÷ semaines comptées dans sa moyenne', () => {
+    const fbs = [
+      ...Array.from({ length: 6 }, () => ({ cycle_index: 1 })),
+      { cycle_index: 2 },
+    ];
+    expect(sessionsPerWeek(cycleVolumeOf([], [1, 2, 3]), fbs)).toBe(2);
+  });
+});
+
+describe('lastRecord (tuile « Dernier record »)', () => {
+  function session(date: string, sets: Array<{ exercise_id: string; reps: number }>): FeedbackRow {
+    const fb = makeFb(date, []);
+    return {
+      ...fb,
+      feedback: {
+        ...fb.feedback,
+        sets: sets.map(({ exercise_id, reps }) => ({
+          exercise_id,
+          reps_done: reps,
+          load_kg: 50,
+          rpe_perceived: 8,
+        })),
+      },
+    };
+  }
+
+  it("aucun record tant qu'aucune séance n'en bat une autre", () => {
+    const fbs = [session('2026-03-02', [{ exercise_id: 'bp', reps: 8 }])];
+    expect(lastRecord(fbs, makeCatalog(), 75)).toBeNull();
+  });
+
+  it('le plus récent ; la première séance d’un exercice ne compte pas', () => {
+    const fbs = [
+      session('2026-03-02', [{ exercise_id: 'bp', reps: 6 }]),
+      session('2026-03-09', [{ exercise_id: 'bp', reps: 10 }]),
+      session('2026-03-12', [{ exercise_id: 'curl', reps: 12 }]),
+    ];
+    expect(lastRecord(fbs, makeCatalog(), 75)).toEqual({ exerciseId: 'bp', date: '2026-03-09' });
+  });
+
+  it('deux records le même jour : le premier exercice de la séance', () => {
+    const fbs = [
+      session('2026-03-02', [
+        { exercise_id: 'squat', reps: 6 },
+        { exercise_id: 'bp', reps: 6 },
+      ]),
+      session('2026-03-09', [
+        { exercise_id: 'squat', reps: 10 },
+        { exercise_id: 'bp', reps: 10 },
+      ]),
+    ];
+    expect(lastRecord(fbs, makeCatalog(), 75)?.exerciseId).toBe('squat');
   });
 });

@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { developGoals } from '@/test-utils/fixtures';
 import { Catalog } from '@/engine/catalog';
-import { autoGenerateCyclePlanV3 } from '@/engine/cycle_planner';
+import { makeTestPlan } from '@/test-utils/fixtures';
 import { startUser } from '@/engine/engine';
 import { makeCycleReview } from '@/engine/models';
 import type { CycleReview, SessionFeedback, UserState } from '@/engine/models';
@@ -35,7 +35,7 @@ function stateWithPlan(): UserState {
     'ischios',
   ]);
   const state = startUser(p, catalog, { muscleGoals: goals });
-  state.current_cycle_plan = autoGenerateCyclePlanV3(state, catalog);
+  state.current_cycle_plan = makeTestPlan();
   return state;
 }
 

@@ -7,15 +7,11 @@ import {
   CYCLE_LENGTH_WEEKS,
   addDays,
   buildCalendarMatrix,
-  computeCycleProgress,
   computeStreak,
-  computeWeekSessions,
   dateKey,
   weekKeyFor,
   weekStartFor,
   isCycleFinished,
-  nextCycleReviewDate,
-  computeCycleTimeProgress,
   parseDateKey,
   plannedSessionsForCycle,
   startOfWeekMonday,
@@ -210,7 +206,7 @@ describe('computeStreak', () => {
 });
 
 // =============================================================================
-// computeCycleProgress / computeWeekSessions / plannedSessionsForCycle
+// weekStartFor / plannedSessionsForCycle
 // =============================================================================
 
 // Conv #11h — semaines de programme alignées sur cycleStart.
@@ -246,109 +242,9 @@ describe('plannedSessionsForCycle', () => {
   });
 });
 
-describe('computeCycleProgress', () => {
-  it('cycle non posé → 0/0/0', () => {
-    const state = makeState();
-    expect(computeCycleProgress(state, [])).toEqual({ done: 0, planned: 0, pct: 0 });
-  });
-
-  it('4 feedbacks sur 15 planifiés → 27 %', () => {
-    const state = makeState({ current_cycle_plan: makeWeekly(3) });
-    const fbs = [
-      makeFeedback('2026-05-01', 1, 1),
-      makeFeedback('2026-05-03', 1, 1),
-      makeFeedback('2026-05-05', 1, 2),
-      makeFeedback('2026-05-08', 1, 2),
-    ];
-    expect(computeCycleProgress(state, fbs)).toEqual({ done: 4, planned: 15, pct: 27 });
-  });
-
-  it('feedbacks d\'un autre cycle ne sont pas comptés', () => {
-    const state = makeState({ cycle_index: 2, current_cycle_plan: makeWeekly(3, 2) });
-    const fbs = [
-      makeFeedback('2026-04-01', 1, 1), // ancien cycle
-      makeFeedback('2026-05-01', 2, 1),
-    ];
-    expect(computeCycleProgress(state, fbs).done).toBe(1);
-  });
-
-});
-
-describe('computeWeekSessions', () => {
-  it('compte uniquement les feedbacks de la semaine en cours', () => {
-    const state = makeState({
-      current_week_in_cycle: 2,
-      current_cycle_plan: makeWeekly(4),
-    });
-    const fbs = [
-      makeFeedback('2026-05-01', 1, 1), // sem 1
-      makeFeedback('2026-05-08', 1, 2), // sem 2
-      makeFeedback('2026-05-10', 1, 2), // sem 2
-    ];
-    expect(computeWeekSessions(state, fbs)).toEqual({ done: 2, planned: 4 });
-  });
-
-});
-
 // =============================================================================
-// nextCycleReviewDate / isCycleFinished
+// isCycleFinished
 // =============================================================================
-
-describe('nextCycleReviewDate', () => {
-  it('null si pas de cycle correspondant', () => {
-    const state = makeState({ cycle_index: 1 });
-    expect(nextCycleReviewDate(state, [])).toBeNull();
-  });
-
-  it('start_date + 5 sem - 1j', () => {
-    const state = makeState({ cycle_index: 1 });
-    const cycles: CycleRow[] = [
-      { cycle_index: 1, start_date: '2026-05-04', end_date: null, review: null },
-    ];
-    // 2026-05-04 lundi + 35j - 1 = 2026-06-07 (dim)
-    expect(nextCycleReviewDate(state, cycles)).toBe('2026-06-07');
-  });
-});
-
-describe('computeCycleTimeProgress', () => {
-  const cycles: CycleRow[] = [
-    { cycle_index: 1, start_date: '2026-05-04', end_date: null, review: null },
-  ];
-
-  it('null si pas de cycle correspondant', () => {
-    const state = makeState({ cycle_index: 1 });
-    expect(computeCycleTimeProgress(state, [])).toBeNull();
-  });
-
-  it('jour 0 = 0 % et 35 jours restants', () => {
-    const state = makeState({ cycle_index: 1 });
-    const out = computeCycleTimeProgress(state, cycles, new Date(2026, 4, 4));
-    expect(out).toEqual({ daysTotal: 35, daysElapsed: 0, daysLeft: 35, pct: 0 });
-  });
-
-  it('mi-cycle ≈ 50 %', () => {
-    const state = makeState({ cycle_index: 1 });
-    // +17 jours = 17/35 ≈ 49 %
-    const out = computeCycleTimeProgress(state, cycles, new Date(2026, 4, 21));
-    expect(out?.daysElapsed).toBe(17);
-    expect(out?.daysLeft).toBe(18);
-    expect(out?.pct).toBe(49);
-  });
-
-  it('fin de cycle = 100 % saturé', () => {
-    const state = makeState({ cycle_index: 1 });
-    // +35 jours, on dépasse → saturé à daysTotal
-    const out = computeCycleTimeProgress(state, cycles, new Date(2026, 5, 8));
-    expect(out).toEqual({ daysTotal: 35, daysElapsed: 35, daysLeft: 0, pct: 100 });
-  });
-
-  it('avant le début du cycle = 0 % saturé', () => {
-    const state = makeState({ cycle_index: 1 });
-    const out = computeCycleTimeProgress(state, cycles, new Date(2026, 4, 1));
-    expect(out?.daysElapsed).toBe(0);
-    expect(out?.pct).toBe(0);
-  });
-});
 
 describe('isCycleFinished', () => {
   // start 2026-05-04 → fin de cycle = start + 34 j = 2026-06-07.
@@ -367,12 +263,20 @@ describe('isCycleFinished', () => {
   });
 
   // Porte 1 — travail : toutes les séances faites, même avant la fin de date.
-  it('vrai si toutes les séances ont un feedback (avant la date de fin)', () => {
-    const state = makeState({ current_cycle_plan: makeWeekly(3) });
+  it('mode programme : vrai si toutes les séances ont un feedback (avant la date de fin)', () => {
+    const state = makeState({ build_mode: 'manual', current_cycle_plan: makeWeekly(3) });
     const fbs = Array.from({ length: 15 }, (_, i) =>
       makeFeedback(`2026-05-${String(i + 1).padStart(2, '0')}`, 1, 1),
     );
     expect(isCycleFinished(state, fbs, cycles, dansLeCycle)).toBe(true);
+  });
+
+  it("mode Kotsh : l'ancien programme gardé pour la 2.5.6 ne compte pas", () => {
+    const state = makeState({ build_mode: 'auto', current_cycle_plan: makeWeekly(3) });
+    const fbs = Array.from({ length: 15 }, (_, i) =>
+      makeFeedback(`2026-05-${String(i + 1).padStart(2, '0')}`, 1, 1),
+    );
+    expect(isCycleFinished(state, fbs, cycles, dansLeCycle)).toBe(false);
   });
 
   // Porte 2 — date : fin dépassée + cycle démarré (séances manquantes).

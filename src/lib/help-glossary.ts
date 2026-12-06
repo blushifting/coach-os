@@ -83,7 +83,7 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
   adherence: {
     title: 'Assiduité',
     body:
-      "Pourcentage de séances effectivement faites sur les séances planifiées du cycle (5 semaines). " +
+      "Nombre moyen de séances faites par semaine sur le cycle. " +
       "C'est l'indicateur le plus simple pour suivre ta régularité.",
   },
   echec: {

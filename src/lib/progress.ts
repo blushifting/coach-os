@@ -259,7 +259,7 @@ export interface CycleVolumeInput {
 export function cycleVolumeInput(
   cycle: CycleRow,
   cycles: ReadonlyArray<CycleRow>,
-  state: Pick<UserState, 'cycle_index' | 'current_cycle_plan'>,
+  state: Pick<UserState, 'cycle_index' | 'current_cycle_plan' | 'build_mode'>,
   feedbacks: ReadonlyArray<FeedbackRow>,
   today: Date,
 ): CycleVolumeInput {
@@ -359,6 +359,105 @@ export function computeCycleVolume(
   return { cycleIndex: cycle.cycleIndex, weeks, countedWeeks, muscles };
 }
 
+/**
+ * Case d'un muscle dans la tuile « Volume hebdo » de l'accueil : les paliers et
+ * les teintes de la silhouette de Progrès › Volume.
+ */
+export type WeekVolumeCell = 'eleve' | 'atteint' | 'commence' | 'rien';
+
+export interface WeekVolumeSummary {
+  /** Muscles qui ont un objectif (donc un repère). */
+  readonly tracked: number;
+  /** Ceux dont le repère est atteint cette semaine (zone haute comprise). */
+  readonly reached: number;
+  /** Une case par muscle suivi, de la plus remplie à la moins remplie. */
+  readonly cells: readonly WeekVolumeCell[];
+}
+
+const CELL_ORDER: Record<WeekVolumeCell, number> = { eleve: 0, atteint: 1, commence: 2, rien: 3 };
+
+/** Repères de la semaine `week` d'un cycle, pour la tuile « Volume hebdo ». */
+export function weekVolumeSummary(volume: CycleVolume, week: number): WeekVolumeSummary {
+  const cells: WeekVolumeCell[] = volume.muscles
+    .filter((m) => m.mark !== null)
+    .map((m) => {
+      const status = classifyVolume(m.perWeek[week - 1] ?? 0, m.mark);
+      if (status === 'eleve') return 'eleve';
+      if (status === 'ok') return 'atteint';
+      if (status === 'sous_repere') return 'commence';
+      return 'rien';
+    });
+  cells.sort((a, b) => CELL_ORDER[a] - CELL_ORDER[b]);
+  return {
+    tracked: cells.length,
+    reached: cells.filter((c) => c === 'eleve' || c === 'atteint').length,
+    cells,
+  };
+}
+
+/**
+ * Assiduité d'un cycle : séances faites par semaine, sur les semaines que
+ * compte sa moyenne de volume (`countedWeeks`). Les deux modes se comparent
+ * ainsi, anciens cycles compris : il n'y a plus de nombre de séances prévu.
+ */
+export function sessionsPerWeek(
+  volume: CycleVolume,
+  feedbacks: ReadonlyArray<Pick<FeedbackRow, 'cycle_index'>>,
+): number {
+  const sessions = feedbacks.filter((f) => f.cycle_index === volume.cycleIndex).length;
+  return sessions / Math.max(1, volume.countedWeeks.length);
+}
+
+export interface LastRecord {
+  readonly exerciseId: string;
+  readonly date: string;
+}
+
+/**
+ * Le record le plus récent, toutes séances confondues (même règle que les
+ * étoiles du bilan et des courbes : `recordDates`). Deux records le même jour :
+ * le premier exercice de la séance.
+ */
+export function lastRecord(
+  feedbacks: ReadonlyArray<Pick<FeedbackRow, 'feedback'>>,
+  catalog: Catalog,
+  bodyweightKg: number,
+): LastRecord | null {
+  const sessions = feedbacks.map((r) => r.feedback);
+  const exerciseIds = new Set<string>();
+  for (const s of sessions) for (const f of s.sets) exerciseIds.add(f.exercise_id);
+
+  let best: LastRecord | null = null;
+  for (const id of exerciseIds) {
+    if (!catalog.has(id)) continue;
+    const dates = recordDates(
+      sessions.filter((s) => s.sets.some((f) => f.exercise_id === id)),
+      catalog.get(id),
+      bodyweightKg,
+    );
+    for (const date of dates) {
+      if (best === null || date > best.date) best = { exerciseId: id, date };
+      else if (date === best.date && firstPosition(sessions, date, id) < firstPosition(sessions, date, best.exerciseId)) {
+        best = { exerciseId: id, date };
+      }
+    }
+  }
+  return best;
+}
+
+function firstPosition(
+  sessions: ReadonlyArray<SessionFeedback>,
+  date: string,
+  exerciseId: string,
+): number {
+  for (const s of sessions) {
+    if (s.seance_date !== date) continue;
+    const i = s.sets.findIndex((f) => f.exercise_id === exerciseId);
+    if (i >= 0) return i;
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
 // =============================================================================
 // 3. Historique des cycles
 // =============================================================================
@@ -368,20 +467,14 @@ export interface CycleHistoryItem {
   readonly startDate: string;
   readonly endDate: string | null;
   /**
-   * Assiduité du cycle, en fraction 0–1 (peut dépasser 1 : les séances libres
-   * gonflent le numérateur, l'affichage plafonne).
-   *
-   * Remplace `volumeTotalKg` sur la carte de l'onglet Cycles. Le
-   * tonnage avait été retiré du bilan de séance puis du bilan de cycle en E-3
-   * (charge × reps × poids du corps : une séance plus légère mais plus dure
-   * ressortait « en baisse ») ; il survivait ici seul. `volume_total_kg` reste
-   * calculé et persisté dans `CycleReview`, il n'est simplement plus affiché.
+   * Assiduité du cycle : séances faites par semaine (`sessionsPerWeek`). Le
+   * pourcentage enregistré dans `CycleReview` n'est plus lu.
    */
-  readonly adherencePct: number;
+  readonly sessionsPerWeek: number;
   /** Trois meilleures progressions de Plafond du cycle, en kg décroissants. */
   readonly plafondsTop: ReadonlyArray<readonly [string, ForceChange]>;
-  /** Δ d'assiduité vs cycle précédent, en POINTS de pourcentage. */
-  readonly deltaAdherencePts: number | null;
+  /** Écart d'assiduité avec le cycle précédent, en séances par semaine. */
+  readonly deltaSessionsPerWeek: number | null;
   /** Δ de la meilleure progression vs cycle précédent (kg), null si N/A. */
   readonly deltaTopPlafondKg: number | null;
   /**
@@ -445,6 +538,7 @@ export function computeCycleForce(
 export function buildCycleHistory(
   cycles: readonly CycleRow[],
   forceOf: (cycleIndex: number) => CycleForce,
+  perWeekOf: (cycleIndex: number) => number,
 ): CycleHistoryItem[] {
   // Tri chronologique ascendant (cycle_index = ordre naturel).
   const sorted = [...cycles].sort((a, b) => a.cycle_index - b.cycle_index);
@@ -464,17 +558,13 @@ export function buildCycleHistory(
     const top = plafondsTop[0]?.[1].kg ?? 0;
 
     // Δ vs cycle précédent (le précédent ayant aussi une review).
-    let deltaAdherencePts: number | null = null;
+    const perWeek = perWeekOf(c.cycle_index);
+    let deltaSessionsPerWeek: number | null = null;
     let deltaTopPlafondKg: number | null = null;
     for (let j = i - 1; j >= 0; j--) {
       const prev = sorted[j]!;
       if (prev.review === null) continue;
-      // Les deux termes sont plafonnés comme à l'affichage : sans ça, deux
-      // cycles à 100 % pourraient afficher un écart dû aux séances libres.
-      deltaAdherencePts =
-        (Math.min(1, review.adherence_pct) -
-          Math.min(1, prev.review.adherence_pct)) *
-        100;
+      deltaSessionsPerWeek = perWeek - perWeekOf(prev.cycle_index);
       deltaTopPlafondKg = top - prevTop;
       break;
     }
@@ -486,9 +576,9 @@ export function buildCycleHistory(
       cycleIndex: c.cycle_index,
       startDate: c.start_date,
       endDate: c.end_date,
-      adherencePct: review.adherence_pct,
+      sessionsPerWeek: perWeek,
       plafondsTop,
-      deltaAdherencePts,
+      deltaSessionsPerWeek,
       deltaTopPlafondKg,
       objectivesByMuscle,
     });

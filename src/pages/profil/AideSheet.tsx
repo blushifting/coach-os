@@ -49,9 +49,9 @@ const TUTORIALS: readonly Tutorial[] = [
     id: 'cycle',
     title: 'Comprendre le cycle',
     body:
-      'Un cycle dure 5 semaines, avec le même programme chaque semaine. ' +
+      'Un cycle dure 5 semaines, avec les mêmes objectifs chaque semaine. ' +
       'À la fin du cycle, Kotsh te propose un bilan : muscles qui ont progressé, ' +
-      "ceux qui ont plafonné, et te suggère de continuer ou d'ajuster tes " +
+      "ceux qui ont plafonné. Tu choisis alors de continuer ou de changer tes " +
       'objectifs.',
   },
 ];

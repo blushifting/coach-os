@@ -116,8 +116,8 @@ describe('enterDemoMode / exitDemoMode', () => {
     await enterDemoMode(snap);
     const s = useCoachOsStore.getState();
     expect(s.currentSessionPlan).not.toBeNull();
-    // Conv #28 — lettre globale par séance : le jour 1 (Lower) porte « B ».
-    expect(s.currentSessionPlan!.label).toBe('Lower B');
+    // Mode Kotsh : la séance du jour n'a pas de nom, la date suffit.
+    expect(s.currentSessionPlan!.label).toBe('');
     expect(s.currentSessionPlan!.seance_date).toBe('2026-05-19');
     expect(s.currentSessionId).toBe(-1);
   });

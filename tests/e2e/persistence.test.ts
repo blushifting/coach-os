@@ -17,7 +17,7 @@ import {
   recordFeedbackAndCommit,
   endOfWeek,
 } from '@/hooks/useEngine';
-import { autoGenerateCyclePlanV3 } from '@/engine/cycle_planner';
+import { makeTestPlan } from '@/test-utils/fixtures';
 import { useCoachOsStore } from '@/store';
 import { resetDbInstance } from '@/db/schema';
 import { dateKey } from '@/lib/dashboard';
@@ -25,7 +25,6 @@ import {
   makeTestMuscleGoals,
   makeTestProfile,
 } from '@/test-utils/fixtures';
-import { Catalog } from '@/engine/catalog';
 import type { SessionFeedback } from '@/engine/models';
 
 describe('e2e — persistance complète (critère de fin Conv #3)', () => {
@@ -44,11 +43,10 @@ describe('e2e — persistance complète (critère de fin Conv #3)', () => {
     });
     expect(userState.profile.bodyweight_kg).toBe(80);
 
-    // Pour générer une session, on a besoin d'un current_cycle_plan : on le
-    // pose via le moteur custom + on re-persiste par mutation directe du store.
-    const catalog = new Catalog();
+    // Pour générer une session, on a besoin d'un current_cycle_plan : on pose
+    // un programme de test par mutation directe du store.
     const stateAvecPlan = useCoachOsStore.getState().userState!;
-    stateAvecPlan.current_cycle_plan = autoGenerateCyclePlanV3(stateAvecPlan, catalog);
+    stateAvecPlan.current_cycle_plan = makeTestPlan();
     stateAvecPlan.muscle_goals = muscleGoals;
     // Sauve via endOfWeek qui passe par la transaction (sans changer d'index
     // car on ne déclenche aucun plateau ni hit Vmax).

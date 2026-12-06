@@ -7,9 +7,12 @@ import {
   Level,
   MuscleIntention,
   makeMuscleGoal,
+  makePlannedExercise,
   makeProfile,
+  makeWeeklyTemplate,
   type MuscleGoal,
   type Profile,
+  type WeeklyTemplate,
 } from '@/engine/models';
 
 /** Équipement complet (codes du catalogue exercises.json). */
@@ -63,4 +66,27 @@ export function developGoals(muscles: readonly string[]): Record<string, MuscleG
     });
   });
   return goals;
+}
+
+/**
+ * Petit programme fixe en 4 séances (mode « Je construis mon programme ») :
+ * remplace, dans les tests, l'ancien programme généré.
+ */
+export function makeTestPlan(cycleIndex = 1): WeeklyTemplate {
+  const day = (day_index: number, label: string, ids: readonly string[]) => ({
+    day_index,
+    label,
+    target_muscles_focus: [],
+    exercises: ids.map((exercise_id) => makePlannedExercise({ exercise_id, base_sets: 3 })),
+  });
+  return makeWeeklyTemplate({
+    cycle_index: cycleIndex,
+    rationale: 'Programme de test',
+    days: [
+      day(0, 'Upper A', ['bench_bb', 'lat_pulldown', 'db_lateral_raise']),
+      day(1, 'Lower B', ['squat_bb_high', 'leg_curl_lying', 'leg_press_45']),
+      day(2, 'Upper C', ['pullup', 'bb_row', 'triceps_pushdown_rope']),
+      day(3, 'Lower D', ['rdl_bb', 'hack_squat_machine', 'bb_curl']),
+    ],
+  });
 }

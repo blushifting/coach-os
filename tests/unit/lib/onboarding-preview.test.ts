@@ -7,71 +7,16 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { developGoals } from '@/test-utils/fixtures';
 import { Catalog } from '@/engine/catalog';
-import { startUser } from '@/engine/engine';
 import {
   analyzeProgramTension,
   estimateExerciseDurationMinutes,
   SESSION_DURATION_WARN_MIN,
   weightedWeeklyVolumeByMuscle,
 } from '@/lib/onboarding-preview';
-import {
-  ExType,
-  
-  type DayTemplate,
-  type MuscleGoal,
-  type Profile,
-  type WeeklyTemplate,
-} from '@/engine/models';
-import { autoGenerateCyclePlanV3 } from '@/engine/cycle_planner';
-import { profile } from '../engine/_helpers';
-import {
-  buildMuscleGoals,
-  buildProfile,
-  makeInitialDraft,
-  PRESET_DEFAULT_MAINTENANCE,
-  PRESET_DEFAULT_DEVELOP,
-} from '@/lib/onboarding-state';
+import { ExType, type DayTemplate, type WeeklyTemplate } from '@/engine/models';
 
 const catalog = new Catalog();
-
-/**
- * Construit un template custom en mémoire (remplace l'ancien
- * `buildPreviewTemplate`, retiré au Bloc O avec les programmes tout faits).
- */
-function previewTemplate(p: Profile, goals: Record<string, MuscleGoal>) {
-  const tmp = startUser(p, catalog, { muscleGoals: goals });
-  return {
-    template: autoGenerateCyclePlanV3(tmp, catalog),
-    blocking: [] as readonly string[],
-  };
-}
-
-describe('preview custom template', () => {
-  it('mode custom : retourne un WeeklyTemplate non-null sans blocking', () => {
-    const p = profile();
-    const goals = developGoals([
-      'pectoraux',
-      'dos_largeur',
-      'quadriceps',
-    ]);
-    const { template, blocking } = previewTemplate(p, goals);
-    expect(blocking).toEqual([]);
-    expect(template).not.toBeNull();
-    expect(template!.days.length).toBeGreaterThan(0);
-  });
-
-  it('preview ne touche pas un éventuel state existant (in-memory pur)', () => {
-    const p = profile();
-    const goals = developGoals(['pectoraux']);
-    // Sentinel : un state existant.
-    const sentinel = startUser(p, catalog, { muscleGoals: goals });
-    const before = JSON.stringify(sentinel);
-    previewTemplate(p, goals);
-    expect(JSON.stringify(sentinel)).toBe(before);
-  });
-});
 
 describe('weightedWeeklyVolumeByMuscle', () => {
   it('compte les muscles secondaires pour leur coefficient', () => {
@@ -166,50 +111,5 @@ describe('estimateExerciseDurationMinutes / analyzeProgramTension (Conv #11h)', 
     const tension = analyzeProgramTension(tpl, catalog);
     expect(tension.maxMin).toBe(0);
     expect(tension.tooLong).toBe(false);
-  });
-
-  /**
-   * Conv #15-11 — full-body 3j avec préset par défaut (scénario Azur) doit
-   * produire des durées de séance équilibrées. Avant la refonte de
-   * `parameterizeSplit`, le préset générait ~58/39/31 min (max-min = 27 min,
-   * ratio 1.87). On vérifie que la disparité est désormais contenue.
-   */
-  it('full-body 3j default : durées équilibrées entre les jours (Conv #15-11)', () => {
-    const p = profile({
-      sessions_per_week: 3,
-    });
-    const goals = developGoals([
-      'pectoraux',
-      'dos_largeur',
-      'quadriceps',
-      'ischios',
-    ]);
-    const { template, blocking } = previewTemplate(p, goals);
-    expect(blocking).toEqual([]);
-    expect(template).not.toBeNull();
-    const tension = analyzeProgramTension(template!, catalog);
-    const nonEmpty = tension.durationsMin.filter((d) => d > 0);
-    expect(nonEmpty.length).toBeGreaterThan(0);
-    const max = Math.max(...nonEmpty);
-    const min = Math.min(...nonEmpty);
-    // Tolérance : on accepte jusqu'à 18 min de disparité (ratio ~1.45 sur
-    // un max ~50 min). Au-delà, c'est le déséquilibre Azur.
-    expect(max - min).toBeLessThanOrEqual(18);
-  });
-});
-
-describe('préset full-body (dump 2.4, étape 6)', () => {
-  it('3 séances : aucune séance ne dépasse le seuil d\'alerte de durée', () => {
-    const draft = {
-      ...makeInitialDraft(),
-      sessionsPerWeek: 3,
-      develop: new Set(PRESET_DEFAULT_DEVELOP),
-      maintenance: new Set(PRESET_DEFAULT_MAINTENANCE),
-    };
-    const state = startUser(buildProfile(draft), catalog, {
-      muscleGoals: buildMuscleGoals(draft),
-    });
-    const tension = analyzeProgramTension(autoGenerateCyclePlanV3(state, catalog), catalog);
-    expect(tension.maxMin).toBeLessThanOrEqual(SESSION_DURATION_WARN_MIN);
   });
 });

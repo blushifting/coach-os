@@ -125,97 +125,6 @@ export function computeStreak(
   return count;
 }
 
-export interface CycleProgress {
-  readonly done: number;
-  readonly planned: number;
-  readonly pct: number;
-}
-
-/** Avancement global du cycle courant : séances faites / planifiées × 100. */
-export function computeCycleProgress(
-  state: Pick<UserState, 'cycle_index' | 'current_cycle_plan'>,
-  feedbacks: ReadonlyArray<Pick<FeedbackRow, 'cycle_index' | 'feedback'>>,
-): CycleProgress {
-  const planned = plannedSessionsForCycle(state.current_cycle_plan);
-  const done = feedbacks.filter(
-    (f) => f.cycle_index === state.cycle_index,
-  ).length;
-  const pct = planned === 0 ? 0 : Math.round((done / planned) * 100);
-  return { done, planned, pct };
-}
-
-export interface WeekSessions {
-  readonly done: number;
-  readonly planned: number;
-}
-
-/** Séances faites cette semaine du cycle. */
-export function computeWeekSessions(
-  state: Pick<
-    UserState,
-    'cycle_index' | 'current_week_in_cycle' | 'current_cycle_plan'
-  >,
-  feedbacks: ReadonlyArray<
-    Pick<FeedbackRow, 'cycle_index' | 'week_in_cycle' | 'feedback'>
-  >,
-): WeekSessions {
-  const done = feedbacks.filter(
-    (f) =>
-      f.cycle_index === state.cycle_index &&
-      f.week_in_cycle === state.current_week_in_cycle,
-  ).length;
-  const planned = state.current_cycle_plan?.days.length ?? 0;
-  return { done, planned };
-}
-
-/** Date estimée du prochain bilan de cycle : `cycle.start_date + 5 sem - 1j`. */
-export function nextCycleReviewDate(
-  state: Pick<UserState, 'cycle_index'>,
-  cycles: ReadonlyArray<Pick<CycleRow, 'cycle_index' | 'start_date'>>,
-): string | null {
-  const cycle = cycles.find((c) => c.cycle_index === state.cycle_index);
-  if (cycle === undefined) return null;
-  const start = parseDateKey(cycle.start_date);
-  return dateKey(addDays(start, CYCLE_LENGTH_WEEKS * 7 - 1));
-}
-
-export interface CycleTimeProgress {
-  /** Durée totale du cycle, en jours (= 35). */
-  readonly daysTotal: number;
-  /** Jours écoulés depuis le début du cycle (saturé à [0, daysTotal]). */
-  readonly daysElapsed: number;
-  /** Jours restants jusqu'au bilan (saturé à [0, daysTotal]). */
-  readonly daysLeft: number;
-  /** Avancement temporel arrondi à l'entier (0..100). */
-  readonly pct: number;
-}
-
-/**
- * Avancement temporel du cycle courant — sert au widget
- * "Prochain bilan" pour matérialiser visuellement combien de temps s'est
- * écoulé / combien il en reste. Distinct de `computeCycleProgress`, qui
- * compte les séances faites (avancement *en travail*, pas *dans le temps*).
- */
-export function computeCycleTimeProgress(
-  state: Pick<UserState, 'cycle_index'>,
-  cycles: ReadonlyArray<Pick<CycleRow, 'cycle_index' | 'start_date'>>,
-  now: Date = new Date(),
-): CycleTimeProgress | null {
-  const cycle = cycles.find((c) => c.cycle_index === state.cycle_index);
-  if (cycle === undefined) return null;
-  const start = parseDateKey(cycle.start_date);
-  // Normalise "now" en minuit local pour aligner sur les start_date stockés.
-  const today = parseDateKey(dateKey(now));
-  const daysTotal = CYCLE_LENGTH_WEEKS * 7;
-  const rawElapsed = Math.round(
-    (today.getTime() - start.getTime()) / 86400000,
-  );
-  const daysElapsed = Math.max(0, Math.min(daysTotal, rawElapsed));
-  const daysLeft = Math.max(0, daysTotal - daysElapsed);
-  const pct = Math.round((daysElapsed / daysTotal) * 100);
-  return { daysTotal, daysElapsed, daysLeft, pct };
-}
-
 export function plannedSessionsForCycle(plan: WeeklyTemplate | null): number {
   if (plan === null) return 0;
   return plan.days.length * CYCLE_LENGTH_WEEKS;
@@ -366,12 +275,14 @@ export function buildCalendarMatrix(
  *      qu'aucune séance n'est faite.
  */
 export function isCycleFinished(
-  state: Pick<UserState, 'cycle_index' | 'current_cycle_plan'>,
+  state: Pick<UserState, 'cycle_index' | 'current_cycle_plan' | 'build_mode'>,
   feedbacks: ReadonlyArray<Pick<FeedbackRow, 'cycle_index' | 'feedback'>>,
   cycles: ReadonlyArray<Pick<CycleRow, 'cycle_index' | 'start_date'>>,
   now: Date,
 ): boolean {
-  const planned = plannedSessionsForCycle(state.current_cycle_plan);
+  // Un compte en mode Kotsh garde l'ancien programme (relu par la 2.5.6) : il ne compte pas.
+  const planned =
+    state.build_mode === 'manual' ? plannedSessionsForCycle(state.current_cycle_plan) : 0;
   const done = feedbacks.filter(
     (f) => f.cycle_index === state.cycle_index,
   ).length;

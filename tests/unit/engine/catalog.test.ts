@@ -10,7 +10,6 @@ import { Catalog, loadExercises } from '@/engine/catalog';
 import { ExType, MUSCLES } from '@/engine/models';
 import { photosFor } from '@/data/exercise-photos';
 import { EXERCISE_SYNONYMES } from '@/data/exercise-synonymes';
-import { getMusclePatterns } from '@/engine/pattern_grid';
 
 // =============================================================================
 // 1. Chargement
@@ -235,21 +234,5 @@ describe('carte des muscles — coefficients du catalogue', () => {
       expect(EXERCISE_SYNONYMES[id]?.length ?? 0, id).toBeGreaterThan(0);
     }
     expect(cat.search_fuzzy('élévation frontale', 5).map((x) => x.id)).toContain('db_front_raise');
-  });
-});
-
-describe('carte des muscles — grille de patterns du générateur', () => {
-  it('chaque muscle a au moins une case polyarticulaire remplissable', () => {
-    // Garde-fou : à l'étape 6, les développés épaules sont passés à 0,5 sur les
-    // latéraux ; leur seule case polyarticulaire (push_v) est restée vide et le
-    // générateur leur retirait tout volume. Une case vide parmi d'autres est
-    // tolérée (les fessiers n'ont de primaire qu'en hinge, pas en squat).
-    const tous = loadExercises();
-    for (const m of MUSCLES) {
-      const remplissable = getMusclePatterns(m).compoundPatterns.some((p) =>
-        tous.some((ex) => ex.pattern === p && (ex.muscles[m] ?? 0) >= 1),
-      );
-      expect(remplissable, `${m} : aucune case polyarticulaire remplissable`).toBe(true);
-    }
   });
 });

@@ -8,13 +8,13 @@ import { describe, expect, it } from 'vitest';
 import {
   bootstrap,
   cancelPlannedSession,
-  generateInitialCyclePlan,
   noteDay,
   openTodaySession,
   refreshHistory,
   setCurrentSessionItems,
   setFavoriteExercises,
   startUser,
+  setCurrentCyclePlan,
 } from '@/hooks/useEngine';
 import { hasFinishedOnboarding } from '@/lib/session-proposal';
 import { getDb } from '@/db';
@@ -22,14 +22,14 @@ import { txSaveSessionPlan } from '@/db/transactions';
 import { generateSession } from '@/engine/engine';
 import { addDays, dateKey } from '@/lib/dashboard';
 import { useCoachOsStore } from '@/store';
-import { makeTestMuscleGoals, makeTestProfile } from '@/test-utils/fixtures';
+import { makeTestMuscleGoals, makeTestPlan, makeTestProfile } from '@/test-utils/fixtures';
 
 const today = () => dateKey(new Date());
 
 async function newUser(buildMode: 'auto' | 'manual' = 'auto') {
   await bootstrap();
   await startUser({ profile: makeTestProfile(), muscleGoals: makeTestMuscleGoals(), buildMode });
-  await generateInitialCyclePlan();
+  await setCurrentCyclePlan(makeTestPlan());
 }
 
 /** Simule une relance de l'app : la séance ouverte n'est plus en mémoire. */

@@ -1,5 +1,5 @@
 /**
- * Carte « Tes muscles » du Profil.
+ * Carte « Tes objectifs » du Profil.
  *
  * Un panneau d'information, rien n'y est cliquable hormis « Modifier » : une
  * petite silhouette aux couleurs de l'onboarding (or = développer, orange
@@ -30,7 +30,7 @@ export function MusclesCard({ develop, maintain, onEdit, editDisabled }: Muscles
   return (
     <Card>
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-sm font-semibold text-white">Tes muscles</span>
+        <span className="text-sm font-semibold text-white">Tes objectifs</span>
         <Button
           variant="ghost"
           size="sm"

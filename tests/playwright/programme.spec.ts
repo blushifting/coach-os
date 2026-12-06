@@ -29,11 +29,17 @@ test('programme : widgets + calendrier 5×7 + sheet planifier', async ({ page })
   await expect(page.getByTestId('programme-page')).toBeVisible();
   await expect(page.getByTestId('programme-widgets')).toBeVisible();
 
-  // Les 4 widgets sont présents
+  // Les 4 tuiles sont présentes
   await expect(page.getByTestId('widget-streak')).toBeVisible();
-  await expect(page.getByTestId('widget-week-sessions')).toBeVisible();
-  await expect(page.getByTestId('widget-cycle-pct')).toBeVisible();
-  await expect(page.getByTestId('widget-next-bilan')).toBeVisible();
+  await expect(page.getByTestId('widget-cycle')).toBeVisible();
+  await expect(page.getByTestId('widget-week-volume')).toBeVisible();
+  await expect(page.getByTestId('widget-last-record')).toContainText('Pas encore de record');
+
+  // « Volume hebdo » ouvre Progrès › Volume, sans flèche pour le signaler.
+  await page.getByTestId('widget-week-volume').click();
+  await expect(page.getByTestId('volume-view')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('programme-widgets')).toBeVisible();
 
   // Calendrier 5 semaines × 7 jours
   await expect(page.getByTestId('condensed-calendar')).toBeVisible();

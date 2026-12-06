@@ -576,24 +576,6 @@ export interface SkeletonTemplate {
   warnings: string[];
 }
 
-export interface SkeletonTemplateInput {
-  cycle_index: number;
-  split_name: string;
-  duration_category: DurationCategory;
-  days?: SkeletonDay[];
-  warnings?: string[];
-}
-
-export function makeSkeletonTemplate(input: SkeletonTemplateInput): SkeletonTemplate {
-  return {
-    cycle_index: input.cycle_index,
-    split_name: input.split_name,
-    duration_category: input.duration_category,
-    days: input.days ?? [],
-    warnings: input.warnings ?? [],
-  };
-}
-
 // =============================================================================
 // Bilan de fin de cycle (cf. 09 §2.5)
 // =============================================================================

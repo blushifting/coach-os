@@ -1,7 +1,7 @@
 /**
  * Onglet Profil, de haut en bas :
  *   1. **Compte**, avec le poids et la marque des machines (feuille « Modifier »).
- *   2. **Tes muscles** — « Modifier » relance l'onboarding sans le poids, qui
+ *   2. **Tes objectifs** — « Modifier » relance l'onboarding sans le poids, qui
  *      démarre un nouveau cycle.
  *   3. **Tes séances** — le mode (Kotsh compose, ou programme construit) ;
  *      « Changer » ouvre le même parcours sur la carte de départ.

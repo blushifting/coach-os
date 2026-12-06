@@ -65,6 +65,8 @@ interface ForceViewProps {
   /** Période choisie, commune à toutes les cartes. */
   readonly range: ForceRange;
   readonly onRangeChange: (range: ForceRange) => void;
+  /** Courbe à montrer à l'ouverture (tuile « Dernier record » de l'accueil). */
+  readonly focusExerciseId?: string | null;
 }
 
 /** Bornes de l'axe du temps d'une carte. */
@@ -81,16 +83,33 @@ export function ForceView({
   cycleStarts,
   range,
   onRangeChange,
+  focusExerciseId = null,
 }: ForceViewProps) {
   const catalog = useCatalog();
   const brand = useGymBrand() ?? undefined;
-  const [visibleCount, setVisibleCount] = useState(FORCE_PAGE_SIZE);
+  // La courbe demandée doit être dans la liste affichée.
+  const focusIndex = series.findIndex((s) => s.exercise_id === focusExerciseId);
+  const pageFor = (): number => Math.max(FORCE_PAGE_SIZE, focusIndex + 1);
+  const [visibleCount, setVisibleCount] = useState(pageFor);
   // Le catalogue d'exos suivis change (nouveau cycle, exo remplacé) → on
   // repart d'une liste courte plutôt que de garder une pagination héritée
   // d'une autre liste.
   useEffect(() => {
-    setVisibleCount(FORCE_PAGE_SIZE);
+    setVisibleCount(pageFor());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [series]);
+
+  // Arrivée depuis l'accueil : la courbe est amenée à l'écran et marquée un instant.
+  const [focused, setFocused] = useState(focusIndex >= 0);
+  useEffect(() => {
+    if (!focused || focusExerciseId === null) return;
+    document
+      .querySelector(`[data-testid="force-card-${focusExerciseId}"]`)
+      ?.scrollIntoView({ block: 'center' });
+    const t = window.setTimeout(() => setFocused(false), 1600);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const resolveName = (s: ExerciseE1rmSeries): string => {
     if (catalog !== null && catalog.has(s.exercise_id)) {
@@ -142,6 +161,10 @@ export function ForceView({
           key={s.exercise_id}
           data-testid={`force-card-${s.exercise_id}`}
           data-exercise-id={s.exercise_id}
+          className={cn(
+            'outline outline-2 outline-transparent transition-[outline-color] duration-700',
+            focused && s.exercise_id === focusExerciseId && 'outline-amber-400/70',
+          )}
         >
           <header className="mb-2 flex items-baseline justify-between gap-2">
             <div className="flex min-w-0 flex-col gap-0.5">

@@ -16,7 +16,7 @@ import { selectCycles, useDemoMode, useGymBrand, useToday } from '@/store/select
 import { exerciseNameById } from '@/lib/catalog-filter';
 import { MuscleIntention, SuggestedAction, type CycleReview } from '@/engine/models';
 import { forceTrend } from '@/engine/feedback';
-import { formatSigned } from '@/lib/format';
+import { formatPerWeek, formatSigned } from '@/lib/format';
 import { TREND_TEXT } from '@/lib/trend-colors';
 import {
   buildMusclesOf,
@@ -28,6 +28,7 @@ import {
   type CycleForce,
   type CycleVolume,
   type MuscleCycleVolume,
+  sessionsPerWeek,
 } from '@/lib/progress';
 import { dateKey } from '@/lib/dashboard';
 import { formatSets, markLabel, VolumeBar, VOLUME_TEXT } from '@/components/VolumeBar';
@@ -140,7 +141,10 @@ export default function CycleBilanPage() {
         </Card>
       ) : (
         <>
-          <ReviewKeyMetrics review={review} sessionCount={sessionCount} />
+          <ReviewKeyMetrics
+            sessionCount={sessionCount}
+            perWeek={cycleVolume === null ? null : sessionsPerWeek(cycleVolume, feedbacks)}
+          />
           <ReviewVolume volume={cycleVolume} />
           <ReviewPlafonds force={cycleForce} catalog={catalog} />
           <ReviewMuscleForce force={cycleForce} />
@@ -163,11 +167,12 @@ export default function CycleBilanPage() {
 }
 
 function ReviewKeyMetrics({
-  review,
   sessionCount,
+  perWeek,
 }: {
-  review: CycleReview;
   sessionCount: number;
+  /** Assiduité : séances par semaine, sur les semaines de la moyenne de volume. */
+  perWeek: number | null;
 }) {
   // Animation reveal-up staggered (cascade 0 / 80 ms).
   // La tuile "Volume (kg)" est retirée (tonnage non fiable) : le
@@ -177,7 +182,7 @@ function ReviewKeyMetrics({
       <Metric
         label="Assiduité"
         helpTopic="adherence"
-        value={`${Math.round(Math.min(1, review.adherence_pct) * 100)} %`}
+        value={perWeek === null ? '—' : formatPerWeek(perWeek)}
         delay={0}
       />
       <Metric label="Séances" value={`${sessionCount}`} delay={80} />

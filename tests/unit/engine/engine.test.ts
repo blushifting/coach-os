@@ -14,9 +14,7 @@ import {
   replaceSessionItem,
   startUser,
 } from '@/engine/engine';
-import { autoGenerateCyclePlanV3 } from '@/engine/cycle_planner';
-import { applyUserActionAfterCycle } from '@/engine/lifecycle';
-import { SuggestedAction } from '@/engine/models';
+import { makeTestPlan } from '@/test-utils/fixtures';
 import type {
   SessionFeedback,
   SessionPlan,
@@ -61,7 +59,7 @@ describe('Engine e2e', () => {
       'pectoraux', 'dos_largeur', 'quadriceps', 'ischios',
     ]);
     const state = startUser(p, catalog, { muscleGoals: goals });
-    state.current_cycle_plan = autoGenerateCyclePlanV3(state, catalog);
+    state.current_cycle_plan = makeTestPlan();
 
     let curDate = '2026-01-05';
     for (let week = 0; week < 5; week++) {
@@ -78,13 +76,13 @@ describe('Engine e2e', () => {
     expect(state.history).toHaveLength(20);
   });
 
-  it('endOfCycle + applyUserActionAfterCycle(CONTINUER) → nouveau plan', () => {
+  it('endOfCycle → le bilan du cycle, sans toucher au programme', () => {
     const p = profile();
     const goals = developGoals([
       'pectoraux', 'dos_largeur', 'quadriceps', 'ischios',
     ]);
     const state = startUser(p, catalog, { muscleGoals: goals });
-    state.current_cycle_plan = autoGenerateCyclePlanV3(state, catalog);
+    state.current_cycle_plan = makeTestPlan();
 
     let curDate = '2026-01-05';
     for (let week = 0; week < 5; week++) {
@@ -97,12 +95,10 @@ describe('Engine e2e', () => {
       endOfWeek(state);
     }
 
-    endOfCycle(state, catalog);
-    const cycleAvant = state.cycle_index;
-    applyUserActionAfterCycle(state, catalog, SuggestedAction.CONTINUER_PAREIL);
-    expect(state.cycle_index).toBe(cycleAvant + 1);
-    expect(state.current_cycle_plan).not.toBeNull();
-    expect(state.current_week_in_cycle).toBe(1);
+    const planAvant = structuredClone(state.current_cycle_plan);
+    const review = endOfCycle(state, catalog);
+    expect(review.cycle_index).toBe(state.cycle_index);
+    expect(state.current_cycle_plan).toEqual(planAvant);
   });
 });
 
@@ -111,7 +107,7 @@ describe('toutes les semaines et toutes les séances suivent la même règle', (
     const state = startUser(profile(), catalog, {
       muscleGoals: developGoals(['pectoraux', 'dos_largeur', 'quadriceps']),
     });
-    state.current_cycle_plan = autoGenerateCyclePlanV3(state, catalog);
+    state.current_cycle_plan = makeTestPlan();
     return state;
   }
 
@@ -190,7 +186,7 @@ describe('replaceSessionItem', () => {
       'pectoraux', 'dos_largeur', 'quadriceps', 'ischios',
     ]);
     const state = startUser(p, catalog, { muscleGoals: goals });
-    state.current_cycle_plan = autoGenerateCyclePlanV3(state, catalog);
+    state.current_cycle_plan = makeTestPlan();
 
     const plan = generateSession(state, catalog, 0, '2026-01-05');
     const oldItem = plan.items[0]!;
@@ -212,7 +208,7 @@ describe('replaceSessionItem', () => {
     const p = profile();
     const goals = developGoals(['pectoraux']);
     const state = startUser(p, catalog, { muscleGoals: goals });
-    state.current_cycle_plan = autoGenerateCyclePlanV3(state, catalog);
+    state.current_cycle_plan = makeTestPlan();
     const plan = generateSession(state, catalog, 0, '2026-01-05');
     expect(() => replaceSessionItem(plan, 999, 'bench_bb', state, catalog)).toThrow();
   });

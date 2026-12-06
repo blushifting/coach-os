@@ -64,9 +64,6 @@ export const V_MIN_BASE: Readonly<Record<string, number>> = {
 export const VOLUME_HIGH_MARK = 20;
 
 
-// Cf. 09 §5.1 — rendement décroissant >5-6 séries/exo (Schoenfeld 2017).
-export const SETS_PER_SESSION_OPTIMAL = 5;
-
 export const MAX_SETS_PER_EXERCISE_PER_SESSION = 5;
 
 // Volume "maintenance" : 2 séries minimum, sinon 40 % de V_min (Bickel 2011).
@@ -89,7 +86,7 @@ export function initialGrowthThresholds(): Record<string, number> {
 }
 
 // =============================================================================
-// 5. Voie muscle_goals : volumeMark + targetFrequencyV2 (cf. 09 §4.5)
+// 5. Voie muscle_goals : volumeMark (cf. 09 §4.5)
 // =============================================================================
 
 /**
@@ -166,29 +163,6 @@ export function effectiveCycleTargetVolume(
   }
   return mark;
 }
-
-/**
- * Fréquence hebdo cible v2, basée sur V cible effectif (cycle).
- * Règle E.1 corrigée : un muscle prio bas-volume reste à freq 1-2× ;
- * un muscle prio haut-volume monte naturellement à 3-4× selon capacité.
- */
-export function targetFrequencyV2(muscle: string, state: UserState): number {
-  const vTarget = effectiveCycleTargetVolume(state, muscle);
-  if (vTarget <= 0) return 0;
-  const freq = Math.max(1, Math.ceil(vTarget / SETS_PER_SESSION_OPTIMAL));
-  return Math.min(freq, state.profile.sessions_per_week);
-}
-
-// =============================================================================
-// Plafond unique séries/séance (remplace table par niveau)
-// =============================================================================
-
-/**
- * Plafond total séries/séance unique pour le nouveau path.
- * Remplace `MAX_TOTAL_SETS_PER_SESSION[level]` du legacy. Un plafond unique haut
- * (30) suffit, secondé par la contrainte durée séance.
- */
-export const MAX_TOTAL_SETS_PER_SESSION_V2 = 30;
 
 // =============================================================================
 // 6. Décompte des séries effectivement réalisées

@@ -25,10 +25,7 @@ import {
   listUserExercises,
 } from '@/db/repositories/userAddedExercises.repo';
 import * as engine from '@/engine/engine';
-import {
-  autoGenerateCyclePlanV3,
-  mergeEquivalentExercisesInPlan,
-} from '@/engine/cycle_planner';
+import { mergeEquivalentExercisesInPlan } from '@/engine/plan-merge';
 import { carryOverManualPlan } from '@/lib/manual-plan';
 import {
   isKotshMode,
@@ -47,7 +44,7 @@ import {
 import {
   initialGrowthThresholds,
 } from '@/engine/volume';
-import { SuggestedAction, DurationCategory, PLAFOND_MODEL_VERSION } from '@/engine/models';
+import { SuggestedAction, PLAFOND_MODEL_VERSION } from '@/engine/models';
 import type {
   EquipmentOverride,
   MuscleGoal,
@@ -389,47 +386,6 @@ export async function startUser(args: StartUserArgs): Promise<UserState> {
   return newState;
 }
 
-// =============================================================================
-// Génération du WeeklyTemplate Cycle 1 (post-onboarding)
-// =============================================================================
-
-/**
- * Génère et persiste le `WeeklyTemplate` Cycle 1 (custom).
- *
- * Plus de programmes tout faits : génération via
- * `autoGenerateCyclePlanV3` (path co-construit). Le mode « à la main » ne passe
- * pas par ici (plan vide posé directement par OnboardingPage).
- *
- * Les exos sans e1RM connu sont bootstrap heuristiquement à la 1re séance
- * via `bootstrapE1rmIfMissing` (engine.ts) et raffinés par feedback RPE
- * (calibration transparente, depuis le retrait de la Séance 0 — Conv #12).
- *
- * Idempotent : ne régénère pas si `state.current_cycle_plan` est déjà posé.
- */
-export async function generateInitialCyclePlan(): Promise<void> {
-  const catalog = requireCatalog();
-  const next = requireUserState();
-  if (next.current_cycle_plan !== null) {
-    useCoachOsStore.setState({ userState: next });
-    return;
-  }
-
-  // Plus de programmes guidés : génération custom uniquement.
-  // (Le mode « à la main » ne passe pas par ici : OnboardingPage pose le plan
-  // vide directement via setCurrentCyclePlan.)
-  // Voie unique : génération via autoGenerateCyclePlanV3
-  // (skeleton_builder + sets_allocator). Fallback MEDIUM pour les états
-  // antérieurs à la `duration_category` (pré-Conv #22).
-  next.current_cycle_plan = autoGenerateCyclePlanV3(
-    next,
-    catalog,
-    next.profile.duration_category ?? DurationCategory.MEDIUM,
-  );
-
-  await txSaveUserStateOnly(next);
-  useCoachOsStore.setState({ userState: next });
-}
-
 /**
  * Remplace les favoris (`favorite_exercise_ids`) : fin de l'onboarding en mode
  * Kotsh, où les exercices choisis pour chaque muscle deviennent des favoris.
@@ -479,44 +435,6 @@ export async function setExerciseNote(exerciseId: string, note: string): Promise
   const { [exerciseId]: _old, ...rest } = next.exercise_notes;
   const trimmed = note.trim();
   next.exercise_notes = trimmed.length > 0 ? { ...rest, [exerciseId]: trimmed } : rest;
-  await txSaveUserStateOnly(next);
-  useCoachOsStore.setState({ userState: next });
-  return next;
-}
-
-export interface VariantReplacementInput {
-  readonly dayIndex: number;
-  readonly slotIndex: number;
-  readonly newExerciseId: string;
-}
-
-/**
- * Applique les variantes choisies dans le Step5 d'onboarding sur
- * le `current_cycle_plan` posé. Préserve `base_sets`,
- * `progression_rule`, `role`, `intensity_scheme` — seul `exercise_id` du slot
- * ciblé est remplacé.
- * Idempotent : si la liste est vide ou si le plan n'existe pas, no-op silencieux.
- */
-export async function applyVariantReplacements(
-  replacements: ReadonlyArray<VariantReplacementInput>,
-): Promise<UserState> {
-  const next = requireUserState();
-  if (next.current_cycle_plan === null || replacements.length === 0) {
-    useCoachOsStore.setState({ userState: next });
-    return next;
-  }
-  for (const r of replacements) {
-    const day = next.current_cycle_plan.days[r.dayIndex];
-    if (day === undefined) continue;
-    const slot = day.exercises[r.slotIndex];
-    if (slot === undefined) continue;
-    slot.exercise_id = r.newExerciseId;
-  }
-  // Après remplacement de variantes, deux slots peuvent maintenant
-  // pointer vers des exos équivalents (même pattern + primaires + charge).
-  // On fusionne en additionnant les séries.
-  const catalog = requireCatalog();
-  mergeEquivalentExercisesInPlan(next.current_cycle_plan, catalog);
   await txSaveUserStateOnly(next);
   useCoachOsStore.setState({ userState: next });
   return next;
@@ -1384,9 +1302,9 @@ async function reloadStoreAfterImport(): Promise<void> {
  *      - `AJUSTER_OBJECTIFS` : remplace `muscle_goals` (R1-R4 par-dessus).
  *      - `CONTINUER_PAREIL` (défaut) : rien à modifier.
  *   3. Bump `cycle_index += 1`, reset `current_week_in_cycle = 1`.
- *   4. Régénère `current_cycle_plan` :
- *      - « à la main » : reconduit le plan manuel (`carryOverManualPlan`).
- *      - custom : `autoGenerateCyclePlanV3`.
+ *   4. Reconduit `current_cycle_plan` s'il existe (`carryOverManualPlan`) :
+ *      c'est le programme du mode programme ; en mode Kotsh, l'ancien programme
+ *      n'est plus lu mais reste écrit, pour que la 2.5.6 relise les données.
  *   5. Persiste (cycle clos archivé avec end_date=today, nouveau cycle créé).
  *
  * Utilisable aussi pour une **fin prématurée** (item Conv #18) : on archive
@@ -1426,23 +1344,13 @@ export async function endOfCycle(args: EndOfCycleArgs = {}) {
   next.cycle_index = closedCycleIndex + 1;
   next.current_week_in_cycle = 1;
 
-  // 4. Régénère le plan du nouveau cycle.
-  // Plus de programmes tout faits. En mode « à la main », on reconduit
-  // le plan manuel du cycle précédent (mêmes exos/séries, progression
-  // recalculée) au lieu de régénérer ; les charges montent via la
-  // recalibration appliquée à l'étape 1.
-  if (next.build_mode === 'manual' && before.current_cycle_plan !== null) {
+  // 4. Reconduit le programme (mêmes exercices et séries) ; les charges
+  //    montent via la recalibration appliquée à l'étape 1. Aucun programme
+  //    n'est plus généré.
+  if (before.current_cycle_plan !== null) {
     next.current_cycle_plan = carryOverManualPlan(
       before.current_cycle_plan,
       next.cycle_index,
-    );
-  } else {
-    // Fin de cycle régénérée par la MÊME voie que l'onboarding
-    // (V3). `duration_category` est persisté sur le profil ; fallback MEDIUM.
-    next.current_cycle_plan = autoGenerateCyclePlanV3(
-      next,
-      catalog,
-      next.profile.duration_category ?? DurationCategory.MEDIUM,
     );
   }
 
@@ -1477,7 +1385,6 @@ export interface EngineApi {
   bootstrap: typeof bootstrap;
   refreshHistory: typeof refreshHistory;
   startUser: typeof startUser;
-  generateInitialCyclePlan: typeof generateInitialCyclePlan;
   /** Remplace les favoris (fin de l'onboarding). */
   setFavoriteExercises: typeof setFavoriteExercises;
   /** Bascule un favori unifié (étoile catalogue/fiche). */
@@ -1485,7 +1392,6 @@ export interface EngineApi {
   setRepRange: typeof setRepRange;
   /** Note libre par exercice. */
   setExerciseNote: typeof setExerciseNote;
-  applyVariantReplacements: typeof applyVariantReplacements;
   setManualE1rm: typeof setManualE1rm;
   resetE1rm: typeof resetE1rm;
   /** « Nouvelle séance » : la séance du jour, proposée ou reprise. */
@@ -1531,12 +1437,10 @@ export function useEngine(): EngineApi {
       bootstrap,
       refreshHistory,
       startUser,
-      generateInitialCyclePlan,
       setFavoriteExercises,
       toggleFavorite,
       setRepRange,
       setExerciseNote,
-      applyVariantReplacements,
       setManualE1rm,
       resetE1rm,
       openTodaySession,

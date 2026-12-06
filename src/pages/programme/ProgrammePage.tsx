@@ -3,17 +3,24 @@ import { useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/Card';
 import { useCoachOsStore } from '@/store';
-import { useDemoMode, useToday } from '@/store/selectors';
+import { useDemoMode, useGymBrand, useToday } from '@/store/selectors';
 import {
+  CYCLE_LENGTH_WEEKS,
   buildCalendarMatrix,
-  computeCycleProgress,
-  computeCycleTimeProgress,
   computeStreak,
-  computeWeekSessions,
+  dateKey,
   isCycleFinished,
-  nextCycleReviewDate,
   type CalendarDay,
 } from '@/lib/dashboard';
+import {
+  buildMusclesOf,
+  computeCycleVolume,
+  cycleVolumeInput,
+  lastRecord,
+  weekVolumeSummary,
+} from '@/lib/progress';
+import { displayExerciseName } from '@/lib/catalog-filter';
+import { daysBetween, weekOfCycle } from '@/engine/cycle-week';
 import { CondensedCalendar } from './CondensedCalendar';
 import { PlanDaySheet } from './PlanDaySheet';
 import { WelcomeBanner } from './WelcomeBanner';
@@ -23,14 +30,18 @@ import { Widgets } from './Widgets';
  * Onglet Programme — Dashboard Coach OS.
  *
  * Composition :
- * 1. 4 widgets (streak / cette semaine / % cycle / prochain bilan — cette
- *    dernière tuile devient l'entrée du bilan quand le cycle est terminé).
+ * 1. 4 tuiles (régularité, cycle, volume hebdo, dernier record) ; la tuile
+ *    du cycle devient l'entrée du bilan quand le cycle est terminé.
  * 2. Calendrier condensé 5 sem × 7 jours avec badges intégrés.
  * 3. Sheet "Planifier" sur tap d'une case (stub 5a — démarrage en 5b).
  */
+const CYCLE_DAYS = CYCLE_LENGTH_WEEKS * 7;
+
 export default function ProgrammePage() {
   const userState = useCoachOsStore((s) => s.userState);
   const history = useCoachOsStore((s) => s.history);
+  const catalog = useCoachOsStore((s) => s.catalog);
+  const brand = useGymBrand() ?? undefined;
   const demoActive = useDemoMode();
   const today = useToday();
   const currentSessionPlan = useCoachOsStore((s) => s.currentSessionPlan);
@@ -55,7 +66,7 @@ export default function ProgrammePage() {
   }
 
   const dashboard = useMemo(() => {
-    if (userState === null) return null;
+    if (userState === null || catalog === null) return null;
     // En mode démo, "now" est ancré sur la date du snapshot Alex
     // plutôt que sur la vraie date système : sinon le marqueur "today" du
     // calendrier tombe à la date réelle alors que le tour dit « Alex est mardi ».
@@ -68,13 +79,42 @@ export default function ProgrammePage() {
       (c) => c.cycle_index === userState.cycle_index,
     );
     const cycleStart = currentCycle?.start_date ?? null;
+    const todayKey = dateKey(now);
+    // Volume de la semaine : le même calcul que Progrès › Volume.
+    const volume =
+      currentCycle === undefined
+        ? null
+        : computeCycleVolume(
+            userState,
+            history.feedbacks,
+            buildMusclesOf(catalog),
+            cycleVolumeInput(currentCycle, history.cycles, userState, history.feedbacks, now),
+            todayKey,
+          );
+    const record = lastRecord(history.feedbacks, catalog, userState.profile.bodyweight_kg);
     return {
       streak: computeStreak(history.feedbacks, now, cycleStart),
-      cycleProgress: computeCycleProgress(userState, history.feedbacks),
-      weekSessions: computeWeekSessions(userState, history.feedbacks),
-      nextBilanDate: nextCycleReviewDate(userState, history.cycles),
-      cycleTime: computeCycleTimeProgress(userState, history.cycles, now),
+      cycleSessions: history.feedbacks.filter((f) => f.cycle_index === userState.cycle_index)
+        .length,
+      // Avancement dans le temps : jours écoulés sur les 5 semaines du cycle.
+      cyclePct:
+        cycleStart === null
+          ? 0
+          : (Math.min(CYCLE_DAYS, Math.max(0, daysBetween(cycleStart, todayKey))) / CYCLE_DAYS) * 100,
       cycleFinished: isCycleFinished(userState, history.feedbacks, history.cycles, now),
+      week:
+        volume === null || cycleStart === null
+          ? { tracked: 0, reached: 0, cells: [] }
+          : weekVolumeSummary(volume, weekOfCycle(todayKey, cycleStart)),
+      record:
+        record === null
+          ? null
+          : {
+              exerciseId: record.exerciseId,
+              name: displayExerciseName(catalog.get(record.exerciseId), brand),
+              date: record.date,
+            },
+      todayKey,
       matrix: buildCalendarMatrix(
         userState,
         history.cycles,
@@ -83,7 +123,7 @@ export default function ProgrammePage() {
         now,
       ),
     };
-  }, [userState, history, demoActive, currentSessionPlan, today]);
+  }, [userState, catalog, brand, history, demoActive, currentSessionPlan, today]);
 
   if (userState === null) {
     return <Navigate to="/welcome" replace />;
@@ -109,22 +149,18 @@ export default function ProgrammePage() {
 
           <Widgets
             streak={dashboard.streak}
-            cycleProgress={dashboard.cycleProgress}
-            weekSessions={dashboard.weekSessions}
-            nextBilanDate={dashboard.nextBilanDate}
-            cycleTime={dashboard.cycleTime}
+            cycleSessions={dashboard.cycleSessions}
+            cyclePct={dashboard.cyclePct}
             cycleFinished={dashboard.cycleFinished}
+            week={dashboard.week}
+            record={dashboard.record}
+            today={dashboard.todayKey}
           />
         </div>
 
         <div aria-hidden className="min-h-5 flex-[2]" />
 
         <div className="flex flex-col gap-5">
-          {/* Le bandeau « Cycle terminé » vivait ici, entre les
-              widgets et le calendrier : il se collait à la grille et poussait
-              le calendrier vers le bas. L'entrée vers le bilan est passée dans
-              la tuile « Prochain bilan », qui arrive justement à échéance
-              (cf. `BilanReadyWidget`). Plus rien ne se décale. */}
           {dashboard.matrix === null ? (
             <Card data-testid="no-cycle-card">
               <p className="text-sm text-anthracite-300">

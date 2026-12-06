@@ -70,9 +70,9 @@ const TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'programme',
     route: '/programme',
-    title: "Le programme d'Alex",
+    title: "La semaine d'Alex",
     body:
-      "On est mardi, semaine 4 du cycle d'Alex. Hier, séance A (Upper) ; aujourd'hui, la B (Lower). Sur le calendrier : fait en vert, prévu en bleu, repos en gris.",
+      "On est mardi, semaine 4 du cycle d'Alex. Pas de programme figé : chaque jour, Kotsh compose sa séance d'après ce qu'il a déjà fait cette semaine, pour atteindre ses objectifs. Sur le calendrier : fait en vert, prévu en bleu, repos en gris.",
     pointTo: '[data-testid="condensed-calendar"]',
     bannerSide: 'top',
   },
@@ -81,7 +81,7 @@ const TOUR_STEPS: readonly TourStep[] = [
     route: '/seance/runner',
     title: 'Sa séance du jour',
     body:
-      "Voici une séance en cours. Les reps et la charge proposées sont des objectifs : si tu fais plus ou moins, corrige les chiffres avant de valider la série. Kotsh recale alors les charges suivantes sur ton niveau réel.",
+      "Voici une séance en cours. Kotsh propose des reps et une charge : si tu fais plus ou moins, corrige les chiffres avant de valider la série. Les charges suivantes se recalent alors sur ton niveau réel.",
     pointTo: '[data-testid="set-row-0"]',
     highlight: {
       selector: '[data-testid="set-row-0"]',
@@ -119,7 +119,7 @@ const TOUR_STEPS: readonly TourStep[] = [
     route: '/cycle-bilan',
     title: 'Le bilan de cycle',
     body:
-      "À la fin d'un cycle, Kotsh résume tes progrès muscle par muscle. Il te propose la suite : repartir sur le même programme, ou ajuster tes objectifs.",
+      "À la fin d'un cycle de 5 semaines, Kotsh résume tes progrès muscle par muscle. Tu choisis ensuite : continuer pareil, ou changer tes objectifs.",
     pointTo: '[data-testid="cycle-bilan-page"]',
   },
   // 3 — étape 'profil' retirée : le profil est déjà fixé par

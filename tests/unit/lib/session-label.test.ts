@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { dayDisplayName } from '@/lib/session-label';
+import { dayDisplayName, formatShortDate } from '@/lib/session-label';
 
 describe('dayDisplayName — nom du jour du programme', () => {
   const plan = {
@@ -27,5 +27,12 @@ describe('dayDisplayName — nom du jour du programme', () => {
   it('hors programme (séance libre, pas de programme), garde le label', () => {
     expect(dayDisplayName('Séance libre', plan)).toBe('Séance libre');
     expect(dayDisplayName('Full A', null)).toBe('A — Full');
+  });
+});
+
+describe('formatShortDate', () => {
+  it('jour de la semaine, puis jour et mois sur deux chiffres', () => {
+    expect(formatShortDate('2026-12-06')).toBe('Dimanche 06/12');
+    expect(formatShortDate('2026-06-01')).toBe('Lundi 01/06');
   });
 });

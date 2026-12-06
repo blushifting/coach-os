@@ -80,6 +80,15 @@ export function formatLongDate(key: string): string {
   return `${day[0]!.toUpperCase()}${day.slice(1)} ${d === 1 ? '1er' : d} ${MONTHS[(m ?? 1) - 1]}`;
 }
 
+/** « Samedi 06/12 » (`YYYY-MM-DD`, date locale) : l'en-tête d'une séance. */
+export function formatShortDate(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const date = new Date(y!, (m ?? 1) - 1, d ?? 1);
+  const day = DAYS[date.getDay()]!;
+  const two = (n: number | undefined): string => String(n ?? 1).padStart(2, '0');
+  return `${day[0]!.toUpperCase()}${day.slice(1)} ${two(d)}/${two(m)}`;
+}
+
 /**
  * Nom affiché d'une séance repérée par son label de rotation
  * (« C »), lu sur le **jour du programme** qui porte ce label : un renommage du

@@ -211,7 +211,8 @@ function buildCyclePlan(cycleIdx: number, swapped: boolean): WeeklyTemplate {
  * - `loadBias` : décale toutes les charges (positif = plus lourd).
  * - `repsDelta` : décale les reps faites (négatif = échec partiel).
  * - `skip` : la séance est marquée 'skipped', aucun feedback enregistré.
- * - `prExo` : exo ciblé par un PR (charge max effective, reps + 2 vs cible).
+ * - `prExo` : exo ciblé par un record (reps + N vs cible, même Réserve).
+ * - `omitExo` : exo sauté ce jour-là (pause, pointillé sur sa courbe de Force).
  */
 interface Perturb {
   rpeBias?: number;
@@ -220,6 +221,7 @@ interface Perturb {
   skip?: boolean;
   prExo?: string;
   prExtraReps?: number;
+  omitExo?: string;
 }
 
 interface Scripted {
@@ -292,8 +294,14 @@ function buildSchedule(): Scripted[] {
   tag('C1W4D1').perturb = { prExo: 'squat_bb_high', prExtraReps: 2, loadBias: 2.5 };
 
   // C2W1 : swaps appliqués (front squat / tractions libres / DM haltères) via cycle plan
-  // C2W2 D3 : RPE haut sur deadlift = signal de baisse de charge prochaine
-  tag('C2W2D3').perturb = { rpeBias: +1.5, repsDelta: -1 };
+  // Pause du soulevé de terre (gêne au dos) au début du cycle 2 : 3 semaines
+  // sans, la courbe de Force le montre en pointillé (pause de 3 semaines ou plus).
+  for (const t of ['C2W1D1', 'C2W1D3', 'C2W2D1', 'C2W2D3', 'C2W3D1']) {
+    tag(t).perturb = { omitExo: 'deadlift_conv' };
+  }
+  // C2W3 D3 : reprise du soulevé, et record à la presse à jambes, le plus récent
+  // (tuile « Dernier record » de l'accueil).
+  tag('C2W3D3').perturb = { prExo: 'leg_press_45', prExtraReps: 3 };
   // C2W2 D0 : 1 PR sur bench (deuxième PR)
   tag('C2W2D0').perturb = { prExo: 'bench_bb', prExtraReps: 2 };
   // C2W3 D2 : séance ratée (dette de volume)
@@ -336,7 +344,8 @@ function planFromTemplate(
   const plan = sc.cycle === 1 ? ctx.cycle1Plan : ctx.cycle2Plan;
   const day = plan.days[sc.dayIdx]!;
 
-  const items = day.exercises.map((pe) => {
+  const omit = sc.perturb?.omitExo;
+  const items = day.exercises.filter((pe) => pe.exercise_id !== omit).map((pe) => {
     const ex = ctx.catalog.get(pe.exercise_id);
     const e1rm = ctx.state.e1rm[pe.exercise_id] ?? 50;
 
@@ -387,10 +396,11 @@ function feedbackFromPlan(plan: SessionPlan, sc: Scripted): SessionFeedback {
       let load = sp.load_kg + (p.loadBias ?? 0);
       let rpe = TARGET_RPE + (p.rpeBias ?? 0);
 
-      // Application du PR ciblé : reps +N et RPE 10 sur l'exo concerné
+      // Record ciblé : reps +N à la même Réserve, donc vraiment mieux que la
+      // meilleure séance passée (`recordDates` : au moins 2 reps d'écart).
       if (p.prExo === item.exercise_id) {
-        reps = sp.reps + (p.prExtraReps ?? 2);
-        rpe = 9.5;
+        reps = sp.reps + (p.prExtraReps ?? 3);
+        rpe = TARGET_RPE;
       }
 
       reps = Math.max(1, reps);
@@ -415,8 +425,10 @@ function feedbackFromPlan(plan: SessionPlan, sc: Scripted): SessionFeedback {
   };
 }
 
-function snapshotE1rms(ctx: PlayerCtx, sc: Scripted): void {
+/** Un point de Plafond par exercice fait ce jour-là (comme dans l'app). */
+function snapshotE1rms(ctx: PlayerCtx, sc: Scripted, touched: ReadonlySet<string>): void {
   for (const [exId, val] of Object.entries(ctx.state.e1rm)) {
+    if (!touched.has(exId)) continue;
     ctx.e1rmSnapshots.push({
       id: ctx.nextSnapshotId++,
       date: sc.date,
@@ -496,7 +508,7 @@ function playSession(ctx: PlayerCtx, sc: Scripted): void {
     created_at: sc.date + 'T18:00:00.000Z',
   });
 
-  snapshotE1rms(ctx, sc);
+  snapshotE1rms(ctx, sc, touched);
 }
 
 // =============================================================================
@@ -639,16 +651,20 @@ function main(): void {
   // calendairement mercredi. On ajuste : la séance "du jour" pour la démo
   // est dayIdx 1 mais on la date au mardi (DEMO_TODAY) pour qu'elle
   // s'affiche bien "aujourd'hui" dans l'UI calendrier.
-  const currentSessionPlan = planFromTemplate(ctx, {
-    tag: 'C2W4D1-current',
-    cycle: 2,
-    weekInCycle: 4,
-    dayIdx: 1,
-    date: DEMO_TODAY,
-  });
+  // Alex est en mode Kotsh (`build_mode` 'auto') : la séance du jour n'a pas
+  // de nom, la date suffit.
+  const currentSessionPlan: SessionPlan = {
+    ...planFromTemplate(ctx, {
+      tag: 'C2W4D1-current',
+      cycle: 2,
+      weekInCycle: 4,
+      dayIdx: 1,
+      date: DEMO_TODAY,
+    }),
+    label: '',
+  };
 
-  // Conv #15 vague 3 — Alex a aussi 2 séances **prévues** plus tard dans la
-  // semaine (Upper B le jeudi, Lower B le samedi). Sans ça, la démo
+  // Alex a aussi 2 jours **notés** plus tard dans la semaine (jeudi, samedi). Sans ça, la démo
   // montrait uniquement les séances passées + celle du jour, l'utilisateur
   // ne voyait jamais une case "planned" (bleu) dans le calendrier.
   const PLANNED_OFFSETS: Array<{ dayIdx: 0 | 1 | 2 | 3; offset: number }> = [
@@ -657,13 +673,18 @@ function main(): void {
   ];
   for (const p of PLANNED_OFFSETS) {
     const date = addDays(DEMO_TODAY, p.offset);
-    const plan = planFromTemplate(ctx, {
-      tag: `C2W4D${p.dayIdx}-planned`,
-      cycle: 2,
-      weekInCycle: 4,
-      dayIdx: p.dayIdx,
-      date,
-    });
+    // Mode Kotsh : un jour noté, sans exercice ni nom (son contenu se calcule à l'ouverture).
+    const plan: SessionPlan = {
+      ...planFromTemplate(ctx, {
+        tag: `C2W4D${p.dayIdx}-planned`,
+        cycle: 2,
+        weekInCycle: 4,
+        dayIdx: p.dayIdx,
+        date,
+      }),
+      items: [],
+      label: '',
+    };
     ctx.sessions.push({
       id: ctx.nextSessionId++,
       seance_date: date,
@@ -680,7 +701,7 @@ function main(): void {
       id: 'alex',
       label: "Découvre Kotsh en pratique",
       summary:
-        "Alex est un utilisateur fictif. On parcourt son programme ensemble pour voir l'app en vrai : des séances passées, des Plafonds qui montent, un bilan de cycle. Tout ça, tu l'auras toi-même dans quelques semaines.",
+        "Alex est un utilisateur fictif. On parcourt ses séances ensemble pour voir l'app en vrai : des séances passées, des Plafonds qui montent, un bilan de cycle. Tout ça, tu l'auras toi-même dans quelques semaines.",
     },
     generated_at: DEMO_TODAY,
     // Dump 2.4, n° 14 — deux notes pour montrer la fonction pendant la visite.

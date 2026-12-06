@@ -11,6 +11,7 @@ import {
   FORCE_WINDOW_DAYS,
   FORCE_WINDOW_SESSIONS,
   lastForceSeries,
+  sessionsPerWeek,
   type ExerciseE1rmSeries,
   windowForceSeries,
   computeLastWorkedByMuscle,
@@ -35,7 +36,8 @@ const TABS: ReadonlyArray<{ readonly id: Tab; readonly label: string }> = [
 ];
 
 /**
- * Onglet d'arrivée réglable par `?tab=`. L'onglet vit dans un état
+ * Onglet d'arrivée réglable par `?tab=` ; `?exercice=` désigne en plus la
+ * courbe de Force à montrer (tuile « Dernier record » de l'accueil). L'onglet vit dans un état
  * local : sans ce paramètre, tout lien vers `/progres` retombait sur Volume —
  * y compris le « Retour aux cycles » d'un bilan archivé, qui ramenait donc
  * l'utilisateur ailleurs que d'où il venait.
@@ -98,8 +100,14 @@ export default function ProgresPage() {
         currentCycle === undefined ? 1 : weekOfCycle(todayKey, currentCycle.start_date),
       // Récence de travail par muscle, pour le tri des cartes Volume.
       lastWorked: computeLastWorkedByMuscle(history.feedbacks, musclesOf),
-      cycles: buildCycleHistory(history.cycles, (cycleIndex) =>
-        computeCycleForce(cycleIndex, history, catalog, userState.profile.bodyweight_kg),
+      cycles: buildCycleHistory(
+        history.cycles,
+        (cycleIndex) =>
+          computeCycleForce(cycleIndex, history, catalog, userState.profile.bodyweight_kg),
+        (cycleIndex) => {
+          const volume = volumeCycles.find((v) => v.cycleIndex === cycleIndex);
+          return volume === undefined ? 0 : sessionsPerWeek(volume, history.feedbacks);
+        },
       ),
       // La courbe Force lit désormais les SNAPSHOTS e1RM (= plafond du
       // bilan de séance), pas un recalcul Epley brut des feedbacks.
@@ -174,6 +182,7 @@ export default function ProgresPage() {
             cycleStarts={history.cycles}
             range={forceRange}
             onRangeChange={setForceRange}
+            focusExerciseId={search.get('exercice')}
           />
         )}
         {tab === 'cycles' && <CyclesView items={data.cycles} catalog={catalog} />}

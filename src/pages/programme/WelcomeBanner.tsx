@@ -73,7 +73,7 @@ export function WelcomeBanner({ feedbackCount }: WelcomeBannerProps) {
         Bienvenue
       </span>
       <h2 className="pr-8 font-display text-2xl leading-tight tracking-wide text-white">
-        Ton programme est prêt
+        Tout est prêt
       </h2>
       <p className="text-justify text-sm leading-relaxed text-anthracite-200 hyphens-auto">
         Pour lancer ta première séance, tape la case{' '}
@@ -83,10 +83,10 @@ export function WelcomeBanner({ feedbackCount }: WelcomeBannerProps) {
       <p className="text-justify rounded-lg border border-violet-700/40 bg-violet-900/20 px-3 py-2 text-[12px] leading-relaxed text-anthracite-100 hyphens-auto">
         <span className="font-medium text-violet-300">Comment ça marche&nbsp;: </span>
         Kotsh te suggère une charge et des reps à chaque série.{' '}
-        <span className="font-medium text-white">C'est un objectif, pas une obligation.</span>{' '}
-        Note ce que tu as vraiment fait&nbsp;: ton programme se règle alors tout
-        seul sur ton niveau réel — la bonne charge à chaque séance, sans avoir
-        à la deviner.
+        <span className="font-medium text-white">C'est une proposition, pas une obligation.</span>{' '}
+        Note ce que tu as vraiment fait&nbsp;: Kotsh se règle alors tout seul
+        sur ton niveau réel — la bonne charge à chaque séance, sans avoir à la
+        deviner.
       </p>
       <div className="mt-2 flex flex-col gap-1.5">
         <Button

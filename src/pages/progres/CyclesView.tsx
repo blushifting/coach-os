@@ -6,7 +6,7 @@ import { VOLUME_TEXT } from '@/components/VolumeBar';
 import { cn } from '@/lib/cn';
 import { forceTrend } from '@/engine/feedback';
 import { exerciseNameById } from '@/lib/catalog-filter';
-import { formatSigned } from '@/lib/format';
+import { formatPerWeek, formatSigned } from '@/lib/format';
 import { signTrend, TREND_TEXT } from '@/lib/trend-colors';
 import { useGymBrand } from '@/store/selectors';
 import {
@@ -74,14 +74,11 @@ function CycleCard({ item, catalog }: CycleCardProps) {
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        {/* « Volume total » (tonnage) remplacé par l'assiduité. Le
-            tonnage avait été jugé non fiable et retiré des deux bilans en E-3 ;
-            il ne survivait plus qu'ici. */}
         <Metric
           label="Assiduité"
-          value={`${Math.round(Math.min(1, item.adherencePct) * 100)} %`}
-          delta={item.deltaAdherencePts}
-          deltaSuffix={' pts'}
+          value={formatPerWeek(item.sessionsPerWeek)}
+          delta={item.deltaSessionsPerWeek}
+          deltaSuffix=""
         />
         <Metric
           label="Meilleure progression"

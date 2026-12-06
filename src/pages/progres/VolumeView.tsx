@@ -285,7 +285,7 @@ interface WeekNavigatorProps {
   readonly canNext: boolean;
   readonly onPrev: () => void;
   readonly onNext: () => void;
-  readonly onPick: (week: number | 'moyenne') => void;
+  readonly onPick: (week: number) => void;
 }
 
 function WeekNavigator({
@@ -363,17 +363,6 @@ function WeekNavigator({
               )}
             />
           ))}
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={() => onPick('moyenne')}
-          className={cn(
-            'ml-1 text-[10px] leading-none',
-            position.week === 'moyenne' ? 'text-anthracite-100' : 'text-anthracite-400',
-          )}
-        >
-          moyenne
-        </button>
       </div>
     </div>
   );

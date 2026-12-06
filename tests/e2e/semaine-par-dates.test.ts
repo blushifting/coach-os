@@ -9,22 +9,22 @@
 import { describe, it, expect } from 'vitest';
 import {
   bootstrap,
-  generateInitialCyclePlan,
   noteDay,
   refreshHistory,
   startUser,
+  setCurrentCyclePlan,
 } from '@/hooks/useEngine';
 import { getDb } from '@/db';
 import { txSaveSessionPlan } from '@/db/transactions';
 import { useCoachOsStore } from '@/store';
 import { addDays, dateKey } from '@/lib/dashboard';
-import { makeTestMuscleGoals, makeTestProfile } from '@/test-utils/fixtures';
+import { makeTestMuscleGoals, makeTestPlan, makeTestProfile } from '@/test-utils/fixtures';
 
 /** Démarre un utilisateur dont le cycle a commencé il y a `daysAgo` jours. */
 async function userWithCycleStartedDaysAgo(daysAgo: number): Promise<string> {
   await bootstrap();
   await startUser({ profile: makeTestProfile(), muscleGoals: makeTestMuscleGoals() });
-  await generateInitialCyclePlan();
+  await setCurrentCyclePlan(makeTestPlan());
   const start = dateKey(addDays(new Date(), -daysAgo));
   const state = useCoachOsStore.getState().userState!;
   await getDb().cycles.update(state.cycle_index, { start_date: start });

@@ -7,10 +7,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   bootstrap,
-  generateInitialCyclePlan,
   loadPlannedSessionForRunner,
   refreshHistory,
   startUser,
+  setCurrentCyclePlan,
 } from '@/hooks/useEngine';
 import { getDb } from '@/db';
 import type { SessionFeedback, SessionPlan, UserState } from '@/engine/models';
@@ -18,7 +18,7 @@ import { generateSession, refreshSessionTargets } from '@/engine/engine';
 import { txSaveSessionPlan } from '@/db/transactions';
 import { useCoachOsStore } from '@/store';
 import { addDays, dateKey } from '@/lib/dashboard';
-import { makeTestMuscleGoals, makeTestProfile } from '@/test-utils/fixtures';
+import { makeTestMuscleGoals, makeTestPlan, makeTestProfile } from '@/test-utils/fixtures';
 
 /** Une séance faite hier, où chaque exercice de `plan` a donné 9 puis 8 reps à 40 kg. */
 function doneYesterday(plan: SessionPlan): SessionFeedback {
@@ -49,7 +49,7 @@ describe('e2e — cibles calculées à l’ouverture', () => {
   it('une séance faite après la programmation est prise en compte, exercices et séries gardés', async () => {
     await bootstrap();
     await startUser({ profile: makeTestProfile(), muscleGoals: makeTestMuscleGoals() });
-    await generateInitialCyclePlan();
+    await setCurrentCyclePlan(makeTestPlan());
     // Séance programmée d'avance par une ancienne version (mode programme).
     const before = useCoachOsStore.getState().userState!;
     const planned = generateSession(
