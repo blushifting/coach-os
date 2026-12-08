@@ -1,23 +1,23 @@
 /**
- * Picto catégorie d'équipement.
+ * Pictogramme du matériel d'un exercice (bloc V, piste « B », formes pleines).
  *
- * 5 catégories rendues distinctes au coup d'œil sur la fiche exo :
- *   - Barre (BARBELL)              — barre olympique avec disques
- *   - Haltères (DUMBBELL)          — haltère courte
- *   - Machine (MACHINE_STACK)      — stack de plaques carré
- *   - Poulie (CABLE)               — poulie + câble descendant
- *   - Poids du corps (BW / lesté / assisté) — silhouette stylisée
+ * Formes pleines plutôt qu'un trait : c'est ce qui reste lisible à 14-25 px,
+ * téléphone posé sur le banc. Cinq dessins :
+ *   - Barre : barre longue, deux disques de chaque côté ;
+ *   - Haltères : haltère courte, inclinée (la distingue de la barre) ;
+ *   - Machine : pile de plaques sous sa tige, goupille de sélection ;
+ *   - Poulie : roue, câble et poignée triangulaire ;
+ *   - Poids du corps (et lesté, assisté) : bonhomme en traction sous sa barre.
  *
- * DA : sang sur fond anthracite, pas d'autre couleur. Le picto est le
- * différenciateur principal ; le texte du chip reste lisible derrière
- * pour l'accessibilité (couleur jamais seule).
+ * Lesté et assisté partagent le dessin du poids du corps : `ChargeBadge` les
+ * distingue par une marque en coin.
  */
 
 import { ChargeType } from '@/engine/models';
 
 interface ChargeIconProps {
   readonly charge: ChargeType;
-  /** Taille en pixels. Default = 14 (inline dans un chip). */
+  /** Taille en pixels. */
   readonly size?: number;
   readonly className?: string;
 }
@@ -27,76 +27,71 @@ export function ChargeIcon({ charge, size = 14, className }: ChargeIconProps) {
     width: size,
     height: size,
     viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.8,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
+    fill: 'currentColor',
     className,
     'aria-hidden': true,
   };
 
   switch (charge) {
     case ChargeType.BARBELL:
-      // Barre olympique : long bar horizontal + 2 disques de chaque côté
       return (
         <svg {...baseProps}>
-          {/* disques gauche (gros + petit) */}
-          <line x1="2.5" y1="7" x2="2.5" y2="17" />
-          <line x1="5" y1="5" x2="5" y2="19" />
-          {/* barre */}
-          <line x1="6.5" y1="12" x2="17.5" y2="12" />
-          {/* disques droite */}
-          <line x1="19" y1="5" x2="19" y2="19" />
-          <line x1="21.5" y1="7" x2="21.5" y2="17" />
+          <rect x="1" y="11" width="22" height="2" rx="1" />
+          <rect x="3" y="4.5" width="3.2" height="15" rx="1.1" />
+          <rect x="6.7" y="7" width="2.2" height="10" rx="0.8" />
+          <rect x="15.1" y="7" width="2.2" height="10" rx="0.8" />
+          <rect x="17.8" y="4.5" width="3.2" height="15" rx="1.1" />
         </svg>
       );
 
     case ChargeType.DUMBBELL:
-      // Haltère courte : barre courte + 2 disques compacts
       return (
         <svg {...baseProps}>
-          <line x1="4" y1="7" x2="4" y2="17" />
-          <line x1="6.5" y1="5" x2="6.5" y2="19" />
-          <line x1="8" y1="12" x2="16" y2="12" />
-          <line x1="17.5" y1="5" x2="17.5" y2="19" />
-          <line x1="20" y1="7" x2="20" y2="17" />
+          <g transform="rotate(-35 12 12)">
+            <rect x="6" y="10.9" width="12" height="2.2" rx="1.1" />
+            <rect x="2.5" y="6.5" width="5" height="11" rx="1.8" />
+            <rect x="16.5" y="6.5" width="5" height="11" rx="1.8" />
+          </g>
         </svg>
       );
 
     case ChargeType.MACHINE_STACK:
-      // Stack de plaques : carré + lignes horizontales (4 plaques)
       return (
         <svg {...baseProps}>
-          <rect x="4" y="4" width="16" height="16" rx="1.5" />
-          <line x1="6.5" y1="8" x2="17.5" y2="8" />
-          <line x1="6.5" y1="11.5" x2="17.5" y2="11.5" />
-          <line x1="6.5" y1="15" x2="17.5" y2="15" />
+          <rect x="5" y="2" width="14" height="2.4" rx="1.2" />
+          <rect x="11.1" y="4" width="1.8" height="4" />
+          <rect x="6" y="8" width="12" height="3.4" rx="0.9" />
+          <rect x="6" y="12.3" width="12" height="3.4" rx="0.9" />
+          <rect x="6" y="16.6" width="12" height="3.4" rx="0.9" />
+          <rect x="17" y="13.4" width="4" height="1.2" rx="0.6" />
+          <circle cx="21" cy="14" r="1.4" />
         </svg>
       );
 
     case ChargeType.CABLE:
-      // Poulie : cercle en haut + câble qui descend + barre/poignée en bas
       return (
         <svg {...baseProps}>
-          <circle cx="12" cy="6" r="2.5" />
-          <line x1="12" y1="8.5" x2="12" y2="17" />
-          <line x1="8.5" y1="17" x2="15.5" y2="17" />
-          <line x1="14.5" y1="6" x2="20" y2="6" />
+          <path
+            fillRule="evenodd"
+            d="M12 2.2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 2.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"
+          />
+          <rect x="11.3" y="9.5" width="1.4" height="6.5" />
+          <path fillRule="evenodd" d="M12 15.2 17 21.5H7Zm0 3.1-1.9 2h3.8Z" />
         </svg>
       );
 
     case ChargeType.BODYWEIGHT:
     case ChargeType.BODYWEIGHT_LOADED:
     case ChargeType.BODYWEIGHT_ASSISTED:
-      // Silhouette stylisée : tête + tronc + bras + jambes
       return (
         <svg {...baseProps}>
-          <circle cx="12" cy="5.5" r="2" />
-          <line x1="12" y1="7.5" x2="12" y2="15" />
-          <line x1="6.5" y1="11" x2="17.5" y2="11" />
-          <line x1="12" y1="15" x2="8" y2="20.5" />
-          <line x1="12" y1="15" x2="16" y2="20.5" />
+          <rect x="2" y="1.6" width="20" height="2.2" rx="1.1" />
+          <circle cx="12" cy="8" r="2.1" />
+          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+            <path strokeWidth="2.2" d="M6 3 10.2 11M18 3l-4.2 8" />
+            <path strokeWidth="3.4" d="M12 11v5" />
+            <path strokeWidth="2.4" d="M12 16l-1.8 5.8M12 16l1.8 5.8" />
+          </g>
         </svg>
       );
 
