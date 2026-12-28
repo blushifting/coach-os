@@ -1,6 +1,6 @@
 import { hasFinishedOnboarding } from '@/lib/session-proposal';
-import { useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/Card';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand, useToday } from '@/store/selectors';
@@ -118,6 +118,17 @@ export default function ProgrammePage() {
       ),
     };
   }, [userState, catalog, brand, history, today]);
+
+  // Une séance d'un autre jour vient d'être enregistrée : la feuille de ce jour
+  // s'ouvre. L'état de navigation ne sert qu'une fois.
+  const location = useLocation();
+  const dayToOpen = (location.state as { openDay?: string } | null)?.openDay;
+  const matrix = dashboard?.matrix ?? null;
+  useEffect(() => {
+    if (dayToOpen === undefined || matrix === null) return;
+    setOpenDay(matrix.weeks.flat().find((d) => d.date === dayToOpen) ?? null);
+    navigate('.', { replace: true, state: null });
+  }, [dayToOpen, matrix, navigate]);
 
   if (userState === null) {
     return <Navigate to="/welcome" replace />;

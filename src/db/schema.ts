@@ -23,6 +23,7 @@ import type {
   SessionFeedback,
   SessionPlan,
 } from '@/engine/models';
+import type { SetEntry } from '@/lib/session-runner';
 
 // =============================================================================
 // Forme sérialisable de UserState
@@ -103,6 +104,21 @@ export interface UserStateRow {
 
 export type SessionStatus = 'planned' | 'completed' | 'skipped';
 
+/**
+ * Séance en cours, telle qu'elle est à l'écran : réécrite en entier à chaque
+ * changement, effacée quand la séance est terminée. Chaque ligne porte son
+ * exercice, pour se recaler sur le plan même si l'app s'arrête entre deux
+ * écritures. Absent des bases et des exports antérieurs, ignoré par eux.
+ */
+export interface SessionDraft {
+  readonly exercises: ReadonlyArray<{
+    readonly exercise_id: string;
+    readonly sets: ReadonlyArray<SetEntry>;
+  }>;
+  /** Cartes repliées ou dépliées à la main, par exercice. */
+  readonly collapsed: Readonly<Record<string, boolean>>;
+}
+
 export interface SessionRow {
   id?: number;
   seance_date: string;
@@ -110,6 +126,8 @@ export interface SessionRow {
   cycle_index: number;
   plan: SessionPlan;
   status: SessionStatus;
+  /** Séance ouverte et pas encore terminée. */
+  in_progress?: SessionDraft;
   created_at: string;
 }
 

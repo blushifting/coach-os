@@ -132,8 +132,9 @@ export function SessionRunner({
   // `exercise_id` et vit dans le store (`currentSessionCollapsed`) pour survivre
   // à la navigation : `true` = replié, `false` = ouvert, absent = par défaut.
   const collapsedOverrides = useCoachOsStore((s) => s.currentSessionCollapsed);
-  const setCurrentSessionCollapsed = useCoachOsStore(
-    (s) => s.setCurrentSessionCollapsed,
+  const setCurrentSessionCollapsed = useCallback(
+    (next: Record<string, boolean>) => void engine.updateSessionCollapsed(next),
+    [engine],
   );
   const sessionId = useCoachOsStore.getState().currentSessionId;
   const done = countDoneSets(entries);

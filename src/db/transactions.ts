@@ -8,7 +8,7 @@
  */
 
 import type { CycleReview, SessionFeedback, SessionPlan, UserState } from '@/engine/models';
-import { getDb, type E1rmSnapshotRow } from './schema';
+import { getDb, type E1rmSnapshotRow, type SessionDraft } from './schema';
 import { serializeUserState } from './serialize';
 
 const SINGLETON_ID = 1 as const;
@@ -93,10 +93,13 @@ export async function txUpdateSessionPlan(
   sessionId: number,
   plan: SessionPlan,
   state: UserState,
+  /** Séance en cours, écrite avec son plan. Omise : inchangée ; `null` : effacée. */
+  draft?: SessionDraft | null,
 ): Promise<void> {
   const db = getDb();
   await db.transaction('rw', [db.userState, db.sessions], async () => {
     await db.sessions.update(sessionId, {
+      ...(draft === undefined ? {} : { in_progress: draft ?? undefined }),
       plan,
       seance_date: plan.seance_date,
       week_in_cycle: plan.week_in_cycle,
@@ -104,6 +107,14 @@ export async function txUpdateSessionPlan(
     });
     await putUserStateInTx(state);
   });
+}
+
+// =============================================================================
+// Séance en cours : l'état de l'écran, à chaque changement.
+// =============================================================================
+
+export async function txSaveSessionDraft(sessionId: number, draft: SessionDraft): Promise<void> {
+  await getDb().sessions.update(sessionId, { in_progress: draft });
 }
 
 // =============================================================================
@@ -130,7 +141,7 @@ export async function txSkipSession(sessionId: number): Promise<void> {
   await db.transaction('rw', [db.sessions], async () => {
     const row = await db.sessions.get(sessionId);
     if (row === undefined) return;
-    await db.sessions.put({ ...row, status: 'skipped' });
+    await db.sessions.put({ ...row, status: 'skipped', in_progress: undefined });
   });
 }
 
@@ -184,7 +195,7 @@ export async function txCommitSessionFeedback(args: CommitSessionFeedbackArgs): 
         }
       }
       if (sessionId !== null) {
-        await db.sessions.update(sessionId, { status: 'completed' });
+        await db.sessions.update(sessionId, { status: 'completed', in_progress: undefined });
       }
       const touchedExIds = new Set(feedback.sets.map((s) => s.exercise_id));
       const snapshots = [...touchedExIds]

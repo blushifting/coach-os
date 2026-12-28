@@ -33,7 +33,14 @@ import {
   proposeToday,
   type ProposalSources,
 } from '@/lib/session-proposal';
-import { appendSetToItem } from '@/lib/session-runner';
+import {
+  appendSetToItem,
+  buildSessionFeedback,
+  countDoneSets,
+  entriesFromDraft,
+  toSessionDraft,
+  type SessionEntries,
+} from '@/lib/session-runner';
 import { dateKey } from '@/lib/dashboard';
 import {
   alignWeeksOnDates,
@@ -59,7 +66,7 @@ import {
   deleteOverride as dbDeleteOverride,
   upsertOverride as dbUpsertOverride,
 } from '@/db/repositories/equipmentOverrides.repo';
-import { getDb, resetDbInstance } from '@/db';
+import { getDb, resetDbInstance, type SessionDraft, type SessionRow } from '@/db';
 import { loadUserState } from '@/db/repositories/userState.repo';
 import {
   txCancelSession,
@@ -71,6 +78,7 @@ import {
   txEndOfCycle,
   txEndOfWeek,
   txInitUser,
+  txSaveSessionDraft,
   txSaveSessionPlan,
   txSaveUserStateOnly,
   txUpdateSessionPlan,
@@ -234,8 +242,10 @@ export async function bootstrap(): Promise<void> {
     customExerciseIds: customIds,
     userState: alignStateOnDates(userState, history.cycles),
     history,
-    bootstrapped: true,
   });
+  // Avant le premier écran : une séance rechargée en plein milieu reste ouverte.
+  resumeTodaySession();
+  useCoachOsStore.setState({ bootstrapped: true });
   await tickWeekIfNeeded();
 }
 
@@ -493,7 +503,7 @@ export async function openTodaySession(
   const todays = store.history.sessions.filter(
     (r) => r.status === 'planned' && r.seance_date === today && r.id !== undefined,
   );
-  const kept = todays.find((r) => keepsContent(r.plan, kotsh));
+  const kept = todays.find((r) => r.in_progress !== undefined || keepsContent(r.plan, kotsh));
   if (kept !== undefined) return loadPlannedSessionForRunner(kept.id!);
 
   const proposal = proposeToday(src, today);
@@ -526,10 +536,108 @@ export async function openTodaySession(
   return { plan, sessionId };
 }
 
+// =============================================================================
+// Séance en cours : enregistrée à chaque changement
+// =============================================================================
+
+/**
+ * Écrit en base l'état de la séance en cours. Tout l'état, pas l'événement : une
+ * série décochée, corrigée puis recochée est suivie sans cas particulier. Les
+ * écritures se font dans l'ordre des appels (transactions Dexie).
+ */
+async function saveCurrentDraft(): Promise<void> {
+  const s = useCoachOsStore.getState();
+  if (s.demoMode || s.currentSessionId === null) return;
+  if (s.currentSessionPlan === null || s.currentSessionEntries === null) return;
+  await txSaveSessionDraft(
+    s.currentSessionId,
+    toSessionDraft(s.currentSessionPlan, s.currentSessionEntries, s.currentSessionCollapsed),
+  );
+}
+
+/** Coche, saisie, Réserve : l'écran change tout de suite, la base suit. */
+export async function updateSessionEntries(entries: SessionEntries): Promise<void> {
+  useCoachOsStore.getState().setCurrentSessionEntries(entries);
+  await saveCurrentDraft();
+}
+
+/** Carte d'exercice repliée ou dépliée. */
+export async function updateSessionCollapsed(collapsed: Record<string, boolean>): Promise<void> {
+  useCoachOsStore.getState().setCurrentSessionCollapsed(collapsed);
+  await saveCurrentDraft();
+}
+
+/** L'enregistrement qui accompagne un plan modifié ; `null` = saisies à reconstruire. */
+function draftFor(plan: SessionPlan, entries: SessionEntries | null): SessionDraft | null {
+  if (entries === null) return null;
+  return toSessionDraft(plan, entries, useCoachOsStore.getState().currentSessionCollapsed);
+}
+
+/** Remet en mémoire une séance commencée, exactement comme elle a été laissée. */
+function resumeSession(row: SessionRow, draft: SessionDraft): SessionPlan {
+  const plan: SessionPlan = { ...row.plan, week_in_cycle: weekForDate(row.seance_date) };
+  useCoachOsStore.setState({
+    currentSessionPlan: plan,
+    currentSessionId: row.id!,
+    currentSessionEntries: entriesFromDraft(plan, draft),
+    currentSessionCollapsed: { ...draft.collapsed },
+  });
+  return plan;
+}
+
+/**
+ * Au démarrage : la séance d'aujourd'hui, si elle est commencée, revient en
+ * mémoire. L'app se retrouve comme avant sa fermeture (ou sa mise à jour).
+ */
+function resumeTodaySession(): void {
+  const today = dateKey(new Date());
+  const row = useCoachOsStore
+    .getState()
+    .history.sessions.find(
+      (r) => r.status === 'planned' && r.seance_date === today && r.in_progress !== undefined,
+    );
+  if (row?.id !== undefined) resumeSession(row, row.in_progress!);
+}
+
+/** Une séance commencée un autre jour et jamais terminée. */
+export interface UnfinishedSession {
+  readonly sessionId: number;
+  readonly seanceDate: string;
+  readonly doneSets: number;
+}
+
+/**
+ * La plus ancienne séance d'un jour passé restée en cours, avec au moins une
+ * série cochée. Lue en base : l'app a pu rester ouverte depuis la veille. Sans
+ * série cochée, il n'y a rien à sauver ni à demander.
+ */
+export async function findUnfinishedSession(today: string): Promise<UnfinishedSession | null> {
+  if (useCoachOsStore.getState().demoMode) return null;
+  const rows = await getDb().sessions.where('seance_date').below(today).sortBy('seance_date');
+  for (const row of rows) {
+    if (row.status !== 'planned' || row.in_progress === undefined) continue;
+    const doneSets = countDoneSets(entriesFromDraft(row.plan, row.in_progress));
+    if (doneSets > 0) return { sessionId: row.id!, seanceDate: row.seance_date, doneSets };
+  }
+  return null;
+}
+
+/** Termine à sa date une séance restée en cours, avec ses séries cochées. */
+export async function finishUnfinishedSession(sessionId: number): Promise<void> {
+  const row = await getDb().sessions.get(sessionId);
+  if (row?.in_progress === undefined) throw new Error(`Séance ${sessionId} pas en cours.`);
+  const plan = resumeSession(row, row.in_progress);
+  const feedback = buildSessionFeedback(plan, entriesFromDraft(plan, row.in_progress));
+  if (feedback === null) throw new Error('Aucune série cochée à enregistrer.');
+  await recordFeedbackAndCommit(feedback);
+  // Première séance du cycle : c'est elle qui fixe son début, donc la semaine courante.
+  await tickWeekIfNeeded();
+}
+
 /**
  * Charge une séance déjà planifiée (`status='planned'`) dans le runner. Refuse
- * si `seance_date` ≠ date du jour : on ne peut **pas** avancer dans une séance
- * un autre jour que celui pour lequel elle est prévue.
+ * si `seance_date` ≠ date du jour, sauf pour une séance déjà commencée : elle se
+ * reprend telle quelle, même après minuit.
  *
  * Les charges et les reps se calculent ici, pas quand la séance est programmée :
  * elles partent de la dernière fois où chaque exercice a été fait. Une séance déjà
@@ -541,16 +649,20 @@ export async function openTodaySession(
 export async function loadPlannedSessionForRunner(
   sessionId: number,
 ): Promise<{ plan: SessionPlan; sessionId: number }> {
-  const today = new Date();
-  const todayKey =
-    today.getFullYear() +
-    '-' +
-    String(today.getMonth() + 1).padStart(2, '0') +
-    '-' +
-    String(today.getDate()).padStart(2, '0');
+  // Si on rouvre la session déjà en cours, ne pas
+  // ré-écrire le plan (sinon la ref change et SeancePage re-init les entries
+  // via son useEffect, perdant les coches en cours).
+  const store = useCoachOsStore.getState();
+  if (store.currentSessionId === sessionId && store.currentSessionPlan !== null) {
+    return { plan: store.currentSessionPlan, sessionId };
+  }
+  const todayKey = dateKey(new Date());
   const row = await getDb().sessions.get(sessionId);
   if (row === undefined) {
     throw new Error(`Séance ${sessionId} introuvable.`);
+  }
+  if (row.status === 'planned' && row.in_progress !== undefined) {
+    return { plan: resumeSession(row, row.in_progress), sessionId };
   }
   if (row.seance_date !== todayKey) {
     throw new Error(
@@ -562,13 +674,6 @@ export async function loadPlannedSessionForRunner(
   // semaine du jour où elle a été programmée ; le feedback en hérite. On la
   // recale sur sa date avant de la jouer.
   const week = weekForDate(row.seance_date);
-  // Si on rouvre la session déjà en cours, ne pas
-  // ré-écrire le plan (sinon la ref change et SeancePage re-init les entries
-  // via son useEffect, perdant les coches en cours).
-  const store = useCoachOsStore.getState();
-  if (store.currentSessionId === sessionId && store.currentSessionPlan !== null) {
-    return { plan: store.currentSessionPlan, sessionId };
-  }
   const catalog = requireCatalog();
   const next = requireUserState();
   const plan = engine.refreshSessionTargets(
@@ -580,6 +685,8 @@ export async function loadPlannedSessionForRunner(
   useCoachOsStore.setState({
     currentSessionPlan: plan,
     currentSessionId: sessionId,
+    currentSessionEntries: null,
+    currentSessionCollapsed: {},
   });
   return { plan, sessionId };
 }
@@ -709,7 +816,7 @@ export async function addExerciseToCurrentSession(
   }));
   const newEntries =
     entries === null ? null : [...entries, newRow];
-  await txUpdateSessionPlan(sessionId, newPlan, next);
+  await txUpdateSessionPlan(sessionId, newPlan, next, draftFor(newPlan, newEntries));
   useCoachOsStore.setState({
     userState: next,
     currentSessionPlan: newPlan,
@@ -741,7 +848,7 @@ export async function removeExerciseFromCurrentSession(
   const newPlan: SessionPlan = { ...plan, items: newItems };
   const newEntries =
     entries === null ? null : entries.filter((_, i) => i !== itemIndex);
-  await txUpdateSessionPlan(sessionId, newPlan, next);
+  await txUpdateSessionPlan(sessionId, newPlan, next, draftFor(newPlan, newEntries));
   useCoachOsStore.setState({
     currentSessionPlan: newPlan,
     currentSessionEntries: newEntries,
@@ -775,7 +882,7 @@ export async function addSetToCurrentSessionItem(
     exercise: exId !== undefined && catalog.has(exId) ? catalog.get(exId) : null,
   });
   if (result === null) return;
-  await txUpdateSessionPlan(sessionId, result.plan, next);
+  await txUpdateSessionPlan(sessionId, result.plan, next, draftFor(result.plan, result.entries));
   useCoachOsStore.setState({
     currentSessionPlan: result.plan,
     currentSessionEntries: result.entries,
@@ -812,7 +919,7 @@ export async function setCurrentSessionItems(
     weekInCycle: plan.week_in_cycle,
   });
   const newPlan: SessionPlan = { ...plan, items };
-  await txUpdateSessionPlan(sessionId, newPlan, next);
+  await txUpdateSessionPlan(sessionId, newPlan, next, null);
   useCoachOsStore.setState({
     currentSessionPlan: newPlan,
     currentSessionEntries: null,
@@ -998,8 +1105,6 @@ export async function setManualE1rm(args: SetManualE1rmArgs): Promise<UserState>
         : it,
     );
     const newPlan: SessionPlan = { ...plan, items: newItems };
-    await txUpdateSessionPlan(sessionId, newPlan, next);
-
     const entries = store.currentSessionEntries;
     const newEntries =
       entries === null
@@ -1015,6 +1120,7 @@ export async function setManualE1rm(args: SetManualE1rmArgs): Promise<UserState>
               return { ...s, load_kg: planSet.load_kg, reps: nextReps };
             });
           });
+    await txUpdateSessionPlan(sessionId, newPlan, next, draftFor(newPlan, newEntries));
     useCoachOsStore.setState({
       userState: next,
       currentSessionPlan: newPlan,
@@ -1393,6 +1499,14 @@ export interface EngineApi {
   resetE1rm: typeof resetE1rm;
   /** « Nouvelle séance » : la séance du jour, proposée ou reprise. */
   openTodaySession: typeof openTodaySession;
+  /** Ouvre une séance prévue, ou reprend une séance commencée. */
+  loadPlannedSessionForRunner: typeof loadPlannedSessionForRunner;
+  /** Séance en cours : saisies et cartes, enregistrées à chaque changement. */
+  updateSessionEntries: typeof updateSessionEntries;
+  updateSessionCollapsed: typeof updateSessionCollapsed;
+  /** Séance d'un autre jour restée en cours : la trouver, la terminer à sa date. */
+  findUnfinishedSession: typeof findUnfinishedSession;
+  finishUnfinishedSession: typeof finishUnfinishedSession;
   /** Note un jour au calendrier (séance prévue, sans exercice). */
   noteDay: typeof noteDay;
   replaceSessionExercise: typeof replaceSessionExercise;
@@ -1441,6 +1555,11 @@ export function useEngine(): EngineApi {
       setManualE1rm,
       resetE1rm,
       openTodaySession,
+      loadPlannedSessionForRunner,
+      updateSessionEntries,
+      updateSessionCollapsed,
+      findUnfinishedSession,
+      finishUnfinishedSession,
       noteDay,
       replaceSessionExercise,
       cancelPlannedSession,

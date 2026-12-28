@@ -44,7 +44,7 @@ import {
   weeklyMark,
   type CoverageStatus,
 } from '@/lib/progress';
-import type { FeedbackRow } from '@/db/schema';
+import type { FeedbackRow, SessionDraft } from '@/db/schema';
 
 // =============================================================================
 // Formats d'affichage UI
@@ -532,6 +532,42 @@ export function isExerciseCollapsed(
   if (override !== undefined) return override;
   const doneCount = sets.filter((s) => s.done).length;
   return doneCount === 0 || doneCount === sets.length;
+}
+
+// =============================================================================
+// Séance en cours, enregistrée en base (`SessionRow.in_progress`)
+// =============================================================================
+
+/** L'état à enregistrer : tout ce qui est à l'écran. */
+export function toSessionDraft(
+  plan: SessionPlan,
+  entries: SessionEntries,
+  collapsed: Readonly<Record<string, boolean>>,
+): SessionDraft {
+  return {
+    exercises: plan.items.map((item, i) => ({
+      exercise_id: item.exercise_id,
+      sets: entries[i] ?? [],
+    })),
+    collapsed,
+  };
+}
+
+/**
+ * Les saisies d'une séance reprise, à la forme de son plan. Chaque exercice
+ * retrouve ses séries par son identifiant ; une série que l'enregistrement n'a
+ * pas (app arrêtée pendant un ajout) prend la cible du plan, non cochée.
+ */
+export function entriesFromDraft(plan: SessionPlan, draft: SessionDraft): SessionEntries {
+  const left = [...draft.exercises];
+  return plan.items.map((item) => {
+    const at = left.findIndex((e) => e.exercise_id === item.exercise_id);
+    const saved = at < 0 ? [] : left.splice(at, 1)[0]!.sets;
+    return item.sets.map(
+      (s, j) =>
+        saved[j] ?? { reps: s.reps, load_kg: s.load_kg, rpe: DEFAULT_RPE, done: false },
+    );
+  });
 }
 
 /** Nombre de séries marquées "done", tous exos confondus. */

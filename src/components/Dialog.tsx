@@ -25,6 +25,8 @@ interface DialogProps {
   readonly extraAction?: DialogExtraAction;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  /** Toucher à côté ou Échap. Défaut : comme `onCancel`. */
+  readonly onDismiss?: () => void;
 }
 
 export function Dialog({
@@ -37,15 +39,16 @@ export function Dialog({
   extraAction,
   onConfirm,
   onCancel,
+  onDismiss = onCancel,
 }: DialogProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
+      if (e.key === 'Escape') onDismiss();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onCancel]);
+  }, [open, onDismiss]);
 
   if (!open) return null;
 
@@ -55,7 +58,7 @@ export function Dialog({
       aria-modal="true"
       aria-label={title}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm"
-      onClick={onCancel}
+      onClick={onDismiss}
     >
       <div
         className="w-full max-w-sm rounded-2xl border border-anthracite-700 bg-anthracite-900 p-6"

@@ -2,6 +2,7 @@ import { hasFinishedOnboarding } from '@/lib/session-proposal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useEngine } from '@/hooks/useEngine';
+import { useWakeLock } from '@/hooks/useWakeLock';
 import { useCoachOsStore } from '@/store';
 import { useToday } from '@/store/selectors';
 import { type SessionPlan } from '@/engine/models';
@@ -34,7 +35,9 @@ import { SessionSummary } from './SessionSummary';
  *  - Header "← Accueil" pour pouvoir naviguer vers d'autres onglets sans
  *    terminer la séance — les coches survivent au démontage (cf. ci-dessous).
  *  - `entries` sortis du `useState` local et stockés dans le store global
- *    (`currentSessionEntries`) : revenir sur la route retrouve l'état exact.
+ *    (`currentSessionEntries`) : revenir sur la route retrouve l'état exact. Le
+ *    store est lui-même enregistré à chaque changement, et relu au démarrage.
+ *  - L'écran du téléphone reste allumé pendant la séance.
  */
 export default function SeancePage() {
   const engine = useEngine();
@@ -44,7 +47,11 @@ export default function SeancePage() {
   const currentSessionPlan = useCoachOsStore((s) => s.currentSessionPlan);
   const currentSessionId = useCoachOsStore((s) => s.currentSessionId);
   const storedEntries = useCoachOsStore((s) => s.currentSessionEntries);
-  const setStoredEntries = useCoachOsStore((s) => s.setCurrentSessionEntries);
+  // Chaque changement est aussi enregistré en base : fermer l'app ne perd rien.
+  const setStoredEntries = useCallback(
+    (next: SessionEntries) => void engine.updateSessionEntries(next),
+    [engine],
+  );
   const feedbacks = useCoachOsStore((s) => s.history.feedbacks);
   const snapshots = useCoachOsStore((s) => s.history.e1rmSnapshots);
   const today = useToday();
@@ -57,6 +64,8 @@ export default function SeancePage() {
     data: SessionSummaryData;
     rangeSuggestions?: readonly RepRangeSuggestion[];
   } | null>(null);
+
+  useWakeLock(currentSessionPlan !== null && summary === null);
 
   // Source de vérité : store. Si le store n'a pas encore d'entries (1er render
   // après démarrage de séance), on init et on persiste immédiatement.

@@ -131,6 +131,27 @@ const userStateSchema = z
 
 const sessionStatusSchema = z.enum(['planned', 'completed', 'skipped']);
 
+// Séance en cours : absente des exports antérieurs. Illisible, elle est laissée
+// de côté plutôt que de bloquer tout l'import.
+const sessionDraftSchema = z.object({
+  exercises: z.array(
+    z.object({
+      exercise_id: z.string(),
+      sets: z.array(
+        z.object({
+          reps: z.number().nullable(),
+          load_kg: z.number().nullable(),
+          rpe: z.number().nullable(),
+          done: z.boolean(),
+          loadAuto: z.boolean().optional(),
+          repsAuto: z.boolean().optional(),
+        }),
+      ),
+    }),
+  ),
+  collapsed: z.record(z.string(), z.boolean()),
+});
+
 const sessionRowSchema = z.object({
   id: z.number().int().optional(),
   seance_date: z.string(),
@@ -138,6 +159,7 @@ const sessionRowSchema = z.object({
   cycle_index: z.number().int(),
   plan: z.object({}).passthrough(),
   status: sessionStatusSchema,
+  in_progress: sessionDraftSchema.optional().catch(undefined),
   created_at: z.string(),
 });
 

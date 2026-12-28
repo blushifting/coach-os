@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { UnfinishedSessionDialog } from '@/components/UnfinishedSessionDialog';
 import { Header } from './Header';
 import { TabBar, tabIndexOf } from './TabBar';
 
@@ -46,6 +47,7 @@ export function TabbedLayout() {
         </div>
       </main>
       <TabBar />
+      <UnfinishedSessionDialog />
     </>
   );
 }
