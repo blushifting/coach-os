@@ -9,6 +9,22 @@ export function formatDecimal(v: number): string {
   return rounded.toFixed(1).replace('.', ',').replace('-', '−');
 }
 
+/** Au plus deux décimales, sans zéro inutile : « 83,5 », « 60 », « 1,25 ». */
+export function formatNumber(v: number): string {
+  const rounded = Math.round(v * 100) / 100 || 0;
+  return String(rounded).replace('.', ',').replace('-', '−');
+}
+
+/** Écart entre deux valeurs **telles qu'affichées** : « 12,8 → 12,4 » donne « −0,4 ». */
+export function displayedDelta(from: number, to: number): number {
+  return (Math.round(to * 10) - Math.round(from * 10)) / 10;
+}
+
+/** « 1,5 série », « 2 séries » : en français, le pluriel commence à 2. */
+export function setsWord(n: number): string {
+  return Math.abs(Math.round(n * 10) / 10) >= 2 ? 'séries' : 'série';
+}
+
 /** Une décimale et un signe : « +2,5 », « −1,0 », « 0,0 ». */
 export function formatSigned(v: number): string {
   const text = formatDecimal(v);

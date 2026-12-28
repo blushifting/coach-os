@@ -82,7 +82,7 @@ export function StartCard() {
     <div className="flex min-h-full flex-col p-5" data-testid="start-card">
       <CardTitle>Ta séance, prête chaque jour</CardTitle>
       <div className="flex flex-1 flex-col justify-center gap-6 py-6">
-        <p lang="fr" className="text-base leading-relaxed text-anthracite-100 hyphens-auto">
+        <p lang="fr" className="text-base leading-relaxed text-anthracite-100">
           Pas de programme à suivre à la lettre&nbsp;: chaque fois que tu viens, Kotsh compose ta
           séance du jour afin d'atteindre tes objectifs.
         </p>
@@ -98,7 +98,7 @@ export function StartCard() {
             Toi, tu choisis seulement tes exercices préférés.
           </p>
           <MiniGrid />
-          <p lang="fr" className="text-sm leading-relaxed text-anthracite-200 hyphens-auto">
+          <p lang="fr" className="text-sm leading-relaxed text-anthracite-200">
             Pour chaque muscle, coches-en un ou plusieurs. Pas d'avis&nbsp;? On prend celui marqué
             «&nbsp;Par défaut&nbsp;».
           </p>

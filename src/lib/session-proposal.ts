@@ -180,21 +180,60 @@ export function proposeToday(src: ProposalSources, date: string): DayProposal {
   return rotationDay(src.state, date, recentSessions(src, date));
 }
 
+/** Les prévisions supposent-elles faite la séance d'aujourd'hui ? Oui tant qu'elle ne l'est pas. */
+export function countsToday(src: ProposalSources, today: string): boolean {
+  return !src.feedbacks.some((f) => f.seance_date === today);
+}
+
+/** Exercices de la séance d'aujourd'hui : ceux de la séance déjà ouverte, sinon la proposition. */
+function todayItems(src: ProposalSources, today: string): readonly ProposedItem[] {
+  const opened = plannedFrom(src.sessions, today).find(
+    (row) => row.seance_date === today && keepsContent(row.plan, true),
+  );
+  if (opened === undefined) return proposeToday(src, today).exercises;
+  return opened.plan.items.map((it) => ({ exercise_id: it.exercise_id, sets: it.sets.length }));
+}
+
 /**
- * Contenu prévisionnel des jours notés à partir de `today`, en supposant chacun
- * fait comme prévu. Affichage seulement : tout est recalculé à l'ouverture.
+ * Contenu prévisionnel des jours notés après `today`, en supposant chacun fait
+ * comme prévu, séance d'aujourd'hui comprise (`countsToday`) : sinon le lendemain
+ * répéterait la séance du jour. Affichage seulement : tout est recalculé à
+ * l'ouverture.
  */
 export function forecastNotedDays(
   src: ProposalSources,
   today: string,
 ): ReadonlyMap<string, DayProposal> {
   const out = new Map<string, DayProposal>();
+  const later = notedDates(src, today).filter((date) => date > today);
   if (isKotshMode(src.state)) {
-    for (const [date, p] of forecastSessions(fillInput(src, today), today)) out.set(date, fromRule(p));
+    const input = { ...fillInput(src, today), notedDates: later };
+    const items = countsToday(src, today) ? todayItems(src, today) : [];
+    const assumed = {
+      seance_date: today,
+      sets: items.flatMap(({ exercise_id, sets }) =>
+        Array.from({ length: sets }, () => ({ exercise_id })),
+      ),
+    };
+    const forecast = forecastSessions(
+      items.length === 0
+        ? input
+        : {
+            ...input,
+            history: [...input.history, assumed],
+            cycleStart: input.cycleStart ?? today,
+          },
+      today,
+    );
+    for (const [date, p] of forecast) out.set(date, fromRule(p));
     return out;
   }
   const recent = recentSessions(src, today);
-  for (const date of notedDates(src, today)) {
+  if (countsToday(src, today) && !recent.some((r) => r.date === today)) {
+    const { day } = rotationDay(src.state, today, recent);
+    if (day !== null) recent.push({ date: today, label: day.label });
+  }
+  for (const date of later) {
     const proposal = rotationDay(src.state, date, recent);
     out.set(date, proposal);
     if (proposal.day !== null) recent.push({ date, label: proposal.day.label });

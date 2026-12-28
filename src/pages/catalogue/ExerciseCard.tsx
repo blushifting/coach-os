@@ -55,12 +55,12 @@ export function ExerciseCard({
               surbrillance, secondaires en gris. */}
           <div className="flex flex-wrap items-center gap-1" data-testid={`card-muscles-${exercise.id}`}>
             {primaires.map((m) => (
-              <span key={m} className="rounded bg-sang-800 px-1.5 py-0.5 text-[10px] text-white">
+              <span key={m} className="rounded bg-sang-800 px-1.5 py-0.5 text-[11px] text-white">
                 {muscleLabel(m)}
               </span>
             ))}
             {synergistes.map((m) => (
-              <span key={m} className="rounded bg-anthracite-700 px-1.5 py-0.5 text-[10px] text-anthracite-200">
+              <span key={m} className="rounded bg-anthracite-700 px-1.5 py-0.5 text-[11px] text-anthracite-200">
                 {muscleLabel(m)}
               </span>
             ))}
@@ -95,7 +95,7 @@ export function ExerciseCard({
             'flex w-11 shrink-0 items-center justify-center border-l border-anthracite-700 transition',
             isFavorite
               ? 'text-amber-400 hover:bg-amber-400/10'
-              : 'text-anthracite-500 hover:bg-amber-400/5 hover:text-anthracite-300',
+              : 'text-anthracite-400 hover:bg-amber-400/5 hover:text-anthracite-300',
           )}
         >
           <FavoriteStar filled={isFavorite} size={20} />

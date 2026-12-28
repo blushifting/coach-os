@@ -7,8 +7,10 @@ import { Dialog } from '@/components/Dialog';
 import { ExerciseNoteField } from '@/components/ExerciseNoteField';
 import type { Exercise } from '@/engine/models';
 import { useEngine } from '@/hooks/useEngine';
+import { includesBodyweight } from '@/engine/prescription';
 import { displayExerciseName } from '@/lib/catalog-filter';
 import { cn } from '@/lib/cn';
+import { formatDecimal } from '@/lib/format';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand } from '@/store/selectors';
 import { ManualE1rmSheet } from '@/pages/seance/ManualE1rmSheet';
@@ -111,7 +113,7 @@ export function CatalogueDetailSheet({
         {/* Une vraie note d'exercice (exercices créés, rares notes du catalogue). */}
         {exercise.note && exercise.note.trim() !== '' && (
           <p
-            className="text-justify text-sm leading-relaxed text-anthracite-100"
+            className="text-sm leading-relaxed text-anthracite-100"
             data-testid="catalogue-detail-description"
           >
             {exercise.note.trim()}
@@ -124,13 +126,18 @@ export function CatalogueDetailSheet({
         {e1rm !== null && e1rm > 0 ? (
           <div
             data-testid="catalogue-detail-e1rm"
-            className="flex items-baseline justify-between rounded-xl border border-sang-700/40 bg-sang-900/25 px-3 py-2"
+            className="flex items-center justify-between gap-3 rounded-xl border border-sang-700/40 bg-sang-900/25 px-3 py-2"
           >
-            <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-sang-300">
-              Ton <Concept topic="plafond">Plafond</Concept>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-sang-300">
+                Ton <Concept topic="plafond">Plafond</Concept>
+              </span>
+              {includesBodyweight(exercise) && (
+                <span className="text-xs text-anthracite-200">poids du corps compris</span>
+              )}
             </span>
             <span className="font-display text-xl tabular-nums text-white">
-              {e1rm.toFixed(1)} kg
+              {formatDecimal(e1rm)}&nbsp;kg
             </span>
           </div>
         ) : null}

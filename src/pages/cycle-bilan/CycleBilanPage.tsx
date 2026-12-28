@@ -16,7 +16,7 @@ import { selectCycles, useDemoMode, useGymBrand, useToday } from '@/store/select
 import { exerciseNameById } from '@/lib/catalog-filter';
 import { MuscleIntention, SuggestedAction, type CycleReview } from '@/engine/models';
 import { forceTrend } from '@/engine/feedback';
-import { formatPerWeek, formatSigned } from '@/lib/format';
+import { formatPerWeek, formatSigned, setsWord } from '@/lib/format';
 import { TREND_TEXT } from '@/lib/trend-colors';
 import {
   buildMusclesOf,
@@ -282,7 +282,8 @@ function CycleVolumeRow({
           {formatSets(data.average)}
           <span className="text-anthracite-400">
             {' '}
-            {mark === null ? 'séries / sem.' : `séries / sem. · ${mark}`}
+            {setsWord(data.average)} / sem.
+            {mark !== null && ` · ${mark}`}
           </span>
         </span>
       </div>

@@ -30,6 +30,7 @@ import {
   VOLUME_TEXT,
 } from '@/components/VolumeBar';
 import { cn } from '@/lib/cn';
+import { setsWord } from '@/lib/format';
 import { MOTION } from '@/lib/motion';
 import {
   classifyVolume,
@@ -242,7 +243,7 @@ export function VolumeView({ cycles, currentWeek, muscleGoals, lastWorked }: Vol
 
 function GroupTitle({ children }: { readonly children: string }) {
   return (
-    <h3 className="mt-2 px-1 text-[10px] font-medium uppercase tracking-wide text-anthracite-400">
+    <h3 className="mt-2 px-1 text-[11px] font-medium uppercase tracking-wide text-anthracite-400">
       {children}
     </h3>
   );
@@ -254,7 +255,7 @@ function GroupTitle({ children }: { readonly children: string }) {
 
 function Legend() {
   return (
-    <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10px] text-anthracite-300">
+    <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-anthracite-300">
       <LegendItem dotClass="bg-anthracite-500" label="pas travaillé" />
       <LegendItem dotClass="bg-sang-900 ring-1 ring-anthracite-600" label="travaillé" />
       <LegendItem dotClass="bg-sang-600" label="dans la cible" />
@@ -399,7 +400,7 @@ function MuscleVolumeCard({
   const { sets, mark, status } = readAt(data, week);
   const markText = markLabel(data.intention, mark);
   const label = statusLabel(status, data.intention);
-  const unit = week === 'moyenne' ? 'séries / sem.' : 'séries';
+  const unit = week === 'moyenne' ? `${setsWord(sets)} / sem.` : setsWord(sets);
 
   return (
     <div
@@ -429,7 +430,7 @@ function MuscleVolumeCard({
           <span className={cn('font-display text-lg leading-none tabular-nums', VOLUME_TEXT[status])}>
             {formatSets(sets)}
           </span>
-          <span className="text-[10px] tabular-nums text-anthracite-300">
+          <span className="text-[11px] tabular-nums text-anthracite-300">
             {markText === null ? unit : `${unit} · ${markText}`}
           </span>
         </div>
@@ -443,7 +444,7 @@ function MuscleVolumeCard({
         testId={`volume-bar-${data.muscle}`}
       />
       {label !== null && (
-        <span className={cn('text-[10px] uppercase tracking-wide', VOLUME_TEXT[status])}>
+        <span className={cn('text-[11px] uppercase tracking-wide', VOLUME_TEXT[status])}>
           {label}
         </span>
       )}
@@ -481,7 +482,7 @@ function WeekColumns({
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 border-t-[1.5px] border-anthracite-300/70"
-          style={{ bottom: `${11 + px(data.mark)}px` }}
+          style={{ bottom: `${13 + px(data.mark)}px` }}
         />
       )}
       {cycle.weeks.map((w, i) => {
@@ -494,7 +495,7 @@ function WeekColumns({
             type="button"
             disabled={!w.started}
             onClick={() => onPick(w.week)}
-            aria-label={`Semaine ${w.week} : ${formatSets(v)} séries`}
+            aria-label={`Semaine ${w.week} : ${formatSets(v)} ${setsWord(v)}`}
             data-testid={`volume-column-${data.muscle}-${w.week}`}
             className="flex min-h-[44px] flex-1 flex-col items-center justify-end gap-0.5"
           >
@@ -512,7 +513,7 @@ function WeekColumns({
             />
             <span
               className={cn(
-                'text-[9px] leading-none tabular-nums',
+                'text-[11px] leading-none tabular-nums',
                 isCurrent ? 'text-anthracite-100' : 'text-anthracite-400',
               )}
             >

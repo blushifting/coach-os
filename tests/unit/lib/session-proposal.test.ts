@@ -15,6 +15,7 @@ import {
 import { proposeSession } from '@/engine/session-fill';
 import { muscleListInSentence } from '@/lib/progress';
 import {
+  countsToday,
   forecastNotedDays,
   keepsContent,
   notedDates,
@@ -146,6 +147,35 @@ describe('mode Kotsh', () => {
     expect(sets(shared)).toBeLessThanOrEqual(sets(alone));
   });
 
+  it('la prévision du lendemain compte la séance du jour comme faite', () => {
+    const state = kotshState();
+    const src = sources(state, { sessions: [planned(1, '2026-12-08')] });
+    const todays = proposeToday(src, TODAY).exercises;
+    const tomorrow = forecastNotedDays(src, TODAY).get('2026-12-08')!;
+    expect(countsToday(src, TODAY)).toBe(true);
+    expect(tomorrow.exercises).not.toEqual(todays);
+    const worked = new Set(todays.map((e) => e.exercise_id));
+    expect(tomorrow.exercises.some((e) => worked.has(e.exercise_id))).toBe(false);
+  });
+
+  it('la prévision part de la séance ouverte, pas de la proposition', () => {
+    const state = kotshState();
+    const opened = planned(1, TODAY, {
+      label: '',
+      items: [{ exercise_id: 'bench_bb', sets: [{}, {}, {}] }] as never,
+    });
+    const src = sources(state, { sessions: [opened, planned(2, '2026-12-08')] });
+    const asDone = sources(state, {
+      feedbacks: [done(TODAY, '', 'bench_bb')],
+      cycles: [{ cycle_index: 1, start_date: TODAY }],
+      sessions: [planned(2, '2026-12-08')],
+    });
+    expect(countsToday(asDone, TODAY)).toBe(false);
+    expect(forecastNotedDays(src, TODAY).get('2026-12-08')!.resting).toEqual(
+      forecastNotedDays(asDone, TODAY).get('2026-12-08')!.resting,
+    );
+  });
+
   it('muscles travaillés hier : écartés et nommés', () => {
     const state = kotshState();
     const src = sources(state, {
@@ -184,9 +214,10 @@ describe('mode programme', () => {
       feedbacks: [done('2026-12-04', 'A', 'bench_bb')],
       sessions: [planned(1, '2026-12-08'), planned(2, '2026-12-10')],
     });
+    // Aujourd'hui : B, supposée faite.
     const forecast = forecastNotedDays(src, TODAY);
-    expect(forecast.get('2026-12-08')?.day?.label).toBe('B');
-    expect(forecast.get('2026-12-10')?.day?.label).toBe('C');
+    expect(forecast.get('2026-12-08')?.day?.label).toBe('C');
+    expect(forecast.get('2026-12-10')?.day?.label).toBe('A');
   });
 
   it('une séance programmée avec son contenu le garde et compte dans la rotation', () => {

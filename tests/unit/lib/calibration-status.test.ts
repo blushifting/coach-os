@@ -8,6 +8,7 @@ import {
   e1rmConfidenceFor,
   isStale,
   lastSnapshotDateFor,
+  latestPlafonds,
   STALE_WEEKS,
 } from '@/lib/calibration-status';
 
@@ -77,6 +78,11 @@ describe('e1rmConfidenceFor', () => {
 });
 
 describe('helpers', () => {
+  it('latestPlafonds : le dernier point de chaque courbe, quel que soit l’ordre', () => {
+    const at = (date: string, e1rm: number) => ({ ...snap('squat', date), e1rm });
+    const snaps = [at('2026-05-10', 105), at('2026-05-01', 100), at('2026-05-10', 106)];
+    expect(latestPlafonds(snaps)).toEqual({ squat: 106 });
+  });
 
   it('isStale false si pas de snapshot (on est "non calibré", pas "stale")', () => {
     expect(isStale('squat', [], new Date(2026, 4, 19))).toBe(false);

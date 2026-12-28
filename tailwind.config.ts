@@ -30,14 +30,14 @@ const config: Config = {
         // Palette Coach OS — anthracite + sang (cf. recherche/08_ux_decisions.md).
         // Conv #8 : extension vers les tons clairs (50-400) pour aérer la
         // hiérarchie typographique (texte principal, légendes, valeurs neutres).
-        // Les tons 500-950 sont conservés à l'identique — aucun composant
-        // existant ne change de rendu.
+        // Les tons 500 et plus sombres sont trop pâles pour du texte.
         anthracite: {
           50: '#f5f6f8',
           100: '#e7e9ed',
           200: '#c9cdd4',
           300: '#9aa0aa',
-          400: '#6c727c',
+          // 4,5:1 au moins sur toutes les surfaces (était #6c727c, 3:1 : textes trop pâles).
+          400: '#8a909b',
           500: '#454a52',
           600: '#33383f',
           700: '#262a30',

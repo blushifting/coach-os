@@ -183,6 +183,15 @@ export function effectiveLoadForE1rm(
   return loadKg;
 }
 
+/** Le poids du corps fait-il partie de la charge déplacée, donc du Plafond ? */
+export function includesBodyweight(exercise: Pick<Exercise, 'charge'>): boolean {
+  return (
+    exercise.charge === ChargeType.BODYWEIGHT ||
+    exercise.charge === ChargeType.BODYWEIGHT_LOADED ||
+    exercise.charge === ChargeType.BODYWEIGHT_ASSISTED
+  );
+}
+
 /** Inverse de effectiveLoadForE1rm : ce qu'on affiche à l'utilisateur. */
 export function externalLoadFromE1rm(
   targetTotalKg: number,

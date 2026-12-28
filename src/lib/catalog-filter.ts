@@ -58,7 +58,6 @@ export function chargeLabel(c: ChargeType): string {
   return CHARGE_LABEL_FR[c] ?? c;
 }
 
-
 /**
  * Libellés FR des marques de salle (UI sélecteur).
  */
@@ -86,10 +85,7 @@ export function gymBrandLabel(b: string | undefined): string {
  * (barre / haltères / poids du corps) : la marque ne change rien à un
  * squat ou à des pompes.
  */
-export function displayExerciseName(
-  exercise: Exercise,
-  brand?: GymBrand,
-): string {
+export function displayExerciseName(exercise: Exercise, brand?: GymBrand): string {
   if (!brand || brand === GymBrand.NONE) return exercise.nom_fr;
   const brandMap = BRAND_NAMES[brand];
   if (brandMap === undefined) return exercise.nom_fr;
@@ -144,7 +140,6 @@ export const EQUIP_LABEL_FR: Record<string, string> = {
 export function equipLabel(code: string): string {
   return EQUIP_LABEL_FR[code] ?? code;
 }
-
 
 // =============================================================================
 // Filtres
@@ -287,3 +282,53 @@ export const FILTER_CHARGES: readonly ChargeType[] = [
   ChargeType.CABLE,
   ChargeType.BODYWEIGHT,
 ] as const;
+
+// =============================================================================
+// Rangement par matériel
+// =============================================================================
+
+/**
+ * Bandeaux regroupés par famille d'équipement. Un bandeau
+ * peut couvrir plusieurs `ChargeType` : « Assisté » est fondu dans **Machine**
+ * (catégorie déjà large) et « Lesté » dans **Poids du corps / Lesté**, pour
+ * alléger le menu du catalogue. Chaque carte garde son badge réel (Assisté /
+ * Lesté restent lisibles par exercice). Ordre : machines, poulies, poids libres,
+ * dérivés du poids du corps en dernier.
+ */
+export const CHARGE_BANDS: readonly {
+  readonly key: string;
+  readonly label: string;
+  readonly badge: ChargeType;
+  readonly charges: readonly ChargeType[];
+}[] = [
+  {
+    key: 'machine',
+    label: 'Machine',
+    badge: ChargeType.MACHINE_STACK,
+    charges: [ChargeType.MACHINE_STACK, ChargeType.BODYWEIGHT_ASSISTED],
+  },
+  { key: 'cable', label: 'Poulie', badge: ChargeType.CABLE, charges: [ChargeType.CABLE] },
+  { key: 'barbell', label: 'Barre', badge: ChargeType.BARBELL, charges: [ChargeType.BARBELL] },
+  {
+    key: 'dumbbell',
+    label: 'Haltères',
+    badge: ChargeType.DUMBBELL,
+    charges: [ChargeType.DUMBBELL],
+  },
+  {
+    key: 'bodyweight',
+    label: 'Poids du corps / Lesté',
+    badge: ChargeType.BODYWEIGHT,
+    charges: [ChargeType.BODYWEIGHT, ChargeType.BODYWEIGHT_LOADED],
+  },
+] as const;
+
+/** Compare deux exercices par matériel (ordre des bandeaux du catalogue), puis par nom. */
+export function compareByCharge(
+  a: { readonly charge: ChargeType; readonly name: string },
+  b: { readonly charge: ChargeType; readonly name: string },
+): number {
+  const rank = (charge: ChargeType) =>
+    CHARGE_BANDS.findIndex((band) => band.charges.includes(charge));
+  return rank(a.charge) - rank(b.charge) || a.name.localeCompare(b.name, 'fr');
+}

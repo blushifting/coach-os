@@ -28,7 +28,8 @@ export const VOLUME_FILL: Record<CoverageStatus, string> = {
   sous_repere: 'bg-anthracite-200',
   ok: 'bg-emerald-500',
   eleve: 'bg-orange-500',
-  sans_objectif: 'bg-anthracite-400',
+  // Teinte fixe : plus sombre que les textes `anthracite-400`, pour rester loin du neutre clair.
+  sans_objectif: 'bg-[#6c727c]',
 };
 
 /** Couleur du chiffre de séries par statut. */

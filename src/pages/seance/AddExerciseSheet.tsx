@@ -178,7 +178,7 @@ export function AddExerciseSheet({
                   return (
                     <Fragment key={ex.id}>
                       {heading !== null && (
-                        <li className="px-1 pb-0.5 pt-2 text-[10px] font-medium uppercase tracking-wide text-anthracite-400 first:pt-0">
+                        <li className="px-1 pb-0.5 pt-2 text-[11px] font-medium uppercase tracking-wide text-anthracite-400 first:pt-0">
                           {heading}
                         </li>
                       )}
@@ -202,7 +202,7 @@ export function AddExerciseSheet({
                               // #7 — exo déjà en séance : ré-ajoutable (le doublon
                               // crée une 2e instance = des séries en plus, qui
                               // nourrissent le même plafond). Simple info, plus un blocage.
-                              <span className="shrink-0 text-[10px] uppercase tracking-wide text-anthracite-400">
+                              <span className="shrink-0 text-[11px] uppercase tracking-wide text-anthracite-400">
                                 déjà dans la séance
                               </span>
                             ) : null}

@@ -251,7 +251,7 @@ export function AideSheet({ open, onClose }: AideSheetProps) {
                     </span>
                     {t.title}
                   </summary>
-                  <p className="px-3 pb-3 text-justify text-sm leading-relaxed text-anthracite-300">
+                  <p className="px-3 pb-3 text-sm leading-relaxed text-anthracite-300">
                     {t.body}
                   </p>
                 </details>
@@ -275,7 +275,7 @@ export function AideSheet({ open, onClose }: AideSheetProps) {
                       <div className="text-sm font-medium text-white">
                         {entry.title}
                       </div>
-                      <p className="mt-1 text-justify text-sm leading-relaxed text-anthracite-300">
+                      <p className="mt-1 text-sm leading-relaxed text-anthracite-300">
                         {entry.body}
                       </p>
                     </div>
@@ -303,7 +303,7 @@ export function AideSheet({ open, onClose }: AideSheetProps) {
                     </span>
                     {q.question}
                   </summary>
-                  <p className="px-3 pb-3 text-justify text-sm leading-relaxed text-anthracite-300">
+                  <p className="px-3 pb-3 text-sm leading-relaxed text-anthracite-300">
                     {q.answer}
                   </p>
                 </details>

@@ -107,3 +107,44 @@ test('seance : /seance ne reste pas /seance (redirect compat)', async ({ page })
   // /seance n'est plus une route active après le redirect du router.
   await expect(page).not.toHaveURL(/\/seance$/);
 });
+
+test('seance : à l’échec le curseur affiche 0, et une case touchée se remplace', async ({ page }) => {
+  await runOnboardingMinimal(page);
+  await page.locator('[data-testid^="day-"][data-status="free-future"]').first().click();
+  await page.getByTestId('btn-new-session').click();
+  await page.getByTestId('btn-name-0').click();
+
+  await page.getByTestId('rpe-slider-0').first().fill('10');
+  await expect(page.getByTestId('rpe-value-0').first()).toHaveText('0');
+  await expect(page.getByTestId('set-row-0').first()).toContainText('ÉCHEC');
+
+  // Le chiffre tapé remplace l'ancien ; un chiffre de trop est ignoré.
+  const reps = page.getByTestId('input-reps-0').first();
+  await reps.fill('8');
+  await page.getByTestId('btn-name-0').focus();
+  await reps.click();
+  await page.keyboard.type('12');
+  await expect(reps).toHaveValue('12');
+  await page.keyboard.type('5');
+  await expect(reps).toHaveValue('12');
+});
+
+test('seance : un exercice qui vient de se replier ne se rouvre pas au toucher suivant', async ({
+  page,
+}) => {
+  await runOnboardingMinimal(page);
+  await page.locator('[data-testid^="day-"][data-status="free-future"]').first().click();
+  await page.getByTestId('btn-new-session').click();
+  const card = page.getByTestId('exo-card-0');
+  const name = page.getByTestId('btn-name-0');
+  await name.click();
+  const n = await card.locator('[data-testid^="set-row-"]').count();
+  await card.getByTestId('input-reps-0').fill('8');
+  for (let i = 0; i < n; i++) await card.getByTestId(`toggle-done-${i}`).click();
+  await name.click();
+  await expect(name).toHaveAttribute('aria-expanded', 'false');
+  // Passé le délai, il se rouvre normalement.
+  await page.waitForTimeout(1100);
+  await name.click();
+  await expect(name).toHaveAttribute('aria-expanded', 'true');
+});

@@ -41,6 +41,7 @@ import {
   toSessionDraft,
   type SessionEntries,
 } from '@/lib/session-runner';
+import { latestPlafonds } from '@/lib/calibration-status';
 import { dateKey } from '@/lib/dashboard';
 import {
   alignWeeksOnDates,
@@ -158,15 +159,20 @@ function alignHistoryOnDates(h: HistorySnapshot): HistorySnapshot {
   };
 }
 
-/** Même réalignement pour l'historique porté par `userState` (moteur). */
+/**
+ * Même réalignement pour l'historique porté par `userState` (moteur), et Plafonds
+ * remis sur le dernier point de leur courbe : une ancienne version pouvait les
+ * remonter après une séance trop facile, sans créer de point.
+ */
 function alignStateOnDates(
   state: UserState | null,
-  cycles: HistorySnapshot['cycles'],
+  history: Pick<HistorySnapshot, 'cycles' | 'e1rmSnapshots'>,
 ): UserState | null {
   if (state === null) return null;
   return {
     ...state,
-    history: alignWeeksOnDates(state.history, cycles, (f) => f.seance_date),
+    e1rm: { ...state.e1rm, ...latestPlafonds(history.e1rmSnapshots) },
+    history: alignWeeksOnDates(state.history, history.cycles, (f) => f.seance_date),
   };
 }
 
@@ -240,7 +246,7 @@ export async function bootstrap(): Promise<void> {
   useCoachOsStore.setState({
     catalog,
     customExerciseIds: customIds,
-    userState: alignStateOnDates(userState, history.cycles),
+    userState: alignStateOnDates(userState, history),
     history,
   });
   // Avant le premier écran : une séance rechargée en plein milieu reste ouverte.
@@ -366,10 +372,7 @@ export function watchWeekOnResume(): () => void {
 
 export async function refreshHistory(): Promise<void> {
   const history = await loadHistorySnapshot();
-  const userState = alignStateOnDates(
-    useCoachOsStore.getState().userState,
-    history.cycles,
-  );
+  const userState = alignStateOnDates(useCoachOsStore.getState().userState, history);
   useCoachOsStore.setState({ history, userState });
 }
 
@@ -1169,7 +1172,7 @@ export async function recordFeedbackAndCommit(
     .history.feedbacks.some((f) => f.cycle_index === feedback.cycle_index);
   const summary = engine.recordFeedback(next, catalog, feedback, { calibratedExoIds });
   // Ne snapshote (→ confidence 'measured') que les MAJ DÉFINITIVES :
-  // une séance tout-4+ remonte l'e1RM (provisoire) mais ne marque pas l'exo
+  // une séance tout-4+ ne marque pas l'exo
   // comme calibré (sinon le bandeau de calibration disparaîtrait à tort).
   const definitiveExoIds = new Set(
     Object.entries(summary)
@@ -1385,7 +1388,7 @@ async function reloadStoreAfterImport(): Promise<void> {
   useCoachOsStore.setState({
     catalog,
     customExerciseIds: customIds,
-    userState: alignStateOnDates(userState, history.cycles),
+    userState: alignStateOnDates(userState, history),
     history,
     bootstrapped: true,
     currentSessionPlan: null,

@@ -258,7 +258,7 @@ export function CompteSection({
         onClose={() => setHistoryOpen(false)}
         title="Restaurer une sauvegarde"
       >
-        <p className="mb-4 text-justify text-xs leading-relaxed text-anthracite-400">
+        <p className="mb-4 text-xs leading-relaxed text-anthracite-400">
           Choisis une date&nbsp;: son contenu remplacera intégralement ce que
           contient cet appareil. La version que tu choisis redevient ta
           sauvegarde de référence.

@@ -19,9 +19,13 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Concept } from '@/components/Concept';
 import { forceTrend } from '@/engine/feedback';
+import type { Exercise } from '@/engine/models';
+import { includesBodyweight } from '@/engine/prescription';
 import { displayExerciseName } from '@/lib/catalog-filter';
 import { formatDecimal, formatSigned } from '@/lib/format';
 import { TREND_TEXT } from '@/lib/trend-colors';
+import { CatalogueDetailSheet } from '@/pages/catalogue/CatalogueDetailSheet';
+import { useCoachOsStore } from '@/store';
 import { useCatalog, useGymBrand } from '@/store/selectors';
 import { cn } from '@/lib/cn';
 import { MOTION } from '@/lib/motion';
@@ -111,12 +115,15 @@ export function ForceView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const resolveName = (s: ExerciseE1rmSeries): string => {
-    if (catalog !== null && catalog.has(s.exercise_id)) {
-      return displayExerciseName(catalog.get(s.exercise_id), brand);
-    }
-    return s.nom_fr;
-  };
+  // Fiche de l'exercice dont on a touché le nom.
+  const [opened, setOpened] = useState<Exercise | null>(null);
+  const openedPlafond = useCoachOsStore((s) =>
+    opened === null ? null : (s.userState?.e1rm[opened.id] ?? null),
+  );
+
+  const exerciseOf = (s: ExerciseE1rmSeries): Exercise | null =>
+    catalog !== null && catalog.has(s.exercise_id) ? catalog.get(s.exercise_id) : null;
+  const remaining = series.length - visibleCount;
 
   return (
     <div className="flex flex-col gap-3" data-testid="force-view">
@@ -150,68 +157,78 @@ export function ForceView({
       {series.length === 0 && (
         <Card data-testid="force-empty">
           <p className="text-sm text-anthracite-300">
-            Pas encore assez de données. Dès qu'un exercice a été fait sur
-            2&nbsp;séances, sa courbe de{' '}
-            <Concept topic="plafond">Plafond</Concept> apparaît ici.
+            Pas encore assez de données. Dès qu'un exercice a été fait sur 2&nbsp;séances, sa courbe
+            de <Concept topic="plafond">Plafond</Concept> apparaît ici.
           </p>
         </Card>
       )}
-      {series.slice(0, visibleCount).map((s) => (
-        <Card
-          key={s.exercise_id}
-          data-testid={`force-card-${s.exercise_id}`}
-          data-exercise-id={s.exercise_id}
-          className={cn(
-            'outline outline-2 outline-transparent transition-[outline-color] duration-700',
-            focused && s.exercise_id === focusExerciseId && 'outline-amber-400/70',
-          )}
-        >
-          <header className="mb-2 flex items-baseline justify-between gap-2">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <div className="text-sm font-medium text-white truncate">
-                {resolveName(s)}
-              </div>
-              {/* Affiche le nombre de séances ayant alimenté la
+      {series.slice(0, visibleCount).map((s) => {
+        const exercise = exerciseOf(s);
+        const name = exercise === null ? s.nom_fr : displayExerciseName(exercise, brand);
+        return (
+          <Card
+            key={s.exercise_id}
+            data-testid={`force-card-${s.exercise_id}`}
+            data-exercise-id={s.exercise_id}
+            className={cn(
+              'outline outline-2 outline-transparent transition-[outline-color] duration-700',
+              focused && s.exercise_id === focusExerciseId && 'outline-amber-400/70',
+            )}
+          >
+            <header className="mb-2 flex items-baseline justify-between gap-2">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <button
+                  type="button"
+                  disabled={exercise === null}
+                  onClick={() => setOpened(exercise)}
+                  data-testid={`force-name-${s.exercise_id}`}
+                  className="-my-2 truncate py-2 text-left text-sm font-medium text-white"
+                >
+                  {name}
+                </button>
+                {/* Affiche le nombre de séances ayant alimenté la
                   courbe. Évite la question "pourquoi cet exo a moins de
                   points" : exos accessoires (1×/sem) ou substitués en
                   cours de route ont mécaniquement moins de points. */}
-              <div
-                className="text-[10px] leading-none tabular-nums text-anthracite-400"
-                data-testid={`force-points-${s.exercise_id}`}
-              >
-                {s.points.length} séance{s.points.length > 1 ? 's' : ''}
+                <div
+                  className="text-[11px] leading-none tabular-nums text-anthracite-400"
+                  data-testid={`force-points-${s.exercise_id}`}
+                >
+                  {s.points.length} séance{s.points.length > 1 ? 's' : ''}
+                  {exercise !== null && includesBodyweight(exercise) && ' · poids du corps compris'}
+                </div>
               </div>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-0.5">
-              <span
-                className="font-display text-base leading-none tabular-nums text-white"
-                data-testid={`force-current-${s.exercise_id}`}
-              >
-                {formatDecimal(s.current)}&nbsp;kg
-              </span>
-              <span
-                className={cn(
-                  'text-[10px] leading-none tabular-nums',
-                  // Le Plafond de début de période contre celui de fin, en reps.
-                  TREND_TEXT[forceTrend(s.deltaReps)],
-                )}
-                data-testid={`force-delta-${s.exercise_id}`}
-              >
-                {formatSigned(s.deltaPct)}&nbsp;%
-              </span>
-            </div>
-          </header>
-          <MiniLine
-            points={s.points}
-            current={s.current}
-            axis={axisOf(s.points, axis)}
-            cycleStarts={cycleStarts}
-            testId={`force-chart-${s.exercise_id}`}
-          />
-        </Card>
-      ))}
+              <div className="flex shrink-0 flex-col items-end gap-0.5">
+                <span
+                  className="font-display text-base leading-none tabular-nums text-white"
+                  data-testid={`force-current-${s.exercise_id}`}
+                >
+                  {formatDecimal(s.current)}&nbsp;kg
+                </span>
+                <span
+                  className={cn(
+                    'text-[11px] leading-none tabular-nums',
+                    // Le Plafond de début de période contre celui de fin, en reps.
+                    TREND_TEXT[forceTrend(s.deltaReps)],
+                  )}
+                  data-testid={`force-delta-${s.exercise_id}`}
+                >
+                  {formatSigned(s.deltaPct)}&nbsp;%
+                </span>
+              </div>
+            </header>
+            <MiniLine
+              points={s.points}
+              current={s.current}
+              axis={axisOf(s.points, axis)}
+              cycleStarts={cycleStarts}
+              testId={`force-chart-${s.exercise_id}`}
+            />
+          </Card>
+        );
+      })}
 
-      {visibleCount < series.length && (
+      {remaining > 0 && (
         <Button
           variant="secondary"
           size="sm"
@@ -219,10 +236,24 @@ export function ForceView({
           onClick={() => setVisibleCount((n) => n + FORCE_PAGE_SIZE)}
           data-testid="force-show-more"
         >
-          Voir {Math.min(FORCE_PAGE_SIZE, series.length - visibleCount)}&nbsp;exercices
-          de plus · {series.length - visibleCount}&nbsp;restants
+          {remaining > FORCE_PAGE_SIZE ? (
+            <>
+              Voir {FORCE_PAGE_SIZE}&nbsp;exercices de plus · {remaining}&nbsp;restants
+            </>
+          ) : remaining > 1 ? (
+            <>Voir les {remaining}&nbsp;derniers exercices</>
+          ) : (
+            'Voir le dernier exercice'
+          )}
         </Button>
       )}
+
+      <CatalogueDetailSheet
+        open={opened !== null}
+        exercise={opened}
+        e1rm={openedPlafond}
+        onClose={() => setOpened(null)}
+      />
     </div>
   );
 }
@@ -243,18 +274,16 @@ interface MiniLineProps {
  * repères de cycle en haut) et pauses en pointillé avec leur durée.
  *
  * Layout :
- *   viewBox 320×104. Marge gauche 34 px pour les labels de l'axe Y, marge haute
+ *   viewBox 320×104. Marge gauche à la largeur du plus long label de l'axe Y, marge haute
  *   16 px pour les étoiles et les repères de cycle, marge basse 24 px pour la
  *   durée des pauses et les mois.
  */
 function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps) {
   const W = 320;
   const H = 104;
-  const ML = 34; // marge gauche (labels Y)
   const MR = 4; // marge droite (le dernier point ne touche pas le bord)
   const MT = 16; // marge haute (étoiles records, repères de cycle)
   const MB = 24; // marge basse (durée des pauses, mois)
-  const innerW = W - ML - MR;
   const innerH = H - MT - MB;
   if (points.length < 2) return null;
 
@@ -263,6 +292,21 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
   const max = Math.max(...values);
   const range = max - min || 1;
   const layout = forceChartLayout(points, axis.from, axis.to, cycleStarts);
+
+  // Ticks Y : extrémités + milieu, puis déduplication par LIBELLÉ affiché
+  // (extrémités prioritaires). #63 — libellés à 1 décimale.
+  const tickCandidates = min === max ? [min] : [max, min, (min + max) / 2];
+  const seenTickLabels = new Set<string>();
+  const tickValues = tickCandidates.filter((v) => {
+    const label = formatDecimal(v);
+    if (seenTickLabels.has(label)) return false;
+    seenTickLabels.add(label);
+    return true;
+  });
+
+  // Marge gauche : la place du plus long label (« 138,5 kg » déborde de « 38,5 kg »).
+  const ML = 8 + Math.max(...tickValues.map((v) => `${formatDecimal(v)} kg`.length)) * 5.4;
+  const innerW = W - ML - MR;
 
   /** Projette une valeur e1rm sur la coordonnée Y du SVG. */
   const yOf = (v: number) => MT + innerH - ((v - min) / range) * innerH;
@@ -280,17 +324,6 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
     if (gapAt.has(i)) runs.push([xy[i]!]);
     else runs[runs.length - 1]!.push(xy[i]!);
   }
-
-  // Ticks Y : extrémités + milieu, puis déduplication par LIBELLÉ affiché
-  // (extrémités prioritaires). #63 — libellés à 1 décimale.
-  const tickCandidates = min === max ? [min] : [max, min, (min + max) / 2];
-  const seenTickLabels = new Set<string>();
-  const tickValues = tickCandidates.filter((v) => {
-    const label = formatDecimal(v);
-    if (seenTickLabels.has(label)) return false;
-    seenTickLabels.add(label);
-    return true;
-  });
 
   const currentY = yOf(current);
 
@@ -314,7 +347,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
               y={y}
               textAnchor="end"
               dominantBaseline="middle"
-              fontSize="9"
+              fontSize="10"
               fill="#9aa0aa"
               className="tabular-nums"
             >
@@ -343,7 +376,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
               x={nearRightEdge ? x - 3 : x + 3}
               y={MT - 7}
               textAnchor={nearRightEdge ? 'end' : 'start'}
-              fontSize="8"
+              fontSize="10"
               fill="#9aa0aa"
             >
               C{cycleIndex}
@@ -386,7 +419,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
               x={(x1 + x2) / 2}
               y={MT + innerH + 10}
               textAnchor="middle"
-              fontSize="8"
+              fontSize="10"
               fill="#9aa0aa"
               className="tabular-nums"
             >
@@ -477,12 +510,18 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
         const x = xOf(f);
         return (
           <g key={`month-${label}-${f}`}>
-            <line x1={x} x2={x} y1={MT + innerH} y2={MT + innerH + 3} stroke="rgba(154,160,170,0.45)" />
+            <line
+              x1={x}
+              x2={x}
+              y1={MT + innerH}
+              y2={MT + innerH + 3}
+              stroke="rgba(154,160,170,0.45)"
+            />
             <text
               x={x}
               y={H - 3}
               textAnchor={x > W - 16 ? 'end' : x < ML + 16 ? 'start' : 'middle'}
-              fontSize="8"
+              fontSize="10"
               fill="#9aa0aa"
             >
               {label}

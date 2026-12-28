@@ -27,6 +27,7 @@ import { exportToJsonString } from '@/io/export';
 import type { Profile } from '@/engine/models';
 import { goalsDraftFromState } from '@/lib/profile-edit';
 import { gymBrandLabel } from '@/lib/catalog-filter';
+import { formatNumber } from '@/lib/format';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode } from '@/store/selectors';
 import { AideSheet } from './profil/AideSheet';
@@ -146,7 +147,7 @@ export default function ProfilPage() {
           className="border-blue-700/40 bg-blue-900/20"
           data-testid="profil-demo-banner"
         >
-          <p className="text-justify text-xs text-blue-100">
+          <p className="text-xs text-blue-100">
             Mode démo actif — les modifications de profil et l'import sont
             désactivés pour préserver les données d'Alex. Sors de la démo
             depuis l'accueil pour reprendre la main sur ton propre compte.
@@ -165,7 +166,7 @@ export default function ProfilPage() {
           >
             <div>
               <dt className="text-xs text-anthracite-300">Poids</dt>
-              <dd className="tabular-nums text-white">{userState.profile.bodyweight_kg} kg</dd>
+              <dd className="tabular-nums text-white">{formatNumber(userState.profile.bodyweight_kg)}&nbsp;kg</dd>
             </div>
             <div>
               <dt className="text-xs text-anthracite-300">Marque des machines</dt>
@@ -278,15 +279,15 @@ export default function ProfilPage() {
               {importError}
             </div>
           )}
-          <Button
-            variant="danger"
-            fullWidth
+          <button
+            type="button"
             onClick={() => setConfirmReset(true)}
             disabled={busy !== null}
             data-testid="profil-reset"
+            className="mt-1 flex min-h-[44px] items-center self-center px-3 text-xs text-anthracite-300 underline decoration-anthracite-500 underline-offset-4 transition hover:text-white disabled:opacity-50"
           >
             Réinitialiser l'app
-          </Button>
+          </button>
         </div>
       </Card>
 

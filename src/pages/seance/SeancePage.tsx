@@ -287,7 +287,7 @@ export default function SeancePage() {
           <ChevronLeft />
           Accueil
         </button>
-        <span className="ml-auto text-[10px] uppercase tracking-[0.18em] text-sang-400">
+        <span className="ml-auto text-[11px] uppercase tracking-[0.18em] text-sang-400">
           Séance en cours
         </span>
       </header>

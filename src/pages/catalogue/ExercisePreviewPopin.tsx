@@ -114,7 +114,7 @@ function Photos({ startUrl, endUrl }: { readonly startUrl: string; readonly endU
           frame === 1 ? 'opacity-100' : 'opacity-0'
         }`}
       />
-      <div className="pointer-events-none absolute bottom-1 right-2 text-[9px] leading-none text-anthracite-300/80">
+      <div className="pointer-events-none absolute bottom-1 right-2 text-[10px] leading-none text-anthracite-300/80">
         free-exercise-db
       </div>
     </div>

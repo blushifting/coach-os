@@ -42,7 +42,7 @@ export function tabIndexOf(pathname: string): number {
  * texte — exactement comme la barre gestuelle Android (où `safe-area = 0`). Les
  * libellés redeviennent les éléments les plus bas de l'écran.
  */
-export function TabBar() {
+export function TabBar({ onReselect }: { readonly onReselect: () => void }) {
   const { pathname } = useLocation();
   const activeIdx = tabIndexOf(pathname);
   const cellPct = 100 / TABS.length;
@@ -71,6 +71,10 @@ export function TabBar() {
           <li key={t.to} className="flex-1">
             <NavLink
               to={t.to}
+              // Toucher l'onglet où l'on est déjà : remonter en haut.
+              onClick={() => {
+                if (pathname === t.to) onReselect();
+              }}
               className={({ isActive }) =>
                 cn(
                   'relative flex h-full w-full items-center justify-center text-xs transition-colors',

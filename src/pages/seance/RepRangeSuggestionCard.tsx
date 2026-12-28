@@ -59,7 +59,7 @@ export function RepRangeSuggestionCard({
       </h3>
       {answer === null ? (
         <>
-          <p className="text-justify text-xs leading-relaxed text-blue-100">
+          <p className="text-xs leading-relaxed text-blue-100">
             À {fmtLoad(trap.toLoad)}&nbsp;kg, tu tombes à {trap.toReps}&nbsp;reps, sous ta
             fourchette {repRangeLabel(from)}&nbsp;: la charge redescend à {fmtLoad(trap.fromLoad)}&nbsp;kg{' '}
             à chaque fois. En {repRangeLabel(to)}, tu gagnes des reps à {fmtLoad(trap.fromLoad)}&nbsp;kg{' '}
@@ -89,7 +89,7 @@ export function RepRangeSuggestionCard({
           </div>
         </>
       ) : (
-        <p className="text-justify text-xs leading-relaxed text-blue-100" data-testid="rep-range-answer">
+        <p className="text-xs leading-relaxed text-blue-100" data-testid="rep-range-answer">
           {answer === to
             ? `Fourchette ${repRangeLabel(to)} enregistrée.`
             : `On garde ${repRangeLabel(from)}. Tu peux la changer dans la fiche de l'exercice.`}

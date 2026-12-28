@@ -2,7 +2,7 @@ import type { PoseExercice } from '../scene';
 import { pose } from '../squelette';
 
 /**
- * RDL unilatéral.
+ * Soulevé de terre roumain unilatéral.
  *
  * Écrit par l'atelier des visuels (`visuels.html`) : chaque enregistrement
  * réécrit ce fichier en entier. Retoucher les nombres à la main reste possible ;

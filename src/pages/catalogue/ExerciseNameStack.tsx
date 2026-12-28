@@ -41,7 +41,7 @@ const TITLE_SIZE_CLS: Record<'xs' | 'sm' | 'base' | 'lg', string> = {
 };
 
 const SUBTITLE_SIZE_CLS: Record<'xs' | 'sm' | 'base' | 'lg', string> = {
-  xs: 'text-[10px]',
+  xs: 'text-[11px]',
   sm: 'text-[11px]',
   base: 'text-xs',
   lg: 'text-sm',

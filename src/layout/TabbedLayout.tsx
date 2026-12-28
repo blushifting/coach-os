@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { UnfinishedSessionDialog } from '@/components/UnfinishedSessionDialog';
+import { useReducedMotion } from '@/hooks/useMotion';
 import { Header } from './Header';
 import { TabBar, tabIndexOf } from './TabBar';
 
 export function TabbedLayout() {
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement | null>(null);
+  const reducedMotion = useReducedMotion();
 
   // La page entre du côté d'où elle vient : aller vers un onglet
   // situé à droite la fait entrer par la droite. Le fondu neutre d'avant ne
@@ -34,6 +36,9 @@ export function TabbedLayout() {
     }
   }, [pathname]);
 
+  const scrollToTop = () =>
+    mainRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+
   return (
     <>
       <Header />
@@ -46,7 +51,7 @@ export function TabbedLayout() {
           <Outlet />
         </div>
       </main>
-      <TabBar />
+      <TabBar onReselect={scrollToTop} />
       <UnfinishedSessionDialog />
     </>
   );

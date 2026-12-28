@@ -35,7 +35,7 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
       "2 en réserve, c'est t'arrêter 2 reps avant de bloquer. " +
       "L'échelle : 4+ = encore facile, 3 = confortable, " +
       "2 = dur mais gérable, 1 = à la limite, " +
-      "échec = plus aucune rep possible. " +
+      "0 = échec, plus aucune rep possible. " +
       "Kotsh s'en sert pour mesurer ton Plafond : " +
       "plus tu es honnête, plus la mesure est juste. " +
       "(Aussi appelé RIR ou RPE dans la littérature.)",

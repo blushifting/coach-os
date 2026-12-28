@@ -152,13 +152,13 @@ function WelcomeOverlay({ onStart }: { onStart: () => void }) {
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-6 backdrop-blur-md"
     >
       <div className="w-full max-w-md rounded-2xl border border-sang-700 bg-anthracite-900 p-6 shadow-2xl">
-        <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-sang-400">
+        <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-sang-400">
           Visite guidée
         </span>
         <h2 className="mt-1 font-display text-2xl leading-tight text-white">
           {snap.persona.label}
         </h2>
-        <p className="mt-3 text-justify text-sm leading-relaxed text-anthracite-200 hyphens-auto">
+        <p className="mt-3 text-sm leading-relaxed text-anthracite-200">
           {snap.persona.summary}
         </p>
         <div className="mt-5 flex flex-col gap-2">
@@ -364,14 +364,14 @@ function GuidedTourBanner({
           className="relative flex flex-col gap-2 border-2 border-sang-600 shadow-glow-sang-lg ring-2 ring-sang-600/20"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-sang-400">
+            <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-sang-400">
               Étape {index + 1} / {total}
             </span>
           </div>
           <h3 className="font-display text-base leading-snug text-white">
             {step.title}
           </h3>
-          <p className="text-justify text-xs leading-relaxed text-anthracite-200 hyphens-auto">
+          <p className="text-xs leading-relaxed text-anthracite-200">
             {step.body}
           </p>
           <div className="mt-1 flex gap-2">

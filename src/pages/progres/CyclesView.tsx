@@ -94,7 +94,7 @@ function CycleCard({ item, catalog }: CycleCardProps) {
 
       {item.plafondsTop.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-[10px] uppercase tracking-wide text-anthracite-300">
+          <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
             Progression des Plafonds
           </span>
           <ul className="flex flex-col gap-1">
@@ -171,7 +171,7 @@ function ObjectivesOutcomeSection({
       className="flex flex-col gap-1 border-t border-anthracite-800 pt-2"
       data-testid="cycle-objectives-outcome"
     >
-      <span className="text-[10px] uppercase tracking-wide text-anthracite-300">
+      <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
         Visé vs fait
       </span>
       <ul className="flex flex-col gap-1">
@@ -209,7 +209,7 @@ interface MetricProps {
 function Metric({ label, value, delta, deltaSuffix }: MetricProps) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[10px] uppercase tracking-wide text-anthracite-300">
+      <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
         {label}
       </span>
       <span className="text-sm font-semibold text-white tabular-nums">{value}</span>

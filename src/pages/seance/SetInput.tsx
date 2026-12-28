@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { cn } from '@/lib/cn';
 import { ChargeType } from '@/engine/models';
 import { triggerHaptic } from '@/lib/haptics';
@@ -46,6 +52,23 @@ const RPE_MIN = 6;
 const RPE_MAX = 10;
 const RPE_STEP = 0.5;
 
+/** Bornes de saisie : au-delà, le chiffre de trop est ignoré (pas ramené au maximum). */
+const REPS_MAX = 99;
+const LOAD_MAX_KG = 999;
+
+/**
+ * Toucher une case sélectionne son contenu : le chiffre tapé remplace l'ancien au
+ * lieu de s'y ajouter. L'appel différé couvre les navigateurs mobiles, qui
+ * reposent le curseur après le focus.
+ */
+function selectOnFocus(e: FocusEvent<HTMLInputElement>): void {
+  const input = e.currentTarget;
+  input.select();
+  requestAnimationFrame(() => {
+    if (document.activeElement === input) input.select();
+  });
+}
+
 /**
  * Repères de l'échelle Réserve, positionnés en `%` dans le
  * MÊME repère que le thumb (0 % = RPE 6 = « 4+ » … 100 % = RPE 10 = « échec »)
@@ -56,7 +79,7 @@ const RESERVE_TICKS = [
   { pct: 25, label: '3' },
   { pct: 50, label: '2' },
   { pct: 75, label: '1' },
-  { pct: 100, label: 'ECHEC' },
+  { pct: 100, label: 'ÉCHEC' },
 ] as const;
 
 /**
@@ -64,12 +87,11 @@ const RESERVE_TICKS = [
  * moteur garde le RPE en interne ; conversion : réserve = 10 − RPE.
  *  - RPE 6  → 4 en réserve → « 4+ » (plancher de l'échelle, on ne descend pas
  *    plus bas : tout ce qui est ≥ 4 en réserve = trop facile pour mesurer)
- *  - RPE 10 → 0 en réserve → « échec »
+ *  - RPE 10 → 0 en réserve → « 0 » (« échec » n'est écrit que sous la barre)
  *  - demi-crans : 2,5 en réserve… (virgule décimale FR)
  */
 function reserveLabel(rpe: number): string {
   const rir = 10 - rpe;
-  if (rir <= 0) return 'ECHEC';
   if (rir >= 4) return '4+';
   return Number.isInteger(rir) ? String(rir) : String(rir).replace('.', ',');
 }
@@ -164,7 +186,7 @@ export function SetInput({
           droite et atteignable du pouce. */}
       <div className="flex items-end gap-1.5">
         <div className="flex w-10 shrink-0 flex-col gap-0.5">
-          <span className="text-[10px] uppercase tracking-wide text-anthracite-300">
+          <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
             série
           </span>
           <span
@@ -183,7 +205,7 @@ export function SetInput({
           value={entry.reps}
           step={1}
           min={0}
-          max={99}
+          max={REPS_MAX}
           disabled={disableInputs}
           recalibrated={repsRecalibrated}
           onChange={(v) => onChange({ reps: v })}
@@ -199,7 +221,7 @@ export function SetInput({
         />
 
         <div className="flex shrink-0 flex-col gap-0.5">
-          <span className="text-[10px] uppercase tracking-wide text-anthracite-300 opacity-0">
+          <span className="text-[11px] uppercase tracking-wide text-anthracite-300 opacity-0">
             .
           </span>
           <button
@@ -223,7 +245,7 @@ export function SetInput({
               entry.done
                 ? 'bg-gradient-to-b from-green-600 to-green-800 text-white shadow-glow-green'
                 : disableCheck
-                  ? 'cursor-not-allowed bg-anthracite-800 text-anthracite-500'
+                  ? 'cursor-not-allowed bg-anthracite-800 text-anthracite-400'
                   : 'bg-anthracite-700 text-anthracite-300 hover:text-white',
               justChecked && 'motion-safe:animate-tick-pop',
               justUnchecked && 'motion-safe:animate-tick-unpop',
@@ -289,12 +311,13 @@ function Stepper({
   }
 
   const displayValue = value === null ? '' : String(value);
-  const isAtMin = value !== null && value <= min;
+  // Case vide : rien à diminuer (« − » y écrivait 0).
+  const isAtMin = value === null || value <= min;
   const isAtMax = value !== null && max !== undefined && value >= max;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="whitespace-nowrap text-[10px] uppercase tracking-wide text-anthracite-300">
+      <span className="whitespace-nowrap text-[11px] uppercase tracking-wide text-anthracite-300">
         {label}
       </span>
       <div className="flex h-11 items-stretch overflow-hidden rounded border border-anthracite-700">
@@ -305,7 +328,7 @@ function Stepper({
           disabled={disabled || isAtMin}
           onClick={() => bump(-step)}
           className={cn(
-            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-500',
+            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
             flash,
           )}
         >
@@ -320,6 +343,7 @@ function Stepper({
           max={max}
           disabled={disabled}
           value={displayValue}
+          onFocus={selectOnFocus}
           onChange={(e) => {
             const raw = e.target.value;
             if (raw === '') {
@@ -331,6 +355,7 @@ function Stepper({
               onChange(null);
               return;
             }
+            if (max !== undefined && parsed > max) return;
             onChange(clamp(parsed));
           }}
           className={cn(
@@ -345,7 +370,7 @@ function Stepper({
           disabled={disabled || isAtMax}
           onClick={() => bump(step)}
           className={cn(
-            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-500',
+            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
             flash,
           )}
         >
@@ -380,7 +405,7 @@ function LoadField({
   if (bodyweightOnly) {
     return (
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[10px] uppercase tracking-wide text-anthracite-300">
+        <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
           charge
         </span>
         <div
@@ -395,7 +420,7 @@ function LoadField({
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="text-[10px] uppercase tracking-wide text-anthracite-300">
+      <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
         kg
       </span>
       <KgStepper
@@ -433,12 +458,13 @@ function KgStepper({
 
   function bump(delta: number) {
     const base = value ?? 0;
-    const next = Math.max(0, Math.round((base + delta) * 100) / 100);
+    const next = Math.min(LOAD_MAX_KG, Math.max(0, Math.round((base + delta) * 100) / 100));
     onChange(next);
   }
 
   const displayValue = value === null ? '' : String(value);
-  const isAtMin = value !== null && value <= 0;
+  // Case vide : rien à diminuer (« − » y écrivait 0).
+  const isAtMin = value === null || value <= 0;
   const flash = recalibrated ? FIELD_FLASH : undefined;
 
   return (
@@ -450,7 +476,7 @@ function KgStepper({
         disabled={disabled || isAtMin}
         onClick={() => bump(-STEP)}
         className={cn(
-          'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-500',
+          'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
           flash,
         )}
       >
@@ -463,6 +489,7 @@ function KgStepper({
         step={0.5}
         disabled={disabled}
         value={displayValue}
+        onFocus={selectOnFocus}
         onChange={(e) => {
           const raw = e.target.value;
           if (raw === '') {
@@ -470,6 +497,7 @@ function KgStepper({
             return;
           }
           const parsed = Number.parseFloat(raw);
+          if (parsed > LOAD_MAX_KG) return;
           onChange(Number.isFinite(parsed) ? parsed : null);
         }}
         className={cn(
@@ -484,7 +512,7 @@ function KgStepper({
         disabled={disabled}
         onClick={() => bump(STEP)}
         className={cn(
-          'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-500',
+          'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
           flash,
         )}
       >
@@ -562,18 +590,12 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
   return (
     <div className="mt-3 px-1">
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <span className="text-[10px] uppercase tracking-wide text-anthracite-300">
+        <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
           reps en réserve
         </span>
         <span
           data-testid={`rpe-value-${index}`}
-          className={cn(
-            'font-display leading-none tabular-nums tracking-wide text-white',
-            // « ECHEC » (5 lettres) paraissait énorme à côté des
-            // valeurs courtes (4+, 3, 2, 1) : on le réduit d'un cran, sans
-            // toucher la taille des autres valeurs.
-            reserveLabel(rpe) === 'ECHEC' ? 'text-sm' : 'text-base',
-          )}
+          className="font-display text-base leading-none tabular-nums tracking-wide text-white"
         >
           {reserveLabel(rpe)}
         </span>
@@ -633,13 +655,14 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
             }}
             style={{ pointerEvents: 'none' }}
             className="absolute inset-0 h-full w-full opacity-0"
-            aria-label="Reps en réserve : de 4+ (facile) à l'échec"
+            aria-label="Reps en réserve : de 4+ (facile) à 0 (échec)"
+            aria-valuetext={reserveLabel(rpe)}
           />
         </div>
 
         <div
           aria-hidden="true"
-          className="relative mt-1 h-3 text-[9px] tabular-nums text-anthracite-500"
+          className="relative mt-1.5 h-4 text-[11px] leading-4 tabular-nums text-anthracite-300"
         >
           {RESERVE_TICKS.map((t) => (
             <span key={t.label} className="absolute -translate-x-1/2" style={{ left: `${t.pct}%` }}>

@@ -131,7 +131,7 @@ export function ProgramBuilder({
         <h1 className="font-display text-3xl leading-tight tracking-wide text-white">
           Tes séances
         </h1>
-        <p className="text-sm leading-relaxed text-anthracite-300 text-justify">
+        <p className="text-sm leading-relaxed text-anthracite-300 ">
           Pars de séances vides et ajoute tes exercices.
         </p>
       </header>
@@ -213,7 +213,7 @@ export function ProgramBuilder({
                   {day.target_muscles_focus.map((m) => (
                     <span
                       key={m}
-                      className="rounded bg-anthracite-700 px-2 py-0.5 text-[10px] text-anthracite-100"
+                      className="rounded bg-anthracite-700 px-2 py-0.5 text-[11px] text-anthracite-100"
                     >
                       {muscleLabel(m)}
                     </span>
@@ -347,7 +347,7 @@ function TensionPanel({ tension }: { readonly tension: ProgramTension }) {
       )}
     >
       <header className="flex items-baseline justify-between">
-        <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-anthracite-300">
+        <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-anthracite-300">
           Durée estimée par séance
         </span>
         <span
@@ -359,7 +359,7 @@ function TensionPanel({ tension }: { readonly tension: ProgramTension }) {
       </header>
       {tension.tooLong ? (
         <>
-          <p className="text-xs leading-relaxed text-orange-200 text-justify">
+          <p className="text-xs leading-relaxed text-orange-200 ">
             Au moins une séance dépasse {SESSION_DURATION_WARN_MIN} min
             (max ~{max} min). Pour rester dans tes créneaux, tu peux&nbsp;:
           </p>
@@ -405,7 +405,7 @@ function PedagogyPanel({
         <span aria-hidden="true">{open ? '−' : '+'}</span>
       </button>
       {open && (
-        <div className="flex flex-col gap-2 text-xs leading-relaxed text-anthracite-100 text-justify">
+        <div className="flex flex-col gap-2 text-xs leading-relaxed text-anthracite-100 ">
           <p>
             Ce qui fait progresser un muscle, c'est surtout le nombre de séries
             que tu lui consacres chaque semaine. Kotsh le calcule pour

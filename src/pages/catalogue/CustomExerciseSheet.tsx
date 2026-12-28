@@ -355,7 +355,7 @@ export function CustomExerciseSheet({
                     >
                       {muscleLabel(m)}
                       {variant !== 'off' ? (
-                        <span className="ml-1 text-[10px] opacity-70">
+                        <span className="ml-1 text-[11px] opacity-70">
                           ({COEF_LABELS[String(coef)] ?? coef})
                         </span>
                       ) : null}
@@ -366,7 +366,7 @@ export function CustomExerciseSheet({
                         data-testid={`custom-muscle-promote-${m}`}
                         aria-label={`Passer ${muscleLabel(m)} en principal`}
                         onClick={() => makePrincipal(m)}
-                        className="border-l border-sang-900 px-1.5 text-[10px] hover:bg-sang-800/40"
+                        className="border-l border-sang-900 px-1.5 text-[11px] hover:bg-sang-800/40"
                       >
                         ★
                       </button>

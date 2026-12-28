@@ -11,6 +11,7 @@ import { dateKey, type CalendarDay } from '@/lib/dashboard';
 import { muscleListInSentence } from '@/lib/progress';
 import { dayDisplayName, formatLongDate, sessionDisplayName } from '@/lib/session-label';
 import {
+  countsToday,
   forecastNotedDays,
   isKotshMode,
   keepsContent,
@@ -22,6 +23,7 @@ import { useCoachOsStore } from '@/store';
 import type { Catalog } from '@/engine/catalog';
 import type { SessionFeedback, SetFeedback, WeeklyTemplate } from '@/engine/models';
 import { displayExerciseName } from '@/lib/catalog-filter';
+import { formatDecimal } from '@/lib/format';
 import { useGymBrand, useToday } from '@/store/selectors';
 
 interface PlanDaySheetProps {
@@ -158,6 +160,7 @@ export function PlanDaySheet({ open, day, cyclePlan, onClose }: PlanDaySheetProp
               <span className="text-sm font-semibold text-white">Contenu prévisionnel</span>
               <DayContent proposal={proposal} catalog={catalog} cyclePlan={cyclePlan} />
               <p className="text-xs leading-relaxed text-anthracite-300">
+                {countsToday(sources!, todayKey) && "En comptant ta séance d'aujourd'hui. "}
                 Il changera selon tes séances d'ici là.
               </p>
             </div>
@@ -373,8 +376,8 @@ function CompletedSessionBlock({
                 >
                   <span className="min-w-0 truncate">{name}</span>
                   <span className="shrink-0 tabular-nums text-anthracite-300">
-                    {r.setsDone}×{repsPerSet} @ {r.avgLoadKg.toFixed(1)} kg ·
-                    réserve {(10 - r.avgRpe).toFixed(1)}
+                    {r.setsDone}×{repsPerSet} @ {formatDecimal(r.avgLoadKg).replace(/,0$/, '')}&nbsp;kg ·
+                    réserve {formatDecimal(10 - r.avgRpe).replace(/,0$/, '')}
                   </span>
                 </li>
               );

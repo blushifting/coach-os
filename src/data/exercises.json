@@ -141,7 +141,7 @@
   },
   {
     "id": "smith_bench",
-    "nom_fr": "Bench press Smith machine",
+    "nom_fr": "Développé couché Smith machine",
     "synonymes": [],
     "pattern": "push_h",
     "type": "compound",
@@ -863,7 +863,7 @@
   },
   {
     "id": "inverted_row",
-    "nom_fr": "Inverted row (rowing horizontal corps)",
+    "nom_fr": "Rowing inversé",
     "synonymes": [],
     "pattern": "pull_h",
     "type": "compound",
@@ -1510,7 +1510,7 @@
   },
   {
     "id": "rdl_bb",
-    "nom_fr": "Romanian deadlift barre",
+    "nom_fr": "Soulevé de terre roumain barre",
     "synonymes": [],
     "pattern": "hinge",
     "type": "compound",
@@ -1543,7 +1543,7 @@
   },
   {
     "id": "rdl_db",
-    "nom_fr": "Romanian deadlift haltères",
+    "nom_fr": "Soulevé de terre roumain haltères",
     "synonymes": [],
     "pattern": "hinge",
     "type": "compound",
@@ -1576,7 +1576,7 @@
   },
   {
     "id": "single_leg_rdl",
-    "nom_fr": "RDL unilatéral",
+    "nom_fr": "Soulevé de terre roumain unilatéral",
     "synonymes": [],
     "pattern": "hinge",
     "type": "compound",
@@ -1954,7 +1954,7 @@
   },
   {
     "id": "calf_seated_machine",
-    "nom_fr": "Calf raise assis machine",
+    "nom_fr": "Mollets assis machine",
     "synonymes": [],
     "pattern": "isolation",
     "type": "isolation",
@@ -1982,7 +1982,7 @@
   },
   {
     "id": "calf_smith",
-    "nom_fr": "Calf raise smith machine",
+    "nom_fr": "Mollets Smith machine",
     "synonymes": [],
     "pattern": "isolation",
     "type": "isolation",
@@ -2008,7 +2008,7 @@
   },
   {
     "id": "calf_db_single",
-    "nom_fr": "Calf raise haltère unilatéral",
+    "nom_fr": "Mollets haltère unilatéral",
     "synonymes": [],
     "pattern": "isolation",
     "type": "isolation",
@@ -2361,7 +2361,7 @@
   },
   {
     "id": "cable_rear_delt_fly",
-    "nom_fr": "Rear delt fly poulie (cross)",
+    "nom_fr": "Oiseau à la poulie",
     "synonymes": [],
     "pattern": "isolation",
     "type": "isolation",

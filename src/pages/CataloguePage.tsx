@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Card } from '@/components/Card';
-import { ChargeType, type Exercise } from '@/engine/models';
+import type { Exercise } from '@/engine/models';
 import {
   applyFilters,
+  CHARGE_BANDS,
   EMPTY_FILTERS,
   hasActiveFilters,
   type CatalogFilters,
@@ -17,37 +18,6 @@ import { CustomExerciseSheet } from './catalogue/CustomExerciseSheet';
 import { ExerciseCard } from './catalogue/ExerciseCard';
 import { FavoriteStar } from './catalogue/FavoriteStar';
 import { FiltersSheet } from './catalogue/FiltersSheet';
-
-/**
- * Bandeaux regroupés par famille d'équipement. Un bandeau
- * peut couvrir plusieurs `ChargeType` : « Assisté » est fondu dans **Machine**
- * (catégorie déjà large) et « Lesté » dans **Poids du corps / Lesté**, pour
- * alléger le menu du catalogue. Chaque carte garde son badge réel (Assisté /
- * Lesté restent lisibles par exercice). Ordre : machines, poulies, poids libres,
- * dérivés du poids du corps en dernier.
- */
-const CHARGE_BANDS: readonly {
-  readonly key: string;
-  readonly label: string;
-  readonly badge: ChargeType;
-  readonly charges: readonly ChargeType[];
-}[] = [
-  {
-    key: 'machine',
-    label: 'Machine',
-    badge: ChargeType.MACHINE_STACK,
-    charges: [ChargeType.MACHINE_STACK, ChargeType.BODYWEIGHT_ASSISTED],
-  },
-  { key: 'cable', label: 'Poulie', badge: ChargeType.CABLE, charges: [ChargeType.CABLE] },
-  { key: 'barbell', label: 'Barre', badge: ChargeType.BARBELL, charges: [ChargeType.BARBELL] },
-  { key: 'dumbbell', label: 'Haltères', badge: ChargeType.DUMBBELL, charges: [ChargeType.DUMBBELL] },
-  {
-    key: 'bodyweight',
-    label: 'Poids du corps / Lesté',
-    badge: ChargeType.BODYWEIGHT,
-    charges: [ChargeType.BODYWEIGHT, ChargeType.BODYWEIGHT_LOADED],
-  },
-] as const;
 
 /**
  * Onglet Catalogue.
@@ -141,9 +111,7 @@ export default function CataloguePage() {
       onClick={() => setSelected(ex)}
       e1rm={e1rmMap[ex.id] ?? null}
       isFavorite={favoriteIds.has(ex.id)}
-      onToggleFavorite={
-        demoActive ? undefined : () => void engine.toggleFavorite(ex.id)
-      }
+      onToggleFavorite={demoActive ? undefined : () => void engine.toggleFavorite(ex.id)}
     />
   );
 
@@ -176,7 +144,7 @@ export default function CataloguePage() {
               {active && (
                 <span
                   data-testid="catalogue-filters-badge"
-                  className="rounded-full bg-sang-900 px-1.5 text-[10px] text-white"
+                  className="rounded-full bg-sang-900 px-1.5 text-[11px] text-white"
                 >
                   {activeChipsCount(filters)}
                 </span>
@@ -213,8 +181,8 @@ export default function CataloguePage() {
       {results.length === 0 ? (
         <Card data-testid="catalogue-empty">
           <p className="text-sm text-anthracite-300">
-            Aucun exercice ne correspond à ces filtres. Essaie d'en retirer un ou
-            de modifier la recherche.
+            Aucun exercice ne correspond à ces filtres. Essaie d'en retirer un ou de modifier la
+            recherche.
           </p>
         </Card>
       ) : (
@@ -240,8 +208,7 @@ export default function CataloguePage() {
                   data-testid="catalogue-favoris-empty"
                   className="px-2 py-1.5 text-xs leading-snug text-anthracite-400"
                 >
-                  Aucun favori pour l'instant. Touche l'étoile d'un exercice
-                  pour l'ajouter ici.
+                  Aucun favori pour l'instant. Touche l'étoile d'un exercice pour l'ajouter ici.
                 </p>
               )}
             </CatalogueBand>
@@ -274,10 +241,7 @@ export default function CataloguePage() {
         e1rm={selected === null ? null : (e1rmMap[selected.id] ?? null)}
         onClose={() => setSelected(null)}
       />
-      <CustomExerciseSheet
-        open={customOpen}
-        onClose={() => setCustomOpen(false)}
-      />
+      <CustomExerciseSheet open={customOpen} onClose={() => setCustomOpen(false)} />
     </section>
   );
 }

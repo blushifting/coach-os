@@ -163,8 +163,8 @@ export interface CommitSessionFeedbackArgs {
   /**
    * Exos dont la MAJ e1RM de cette séance est DÉFINITIVE (≥ 1 série
    * informative, RPE > 4+). Seuls ceux-là reçoivent un snapshot daté (→ passent
-   * en confidence 'measured'). Les MAJ provisoires (séance tout-4+) remontent
-   * `state.e1rm` mais ne snapshotent pas → l'exo reste en calibration. Absent →
+   * en confidence 'measured'). Une séance tout-4+ ne snapshote pas : un exo jamais
+   * mesuré reste en calibration, un exo mesuré garde son Plafond. Absent →
    * comportement legacy (snapshot de tous les exos touchés).
    */
   definitiveExoIds?: ReadonlySet<string>;

@@ -19,6 +19,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Sheet } from '@/components/Sheet';
 import { useEngine } from '@/hooks/useEngine';
+import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode } from '@/store/selectors';
@@ -132,7 +133,7 @@ export function EquipmentOverrideSheet({
   return (
     <Sheet open={open} onClose={onClose} title="Charges de ta salle">
       <div className="flex flex-col gap-3" data-testid="equip-override-sheet">
-        <p className="text-justify text-sm text-anthracite-300">
+        <p className="text-sm text-anthracite-300">
           Ajuste les charges disponibles pour <strong className="text-white">{exercise.nom_fr}</strong>{' '}
           si ton matériel diffère du catalogue (haltères par 2 kg, machine
           plafonnée…). Laisse une case décochée pour garder la valeur par
@@ -142,7 +143,7 @@ export function EquipmentOverrideSheet({
         <FieldRow
           label="Palier d'incrément"
           suffix=" kg"
-          hint={`Catalogue : ${exercise.inc_kg} kg`}
+          hint={`Catalogue : ${formatNumber(exercise.inc_kg)} kg`}
           field={incField}
           onChange={setIncField}
           testId="override-inc"
@@ -183,7 +184,7 @@ export function EquipmentOverrideSheet({
                 aria-label="Forcer le poids du corps seulement"
               />
             </label>
-            <p className="text-justify text-[11px] leading-relaxed text-anthracite-300">
+            <p className="text-[11px] leading-relaxed text-anthracite-300">
               Coché&nbsp;: l'app garde la charge à 0 et fait progresser le nombre
               de répétitions. Décoche si tu veux ajouter du lest (une charge en
               plus du poids du corps).

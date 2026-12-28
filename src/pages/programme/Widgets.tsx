@@ -146,10 +146,10 @@ function CycleWidget({ sessions, planned }: { readonly sessions: number; readonl
   return (
     <TileLink to="/progres?tab=cycles">
       <WidgetShell testId="widget-cycle" label="Cycle">
-        <div className="flex flex-1 items-center gap-3.5">
+        <div className="flex flex-1 items-center gap-2.5">
           <ProgressRing value={sessions} total={planned} size={56} strokeWidth={5} />
           <div className="flex flex-col leading-none">
-            <span className="flex items-baseline gap-1">
+            <span className="flex items-baseline gap-1 whitespace-nowrap">
               <span className="font-display text-3xl font-bold tabular-nums text-white">
                 {sessions}
               </span>
@@ -224,7 +224,7 @@ function RecordWidget({
         <div className="flex min-w-0 flex-col gap-1">
           <span
             className={cn(
-              'line-clamp-2 text-[15px] font-semibold leading-tight',
+              'line-clamp-3 break-words text-sm font-semibold leading-tight',
               record === null ? 'text-anthracite-200' : 'text-white',
             )}
           >

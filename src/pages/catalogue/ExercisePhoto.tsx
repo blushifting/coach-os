@@ -88,7 +88,7 @@ export function ExercisePhoto({
         data-testid={`exercise-photo-frame-1-${exerciseId}`}
       />
       {/* Indicateur discret de cycle 2 frames + crédit photo */}
-      <div className="pointer-events-none absolute bottom-1 right-2 text-[9px] leading-none text-anthracite-300/80">
+      <div className="pointer-events-none absolute bottom-1 right-2 text-[10px] leading-none text-anthracite-300/80">
         free-exercise-db · clic pour masquer
       </div>
     </button>

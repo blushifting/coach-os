@@ -62,7 +62,7 @@ export function ExerciseNoteField({ exerciseId }: { readonly exerciseId: string 
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[10px] uppercase tracking-wide text-anthracite-300">
+      <label htmlFor={id} className="text-[11px] uppercase tracking-wide text-anthracite-300">
         Notes sur l'exercice
       </label>
       {/* `group` : la croix n'apparaît que pendant la saisie (focus dans le bloc). */}
@@ -78,7 +78,7 @@ export function ExerciseNoteField({ exerciseId }: { readonly exerciseId: string 
           placeholder="Réglages de la machine, placement, consignes…"
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
-          className="w-full resize-none rounded-lg border border-anthracite-700 bg-anthracite-900 py-1.5 pl-3 pr-9 text-sm leading-relaxed text-white outline-none placeholder:text-anthracite-500 focus:border-sang-700/60 disabled:opacity-60"
+          className="w-full resize-none rounded-lg border border-anthracite-700 bg-anthracite-900 py-1.5 pl-3 pr-9 text-sm leading-relaxed text-white outline-none placeholder:text-anthracite-400 focus:border-sang-700/60 disabled:opacity-60"
         />
         {draft !== '' && !demoActive && (
           <button

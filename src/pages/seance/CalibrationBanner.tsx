@@ -19,6 +19,7 @@
 import { useMemo } from 'react';
 import { Concept } from '@/components/Concept';
 import type { Exercise } from '@/engine/models';
+import { formatDecimal, formatNumber } from '@/lib/format';
 import {
   computeLiveE1rmFromEntries,
   lastCheckedSetTooEasy,
@@ -32,6 +33,8 @@ interface CalibrationBannerProps {
   readonly bodyweightKg: number;
   readonly confidence: E1rmConfidence;
   readonly entries: ReadonlyArray<SetEntry>;
+  /** Exercice sans charge à régler : c'est son niveau qu'on apprend, pas sa charge. */
+  readonly bodyweightOnly: boolean;
 }
 
 export function CalibrationBanner({
@@ -39,6 +42,7 @@ export function CalibrationBanner({
   bodyweightKg,
   confidence,
   entries,
+  bodyweightOnly,
 }: CalibrationBannerProps) {
   const liveE1rm = useMemo(
     () =>
@@ -76,7 +80,7 @@ export function CalibrationBanner({
         <p className="text-blue-200">
           <span className="font-semibold text-white">
             <Concept topic="plafond">Plafond</Concept> appris&nbsp;:{' '}
-            {liveE1rm.toFixed(1)} kg
+            {formatDecimal(liveE1rm)}&nbsp;kg
           </span>{' '}
           — les séries suivantes sont ajustées automatiquement.
         </p>
@@ -91,7 +95,7 @@ export function CalibrationBanner({
               {' '}
               À la série suivante, essaie autour de{' '}
               <span className="font-semibold text-white">
-                {suggestedLoad} kg
+                {formatNumber(suggestedLoad)}&nbsp;kg
               </span>
               .
             </>
@@ -100,7 +104,11 @@ export function CalibrationBanner({
       ) : (
         <p>
           <span className="font-semibold text-blue-300">
-            {isStale ? 'À recalibrer' : 'On apprend ta charge'}
+            {isStale
+              ? 'À recalibrer'
+              : bodyweightOnly
+                ? 'On apprend ton niveau'
+                : 'On apprend ta charge'}
           </span>{' '}
           —{' '}
           {isStale ? (

@@ -92,7 +92,7 @@ describe('updateE1rmForExercise', () => {
     expect(res!.next).toBeLessThan(110);
   });
 
-  it('Bloc R — séance tout-4+ (RPE 6) : MAJ PROVISOIRE (ratchet haut, non définitive)', () => {
+  it('exercice jamais mesuré, séance tout-4+ : le Plafond monte, sans mesure définitive', () => {
     const state = startUserStub(profileIntermediaireH());
     state.e1rm['bench_bb'] = 100;
     const ex = catalog.get('bench_bb');
@@ -100,20 +100,31 @@ describe('updateE1rmForExercise', () => {
     const fbs: SetFeedback[] = [
       { exercise_id: 'bench_bb', reps_done: 5, load_kg: 90, rpe_perceived: 6 },
     ];
-    const res = updateE1rmForExercise(state, ex, fbs);
+    const res = updateE1rmForExercise(state, ex, fbs, { skipEma: true });
     expect(res!.old).toBe(100);
     expect(res!.next).toBeGreaterThan(110); // max(old, agg), pas d'EMA
     expect(res!.definitive).toBe(false); // pas de snapshot → reste en calibration
   });
 
-  it('Bloc R — une séance tout-4+ ne baisse jamais le plafond (ratchet)', () => {
+  it('exercice déjà mesuré, séance tout-4+ : le Plafond reste au dernier point de sa courbe', () => {
+    const state = startUserStub(profileIntermediaireH());
+    state.e1rm['bench_bb'] = 100;
+    const fbs: SetFeedback[] = [
+      { exercise_id: 'bench_bb', reps_done: 5, load_kg: 90, rpe_perceived: 6 },
+    ];
+    const res = updateE1rmForExercise(state, catalog.get('bench_bb'), fbs);
+    expect(res).toEqual({ old: 100, next: 100, definitive: false });
+    expect(state.e1rm['bench_bb']).toBe(100);
+  });
+
+  it('une séance tout-4+ ne baisse jamais le Plafond', () => {
     const state = startUserStub(profileIntermediaireH());
     state.e1rm['bench_bb'] = 130;
     const ex = catalog.get('bench_bb');
     const fbs: SetFeedback[] = [
       { exercise_id: 'bench_bb', reps_done: 5, load_kg: 90, rpe_perceived: 6 },
     ];
-    const res = updateE1rmForExercise(state, ex, fbs);
+    const res = updateE1rmForExercise(state, ex, fbs, { skipEma: true });
     expect(res!.next).toBe(130);
     expect(res!.definitive).toBe(false);
   });

@@ -16,7 +16,7 @@ import { useReducedMotion } from '@/hooks/useMotion';
 import { MOTION } from '@/lib/motion';
 import { useCoachOsStore } from '@/store';
 import { useDemoMode, useGymBrand, useToday } from '@/store/selectors';
-import { displayExerciseName } from '@/lib/catalog-filter';
+import { compareByCharge, displayExerciseName } from '@/lib/catalog-filter';
 import { weekdayName } from '@/lib/session-label';
 import { muscleListInSentence } from '@/lib/progress';
 import { proposeToday, type DayProposal } from '@/lib/session-proposal';
@@ -56,10 +56,7 @@ const NO_KEYS: ReadonlySet<string> = new Set<string>();
  * l'œuvre du moteur. C'est ce qui permet de ne PAS flasher sa propre saisie. Une
  * case de reps vide qui se remplit (calibration) n'est pas un changement.
  */
-function diffChangedFields(
-  before: SessionEntries,
-  after: SessionEntries,
-): Set<string> {
+function diffChangedFields(before: SessionEntries, after: SessionEntries): Set<string> {
   const out = new Set<string>();
   for (let i = 0; i < after.length; i++) {
     const rowAfter = after[i] ?? [];
@@ -74,6 +71,12 @@ function diffChangedFields(
   }
   return out;
 }
+
+/**
+ * Un exercice fini se replie tout seul. Le toucher parti au même moment pour le
+ * fermer le rouvrirait : pendant ce délai, on l'ignore.
+ */
+const AUTO_COLLAPSE_GUARD_MS = 1000;
 
 /** Index du premier exo pas encore terminé après `from`, ou −1. */
 function nextUnfinishedIdx(entries: SessionEntries, from: number): number {
@@ -154,7 +157,7 @@ export function SessionRunner({
   );
   const resting = proposal?.resting ?? [];
 
-  // Favoris à cocher dans une séance vide, par nom.
+  // Favoris à cocher dans une séance vide, rangés par matériel (sans le dire).
   const favorites = useMemo<readonly Exercise[]>(() => {
     if (catalog === null) return [];
     const inSession = new Set(plan.items.map((it) => it.exercise_id));
@@ -162,8 +165,9 @@ export function SessionRunner({
       .filter((id) => catalog.has(id) && !inSession.has(id))
       .map((id) => catalog.get(id))
       .sort((a, b) =>
-        displayExerciseName(a, brand ?? undefined).localeCompare(
-          displayExerciseName(b, brand ?? undefined),
+        compareByCharge(
+          { charge: a.charge, name: displayExerciseName(a, brand ?? undefined) },
+          { charge: b.charge, name: displayExerciseName(b, brand ?? undefined) },
         ),
       );
   }, [catalog, plan.items, userState?.favorite_exercise_ids, brand]);
@@ -196,6 +200,8 @@ export function SessionRunner({
   // scroll qui se déclenche alors qu'on voit déjà la cible est une nuisance.
   const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
   const [scrollToIdx, setScrollToIdx] = useState<number | null>(null);
+  // Dernier exercice replié tout seul, et quand (cf. `AUTO_COLLAPSE_GUARD_MS`).
+  const autoCollapsed = useRef<{ exerciseId: string; at: number } | null>(null);
   useEffect(() => {
     if (scrollToIdx === null) return;
     // Le repli de la carte terminée (300 ms) déplace la cible : viser avant sa
@@ -239,12 +245,7 @@ export function SessionRunner({
     for (const item of plan.items) {
       // Modèle unifié : confidence pilotée par les snapshots datés pour
       // TOUS les exos (plus de cas spécial `e1RM_app`).
-      out[item.exercise_id] = e1rmConfidenceFor(
-        item.exercise_id,
-        e1rm,
-        snapshots,
-        today,
-      );
+      out[item.exercise_id] = e1rmConfidenceFor(item.exercise_id, e1rm, snapshots, today);
     }
     return out;
   }, [plan.items, userState?.e1rm, snapshots, today]);
@@ -278,14 +279,12 @@ export function SessionRunner({
           if (!ne || !oe) continue;
           // Cas 1 : transition done=false→true avec reps valides — déclenche
           // le pré-remplissage des reps sur les séries non-cochées (UX).
-          const newDone =
-            ne.done && !oe.done && ne.reps !== null && ne.reps > 0;
+          const newDone = ne.done && !oe.done && ne.reps !== null && ne.reps > 0;
           // Cas 2 : la série vient de devenir fiable pour le live e1rm
           // (typiquement : l'user a coché puis renseigné le rpe). Déclenche
           // le recalibrage des charges. Sans ce 2e cas, le rpe
           // saisi après la coche ne propageait jamais aux sets suivants.
-          const newReliable =
-            isCountableForLiveE1rm(ne) && !isCountableForLiveE1rm(oe);
+          const newReliable = isCountableForLiveE1rm(ne) && !isCountableForLiveE1rm(oe);
           if (newDone || newReliable) {
             triggeredIdx = i;
             triggeredSetIdx = j;
@@ -296,8 +295,7 @@ export function SessionRunner({
       if (triggeredIdx >= 0) {
         const exId = plan.items[triggeredIdx]?.exercise_id;
         const isCalibrating =
-          exId !== undefined &&
-          (confidenceByExo[exId] ?? 'measured') !== 'measured';
+          exId !== undefined && (confidenceByExo[exId] ?? 'measured') !== 'measured';
         // État AVANT les réécritures automatiques : sert de référence pour
         // savoir ce que l'algo a touché (cf. `diffChangedFields`).
         const beforeAuto = next;
@@ -345,6 +343,7 @@ export function SessionRunner({
         const oldAllDone = oldRow.length > 0 && oldRow.every((s) => s.done);
         if (newAllDone && !oldAllDone) {
           justCompletedIdx = i;
+          autoCollapsed.current = { exerciseId: exoId, at: Date.now() };
           if (prevCollapsed[exoId] !== undefined) {
             nextCollapsed ??= { ...prevCollapsed };
             delete nextCollapsed[exoId];
@@ -390,7 +389,7 @@ export function SessionRunner({
           {/* `whitespace-nowrap` + shrink-0 sur le wrapper pour que
               "Séries 12/12" reste sur une ligne quand X a 2 chiffres. */}
           <div className="flex flex-col items-end gap-0.5">
-            <span className="text-[10px] uppercase tracking-[0.18em] text-anthracite-300">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-anthracite-300">
               Séries
             </span>
             <span className="whitespace-nowrap font-display text-3xl leading-none tabular-nums text-white">
@@ -442,7 +441,10 @@ export function SessionRunner({
           proposal={proposal}
           onRestore={() =>
             void engine.setCurrentSessionItems(
-              (proposal?.exercises ?? []).map((e) => ({ exerciseId: e.exercise_id, nSets: e.sets })),
+              (proposal?.exercises ?? []).map((e) => ({
+                exerciseId: e.exercise_id,
+                nSets: e.sets,
+              })),
             )
           }
         />
@@ -472,11 +474,20 @@ export function SessionRunner({
             collapsedOverrides[item.exercise_id] ?? (demoActive && i === 0 ? false : undefined),
             entrySets,
           );
-          const toggleCollapsed = () =>
+          const toggleCollapsed = () => {
+            const auto = autoCollapsed.current;
+            if (
+              collapsed &&
+              auto?.exerciseId === item.exercise_id &&
+              Date.now() - auto.at < AUTO_COLLAPSE_GUARD_MS
+            ) {
+              return;
+            }
             setCurrentSessionCollapsed({
               ...collapsedOverrides,
               [item.exercise_id]: !collapsed,
             });
+          };
           // L'exo est en mode "Poids du corps seulement" si l'user
           // a posé `pdc_only: true` dans son EquipmentOverride. SetInput
           // adapte alors le rendu de la charge (badge "Poids du corps"
@@ -507,7 +518,7 @@ export function SessionRunner({
                 data-testid={`exo-card-${i}`}
                 data-exercise-id={item.exercise_id}
               >
-                <header className="flex items-center gap-2">
+                <header className="flex items-center gap-3">
                   {ex !== null && <ChargeBadge charge={ex.charge} size={24} />}
                   {/* Toucher le nom fait la même chose que la flèche. */}
                   <button
@@ -566,7 +577,17 @@ export function SessionRunner({
                     onClick={() => setDetail({ exerciseId: item.exercise_id, itemIndex: i })}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-anthracite-700 text-anthracite-300 transition hover:bg-anthracite-600 hover:text-white"
                   >
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
                       <circle cx="12" cy="12" r="9" />
                       <path d="M12 11v5" />
                       <path d="M12 7.5h.01" />
@@ -584,7 +605,16 @@ export function SessionRunner({
                     onClick={() => setConfirmRemove(i)}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-anthracite-700 text-anthracite-300 transition hover:bg-sang-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      aria-hidden="true"
+                    >
                       <line x1="6" y1="6" x2="18" y2="18" />
                       <line x1="18" y1="6" x2="6" y2="18" />
                     </svg>
@@ -610,7 +640,10 @@ export function SessionRunner({
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       aria-hidden="true"
-                      className={cn('transition-transform duration-300', collapsed ? '' : 'rotate-180')}
+                      className={cn(
+                        'transition-transform duration-300',
+                        collapsed ? '' : 'rotate-180',
+                      )}
                     >
                       <path d="M6 9l6 6 6-6" />
                     </svg>
@@ -648,6 +681,7 @@ export function SessionRunner({
                         bodyweightKg={bodyweight}
                         confidence={confidenceByExo[item.exercise_id] ?? 'measured'}
                         entries={entrySets}
+                        bodyweightOnly={ex.charge === ChargeType.BODYWEIGHT || pdcOnly}
                       />
                     ) : null}
 
@@ -665,8 +699,8 @@ export function SessionRunner({
                         <span className="font-semibold text-blue-200">
                           Tu maîtrises cet exercice au poids du corps.
                         </span>{' '}
-                        Pour progresser encore, ajoute du lest ou passe à une
-                        variante plus difficile.
+                        Pour progresser encore, ajoute du lest ou passe à une variante plus
+                        difficile.
                       </p>
                     )}
 
@@ -744,14 +778,16 @@ export function SessionRunner({
         description={
           incomplete ? (
             <>
-              Tu as coché <strong>{done}/{total}</strong> séries. En terminant,
-              les séries non cochées comptent comme non faites, et tu ne pourras
-              plus modifier la séance.
+              Tu as coché{' '}
+              <strong>
+                {done}/{total}
+              </strong>{' '}
+              séries. En terminant, les séries non cochées comptent comme non faites, et tu ne
+              pourras plus modifier la séance.
             </>
           ) : (
             <>
-              Toutes tes séries sont cochées. Kotsh enregistre la séance et met
-              à jour tes Plafonds.
+              Toutes tes séries sont cochées. Kotsh enregistre la séance et met à jour tes Plafonds.
             </>
           )
         }
@@ -783,9 +819,8 @@ export function SessionRunner({
         title="Annuler la séance ?"
         description={
           <>
-            La séance sera retirée du calendrier comme si elle n'avait jamais
-            été programmée. Les séries que tu as validées ne seront pas
-            enregistrées.
+            La séance sera retirée du calendrier comme si elle n'avait jamais été programmée. Les
+            séries que tu as validées ne seront pas enregistrées.
           </>
         }
         confirmLabel="Annuler la séance"
@@ -825,9 +860,7 @@ export function SessionRunner({
       <AddExerciseSheet
         open={addOpen}
         catalog={catalog}
-        existingExerciseIds={
-          new Set(plan.items.map((it) => it.exercise_id))
-        }
+        existingExerciseIds={new Set(plan.items.map((it) => it.exercise_id))}
         onClose={() => setAddOpen(false)}
         onAdded={(id) => {
           // Un exercice qu'on vient d'ajouter s'ouvre : c'est pour le faire.
@@ -845,21 +878,17 @@ export function SessionRunner({
         title="Retirer cet exercice ?"
         description={(() => {
           if (confirmRemove === null) return null;
-          const rowDone =
-            (entries[confirmRemove] ?? []).filter((s) => s.done).length;
+          const rowDone = (entries[confirmRemove] ?? []).filter((s) => s.done).length;
           if (rowDone > 0) {
             return (
               <>
-                Tu as déjà coché <strong>{rowDone}</strong> série(s) sur cet
-                exercice. Le retirer effacera ces saisies — elles ne seront
-                pas enregistrées.
+                Tu as déjà coché <strong>{rowDone}</strong>&nbsp;série
+                {rowDone > 1 ? 's' : ''} sur cet exercice. Le retirer effacera ces saisies&nbsp;:
+                elles ne seront pas enregistrées.
               </>
             );
           }
-          return (
-            <>L'exercice quitte la séance en cours. Tu peux le remettre à tout
-            moment.</>
-          );
+          return <>L'exercice quitte la séance en cours. Tu peux le remettre à tout moment.</>;
         })()}
         confirmLabel="Retirer"
         cancelLabel="Annuler"

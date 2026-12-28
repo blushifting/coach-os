@@ -39,7 +39,7 @@ export function DayCell({ day, onClick }: DayCellProps) {
       )}
       aria-label={`${day.date} — ${STATUS_BADGE_LABEL[day.status]}`}
     >
-      <span className="text-[10px] uppercase tracking-wide leading-none">
+      <span className="text-[11px] uppercase tracking-wide leading-none">
         {WEEKDAY_LABELS[day.dayOfWeek]}
       </span>
       <span className="text-sm font-semibold tabular-nums leading-none">{dayOfMonth}</span>

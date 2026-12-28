@@ -69,18 +69,18 @@ export function WelcomeBanner({ feedbackCount }: WelcomeBannerProps) {
       >
         ×
       </button>
-      <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-sang-400">
+      <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-sang-400">
         Bienvenue
       </span>
       <h2 className="pr-8 font-display text-2xl leading-tight tracking-wide text-white">
         Tout est prêt
       </h2>
-      <p className="text-justify text-sm leading-relaxed text-anthracite-200 hyphens-auto">
+      <p className="text-sm leading-relaxed text-anthracite-200">
         Pour lancer ta première séance, tape la case{' '}
         <span className="font-medium text-white">d'aujourd'hui</span> dans le
         calendrier (en rouge).
       </p>
-      <p className="text-justify rounded-lg border border-violet-700/40 bg-violet-900/20 px-3 py-2 text-[12px] leading-relaxed text-anthracite-100 hyphens-auto">
+      <p className="rounded-lg border border-violet-700/40 bg-violet-900/20 px-3 py-2 text-[12px] leading-relaxed text-anthracite-100">
         <span className="font-medium text-violet-300">Comment ça marche&nbsp;: </span>
         Kotsh te suggère une charge et des reps à chaque série.{' '}
         <span className="font-medium text-white">C'est une proposition, pas une obligation.</span>{' '}

@@ -51,7 +51,7 @@ export function RepRangePicker({ exercise }: { readonly exercise: Exercise }) {
             >
               <span className="font-display text-base tabular-nums">{repRangeLabel(key)}</span>
               {key === advised && (
-                <span className={cn('text-[10px]', selected ? 'text-anthracite-200' : 'text-anthracite-400')}>
+                <span className={cn('text-[11px]', selected ? 'text-anthracite-200' : 'text-anthracite-400')}>
                   conseillée
                 </span>
               )}

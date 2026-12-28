@@ -10,8 +10,10 @@
  * Le filtre de fiabilité n_équiv ≤ 15 ne BLOQUE plus la progression ; on
  * distingue deux niveaux fondés sur la réserve (critère 4+) :
  *   - ≥ 1 série « informative » (RPE > 6) → mise à jour DÉFINITIVE (snapshot).
- *   - toutes les séries « trop faciles » (RPE = 6 / 4+) → mise à jour PROVISOIRE
- *     (ratchet vers le haut, pas de snapshot — l'exo reste en calibration).
+ *   - toutes les séries « trop faciles » (RPE = 6 / 4+) → rien ne change pour un exo
+ *     déjà mesuré (le Plafond reste le dernier point de sa courbe) ; pour un exo
+ *     jamais mesuré, mise à jour PROVISOIRE (ratchet vers le haut, pas de snapshot :
+ *     il reste en calibration).
  */
 
 import type { Exercise, SetFeedback, UserState } from './models';
@@ -104,6 +106,7 @@ export interface UpdateE1rmOptions {
    * appliquer le filtre EMA. À utiliser quand l'ancien plafond stocké n'est
    * qu'un bootstrap heuristique (1re séance d'un exo) : mélanger via EMA une
    * valeur agrégée fiable avec une estimation grossière pourrirait la mesure.
+   * C'est aussi ce qui distingue un exo jamais mesuré quand tout est en 4+.
    *
    * Défaut : `false` (comportement EMA standard, séances ≥ 2 d'un exo).
    */
@@ -115,9 +118,10 @@ export interface UpdateE1rmOptions {
  *  - `definitive === true` : au moins une série « informative » (RPE > 4+) →
  *    mesure fiable, un snapshot daté sera créé (confidence → 'measured', l'exo
  *    compte au bilan).
- *  - `definitive === false` : mise à jour PROVISOIRE (toutes les séries à 4+) →
- *    `state.e1rm` est remonté (ratchet) SANS snapshot. L'exo reste en
- *    calibration, on évite juste de redémarrer au même point la fois suivante.
+ *  - `definitive === false` : toutes les séries à 4+. Exo jamais mesuré :
+ *    `state.e1rm` est remonté (ratchet) SANS snapshot, pour ne pas redémarrer au
+ *    même point la fois suivante. Exo déjà mesuré : `next === old`, sinon le
+ *    Plafond s'écarterait du dernier point de sa courbe.
  */
 export interface E1rmUpdate {
   readonly old: number;
@@ -167,9 +171,9 @@ export function updateE1rmForExercise(
 
   let next: number;
   if (!definitive) {
-    // Provisoire (tout en 4+) : ratchet vers le haut uniquement — on ne baisse
-    // jamais le plafond sur une séance non concluante. Pas de snapshot.
-    next = Math.max(old, e1rmAgg);
+    // Tout en 4+ : séance non concluante, pas de snapshot. Seul un exo jamais
+    // mesuré monte, et jamais ne baisse.
+    next = options.skipEma ? Math.max(old, e1rmAgg) : old;
   } else if (options.skipEma) {
     // 1re séance calibrée : adopter e1rmAgg sans EMA (l'ancien plafond n'était
     // qu'un bootstrap heuristique).

@@ -87,7 +87,7 @@ function Group({
 }) {
   return (
     <div className="flex flex-col gap-1 text-[13px] leading-snug">
-      <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-anthracite-300">
+      <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-anthracite-300">
         <span aria-hidden className={`h-2 w-2 rounded-full ${dot}`} />
         {label}
       </span>

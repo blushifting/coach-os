@@ -15,7 +15,7 @@ import { formatSets, markLabel, VolumeBar, VOLUME_TEXT } from '@/components/Volu
 import type { RepRangeSuggestion } from '@/engine/progression';
 import { RepRangeSuggestionCard } from './RepRangeSuggestionCard';
 import { forceTrend } from '@/engine/feedback';
-import { formatDecimal, formatSigned } from '@/lib/format';
+import { displayedDelta, formatDecimal, formatSigned, setsWord } from '@/lib/format';
 import { TREND_TEXT } from '@/lib/trend-colors';
 import type {
   PlafondChange,
@@ -208,7 +208,8 @@ function MuscleVolumeRow({
           {formatSets(data.weekTotal)}
           <span className="text-anthracite-400">
             {' '}
-            {mark === null ? 'séries' : `séries · ${mark}`}
+            {setsWord(data.weekTotal)}
+            {mark !== null && ` · ${mark}`}
           </span>
         </span>
       </div>
@@ -242,8 +243,10 @@ function PlafondRow({
   change: PlafondChange;
   name: string;
 }) {
-  const { exerciseId, oldE, newE, deltaKg, record } = change;
+  const { exerciseId, oldE, newE, record } = change;
   const isFirst = oldE === null;
+  // L'écart des deux valeurs affichées, pour que le compte tombe juste.
+  const delta = isFirst ? 0 : displayedDelta(oldE, newE);
   const trend = forceTrend(change.gainReps);
 
   return (
@@ -275,9 +278,7 @@ function PlafondRow({
         >
           <TrendArrow trend={trend} className="self-center text-[0.9em]" />
           {formatDecimal(oldE!)} → {formatDecimal(newE)}&nbsp;kg
-          {deltaKg !== null && Math.abs(deltaKg) >= 0.05 ? (
-            <span className="text-xs">({formatSigned(deltaKg)})</span>
-          ) : null}
+          {delta !== 0 && <span className="text-xs">({formatSigned(delta)})</span>}
         </span>
       )}
     </li>

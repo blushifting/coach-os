@@ -32,7 +32,7 @@ export const EXERCISE_SYNONYMES: Readonly<Record<string, readonly string[]>> = {
   bench_bb_incl30: ['DC incliné', 'incline bench', 'incliné barre', 'développé incliné', 'DC très incliné', 'incline 45', 'incliné barre 30'],
   bench_bb_decl: ['DC décliné', 'decline bench'],
   bench_bb_close: ['DC serré', 'close grip bench', 'CGBP'],
-  smith_bench: ['DC smith', 'bench smith', 'smith bench press', 'smith chest press'],
+  smith_bench: ['DC smith', 'bench press smith machine', 'bench smith', 'smith bench press', 'smith chest press'],
   bench_db: ['DC haltères', 'développé couché haltères', 'db bench'],
   bench_db_incl30: ['DC incliné haltères', 'incline db bench', 'incliné haltères'],
   bench_db_decl: ['DC décliné haltères', 'decline db bench'],
@@ -110,7 +110,7 @@ export const EXERCISE_SYNONYMES: Readonly<Record<string, readonly string[]>> = {
     'cable row neutre', 'tirage horizontal neutre', 'narrow grip cable row',
     'cable row large', 'tirage horizontal large', 'wide grip cable row',
   ],
-  inverted_row: ['rowing inversé', 'rowing australien', 'australian pullup'],
+  inverted_row: ['inverted row', 'rowing horizontal corps', 'rowing australien', 'australian pullup'],
 
   // Trapèzes
   bb_shrug: ['shrugs', 'shrugs barre', 'haussements épaules', 'barbell shrug'],
@@ -154,9 +154,9 @@ export const EXERCISE_SYNONYMES: Readonly<Record<string, readonly string[]>> = {
   // Ischios / fessiers / lombaires
   deadlift_conv: ['SDT', 'soulevé terre', 'deadlift', 'DL', 'SDT conventionnel', 'SDT sumo', 'sumo deadlift'],
   deadlift_trap_bar: ['trap bar', 'hex bar', 'SDT trap bar', 'trap bar deadlift'],
-  rdl_bb: ['RDL', 'deadlift roumain', 'romanian deadlift', 'stiff leg deadlift', 'SDT jambes tendues'],
-  rdl_db: ['RDL haltères', 'romanian deadlift db'],
-  single_leg_rdl: ['RDL unilatéral', 'single leg deadlift'],
+  rdl_bb: ['RDL', 'deadlift roumain', 'romanian deadlift barre', 'stiff leg deadlift', 'SDT jambes tendues'],
+  rdl_db: ['RDL haltères', 'romanian deadlift haltères', 'romanian deadlift db'],
+  single_leg_rdl: ['RDL unilatéral', 'romanian deadlift unilatéral', 'single leg deadlift'],
   good_morning: ['good morning', 'GM'],
   leg_curl_lying: [
     'leg curl couché', 'lying leg curl', 'machine leg curl',
@@ -191,11 +191,11 @@ export const EXERCISE_SYNONYMES: Readonly<Record<string, readonly string[]>> = {
     'calf press', 'calf press on leg press',
   ],
   calf_seated_machine: [
-    'mollets assis', 'seated calf raise', 'seated calf machine',
+    'calf raise assis machine', 'seated calf raise', 'seated calf machine',
     'machine mollets assis',
   ],
-  calf_smith: ['mollets smith', 'smith calf raise'],
-  calf_db_single: ['mollets haltère', 'mollet unilatéral', 'single leg calf raise'],
+  calf_smith: ['calf raise smith machine', 'smith calf raise'],
+  calf_db_single: ['calf raise haltère unilatéral', 'mollet unilatéral', 'single leg calf raise'],
 
   // Épaules
   ohp_bb_standing: ['OHP', 'développé militaire', 'overhead press', 'military press', 'DM', 'développé épaules', 'OHP assis', 'développé militaire assis', 'seated overhead press', 'seated barbell military press'],
@@ -226,7 +226,7 @@ export const EXERCISE_SYNONYMES: Readonly<Record<string, readonly string[]>> = {
   ],
   face_pull: ['face pull', 'cable face pull'],
   rear_delt_db_fly: ['oiseau', 'rear delt fly', 'rear delt', 'élévations buste penché', 'oiseau torse appuyé', 'chest supported rear delt', 'seated bent over rear delt'],
-  cable_rear_delt_fly: ['rear delt poulie', 'cable rear delt', 'cable rear delt fly'],
+  cable_rear_delt_fly: ['rear delt fly poulie', 'rear delt poulie', 'cable rear delt', 'cable rear delt fly'],
   reverse_pec_deck: [
     'pec deck inversé', 'reverse pec deck', 'rear pec deck',
     'reverse machine flyes', 'rear delt machine',

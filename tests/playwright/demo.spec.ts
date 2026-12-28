@@ -62,6 +62,12 @@ test("démo Alex : tour guidé complet 6 étapes + sortie", async ({ page }) => 
   await expect(page.getByTestId('demo-tour-step-progres-force')).toBeVisible();
   await expect(page).toHaveURL(/\/progres$/);
 
+  // Toucher le nom d'un exercice ouvre sa fiche.
+  await page.locator('[data-testid^="force-name-"]').first().click();
+  await expect(page.getByTestId('catalogue-detail-e1rm')).toBeVisible();
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.getByTestId('catalogue-detail-content')).toBeHidden();
+
   // 7. Suivant → étape 5 = Bilan de cycle
   await page.getByTestId('btn-tour-next').click();
   await expect(page.getByTestId('demo-tour-step-cycle-bilan')).toBeVisible();
