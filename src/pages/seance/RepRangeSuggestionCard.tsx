@@ -6,7 +6,7 @@ import { repRangeLabel, type RepRangeSuggestion } from '@/engine/progression';
 import type { RepRangeKey } from '@/engine/models';
 import { useEngine } from '@/hooks/useEngine';
 import { displayExerciseName } from '@/lib/catalog-filter';
-import { useDemoMode, useGymBrand } from '@/store/selectors';
+import { useGymBrand } from '@/store/selectors';
 
 /** Charge lisible (virgule décimale). */
 function fmtLoad(v: number): string {
@@ -29,7 +29,6 @@ export function RepRangeSuggestionCard({
   readonly style?: React.CSSProperties;
 }) {
   const engine = useEngine();
-  const demoActive = useDemoMode();
   const brand = useGymBrand() ?? undefined;
   const [answer, setAnswer] = useState<RepRangeKey | null>(null);
   const [saving, setSaving] = useState(false);
@@ -70,7 +69,7 @@ export function RepRangeSuggestionCard({
               variant="secondary"
               size="sm"
               fullWidth
-              disabled={demoActive || saving}
+              disabled={saving}
               onClick={() => void choose(to)}
               data-testid="btn-rep-range-accept"
             >
@@ -80,7 +79,7 @@ export function RepRangeSuggestionCard({
               variant="ghost"
               size="sm"
               fullWidth
-              disabled={demoActive || saving}
+              disabled={saving}
               onClick={() => void choose(from)}
               data-testid="btn-rep-range-keep"
             >

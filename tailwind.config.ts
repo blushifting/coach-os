@@ -89,16 +89,7 @@ const config: Config = {
           '50%': { transform: 'scale(1.15)', boxShadow: '0 0 16px 4px rgba(22,163,74,0.5)' },
           '100%': { transform: 'scale(1)', boxShadow: '0 0 16px -2px rgba(22,163,74,0.32)' },
         },
-        // Halo sang pulsant qui parcourt le row une fois (transition douce
-        // mais perceptible). Conservé pour le spotlight « regarde ici » de la
-        // visite démo (DemoMode), où ce n'est pas une validation.
-        'row-flash': {
-          '0%': { backgroundColor: 'rgba(122,26,37,0.15)' },
-          '40%': { backgroundColor: 'rgba(122,26,37,0.40)' },
-          '100%': { backgroundColor: 'rgba(122,26,37,0.10)' },
-        },
-        // 1.16 — flash VERT au moment où une série est validée (remplace
-        // row-flash sur le SetInput). 1.16.2 — pic assombri (green-600).
+        // 1.16 — flash VERT au moment où une série est validée (SetInput). 1.16.2 — pic assombri (green-600).
         'validate-flash': {
           '0%': { backgroundColor: 'rgba(22,101,52,0.15)' },
           '40%': { backgroundColor: 'rgba(22,163,74,0.26)' },
@@ -224,6 +215,11 @@ const config: Config = {
           '45%': { boxShadow: '0 0 18px 3px rgba(182,42,58,0.55)' },
           '100%': { boxShadow: '0 0 0 0 rgba(182,42,58,0)' },
         },
+        // Logo d'aide : il se signale quand les bulles d'un écran viennent d'être fermées.
+        'recall-blink': {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.25' },
+        },
         // Conv #66 — une charge vient d'être recalculée par la calibration.
         // Orange = « attention, ça a changé », sans jugement (ni succès ni erreur).
         // Se termine en transparent : la ligne retrouve son fond de classe.
@@ -239,8 +235,8 @@ const config: Config = {
         },
       },
       animation: {
+        'recall-blink': 'recall-blink 1.4s ease-in-out 6',
         'tick-pop': 'tick-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1)',
-        'row-flash': 'row-flash 600ms ease-out',
         'validate-flash': 'validate-flash 600ms ease-out',
         'reveal-up': 'reveal-up 420ms cubic-bezier(0.16, 1, 0.3, 1) both',
         'draw-line': 'draw-line 900ms cubic-bezier(0.4, 0, 0.2, 1) forwards',

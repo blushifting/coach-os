@@ -75,8 +75,6 @@ export function AddExerciseSheet({
     const cycleStart =
       cycles.find((c) => c.cycle_index === userState.cycle_index)?.start_date ?? null;
     const weekly: Record<string, number> = {};
-    // `today` ancré sur la démo si active : sinon la couverture hebdo
-    // lue à la date réelle est vide et la mise en garde ne se déclenche jamais.
     for (const cov of computeCoverageThisWeek(userState, feedbacks, musclesOf, today, cycleStart)) {
       weekly[cov.muscle] = cov.sets;
     }

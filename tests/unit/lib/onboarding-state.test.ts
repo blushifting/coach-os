@@ -15,6 +15,8 @@ import {
   computeBalanceSuggestions,
   exerciseScreenMuscles,
   favoritesAfterChoices,
+  withDefaultChoices,
+  withoutMuscle,
   followedMuscles,
   makeInitialDraft,
   PRESET_DEFAULT_DEVELOP,
@@ -94,6 +96,24 @@ describe('favoris enregistrés', () => {
     const chosen = new Set(['elevations_laterales_elastique', 'cable_curl', 'leg_press_45']);
     const favs = favoritesAfterChoices(draft(['biceps', 'quadriceps']), previous, chosen, catalog);
     expect(favs).toEqual(['elevations_laterales_elastique', 'cable_curl', 'leg_press_45']);
+  });
+});
+
+describe('laisser un muscle de côté, choix par défaut pour la suite', () => {
+  it('le muscle passe sans objectif, les autres gardent le leur', () => {
+    const d = draft(['pectoraux', 'biceps'], ['ischios']);
+    const sansBiceps = withoutMuscle(d, 'biceps');
+    expect([...sansBiceps.develop]).toEqual(['pectoraux']);
+    expect([...sansBiceps.maintenance]).toEqual(['ischios']);
+    const sansIschios = withoutMuscle(d, 'ischios');
+    expect([...sansIschios.maintenance]).toEqual([]);
+  });
+
+  it("seuls les muscles sans choix prennent l'exercice par défaut", () => {
+    const chosen = withDefaultChoices(['pectoraux', 'biceps'], new Set(['pec_deck']), catalog);
+    expect(chosen.has('pec_deck')).toBe(true);
+    expect(chosen.has(EXERCISE_CHOICES.pectoraux[0]!)).toBe(false);
+    expect(chosen.has(EXERCISE_CHOICES.biceps[0]!)).toBe(true);
   });
 });
 

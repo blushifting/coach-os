@@ -7,6 +7,7 @@ import {
   addDays,
   buildCalendarMatrix,
   computeStreak,
+  idleStreak,
   dateKey,
   weekKeyFor,
   weekStartFor,
@@ -206,6 +207,18 @@ describe('computeStreak', () => {
       { seance_date: '2026-05-05' }, // sem -1
     ];
     expect(computeStreak(fbs, now)).toBe(1);
+  });
+});
+
+describe('idleStreak', () => {
+  const now = parseDateKey('2026-05-13');
+  const le = (...dates: string[]) => dates.map((seance_date) => ({ seance_date }));
+
+  it("dit pourquoi le compte est à zéro : rien de fait, semaine en cours, ou absence", () => {
+    expect(idleStreak([], now, null)).toBe('start');
+    expect(idleStreak(le('2026-05-12'), now, null)).toBe('running');
+    expect(idleStreak(le('2026-04-28', '2026-05-11'), now, null)).toBe('running');
+    expect(idleStreak(le('2026-04-28'), now, null)).toBe('resume');
   });
 });
 

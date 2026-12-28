@@ -40,7 +40,9 @@ function Tick({ size = 14 }: { readonly size?: number }) {
  * Quatre cases : la deuxième reste cochée, la troisième se coche et se décoche
  * lentement, pour montrer qu'on peut en choisir plusieurs.
  */
-function MiniGrid() {
+const MINI = EXERCISE_CHOICES.pectoraux.slice(0, 4);
+
+function MiniGrid({ catalog }: { readonly catalog: Catalog }) {
   const [third, setThird] = useState(false);
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -61,6 +63,14 @@ function MiniGrid() {
             on && i === 2 && 'motion-safe:animate-choice-pulse',
           )}
         >
+          {MINI[i] !== undefined && catalog.has(MINI[i]) && aUneAnimation(MINI[i]) && (
+            <span className="block h-full w-full p-1">
+              <SharedExerciseAnimation
+                exerciseId={MINI[i]}
+                muscles={catalog.get(MINI[i]).muscles}
+              />
+            </span>
+          )}
           {on && (
             <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-sang-600 text-white">
               <Tick size={12} />
@@ -75,9 +85,9 @@ function MiniGrid() {
 /**
  * Après les muscles : le principe de l'app en deux phrases (la séance se prépare
  * au jour le jour), et ce qu'on attend de l'utilisateur, ses exercices préférés.
- * Le mode programme n'est qu'une porte discrète sous le bouton.
+ * Le mode programme est le second bouton.
  */
-export function StartCard() {
+export function StartCard({ catalog }: { readonly catalog: Catalog }) {
   return (
     <div className="flex min-h-full flex-col p-5" data-testid="start-card">
       <CardTitle>Ta séance, prête chaque jour</CardTitle>
@@ -97,7 +107,7 @@ export function StartCard() {
           <p className="text-lg font-semibold leading-snug text-white">
             Toi, tu choisis seulement tes exercices préférés.
           </p>
-          <MiniGrid />
+          <MiniGrid catalog={catalog} />
           <p lang="fr" className="text-sm leading-relaxed text-anthracite-200">
             Pour chaque muscle, coches-en un ou plusieurs. Pas d'avis&nbsp;? On prend celui marqué
             «&nbsp;Par défaut&nbsp;».
@@ -115,6 +125,7 @@ export function ExerciseChoiceCard({
   onToggle,
   catalog,
   brand,
+  onSetAside,
 }: {
   readonly muscle: Muscle;
   /** À développer (sinon à entretenir). */
@@ -123,6 +134,8 @@ export function ExerciseChoiceCard({
   readonly onToggle: (exerciseId: string) => void;
   readonly catalog: Catalog;
   readonly brand: GymBrand | undefined;
+  /** Le muscle passe sans objectif. `null` : c'est le seul à développer, il en faut un. */
+  readonly onSetAside: (() => void) | null;
 }) {
   const [othersOpen, setOthersOpen] = useState(false);
   const proposed = EXERCISE_CHOICES[muscle].filter((id) => catalog.has(id));
@@ -191,6 +204,17 @@ export function ExerciseChoiceCard({
           {othersChosen > 0
             ? `Voir les autres (${othersChosen} choisi${othersChosen > 1 ? 's' : ''})`
             : 'Voir les autres'}
+        </button>
+      )}
+
+      {onSetAside !== null && (
+        <button
+          type="button"
+          onClick={onSetAside}
+          data-testid="choice-aside"
+          className="-mt-3 mx-auto flex min-h-[44px] items-center px-3 text-sm text-anthracite-200 underline decoration-anthracite-500 underline-offset-4 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sang-500/60"
+        >
+          Laisser ce muscle de côté
         </button>
       )}
 

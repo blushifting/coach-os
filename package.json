@@ -1,7 +1,7 @@
 {
   "name": "coach-os",
   "private": true,
-  "version": "3.0.5",
+  "version": "3.0.6",
   "type": "module",
   "description": "Coach OS — PWA d'aide à la musculation autorégulée RPE-based.",
   "scripts": {
@@ -12,7 +12,6 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "generate-icons": "node scripts/generate-icons.mjs",
-    "demo:generate": "tsx --tsconfig tsconfig.app.json scripts/generate-alex-demo.mts",
     "check:rls": "tsx scripts/check-rls.mts",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\" \"tests/**/*.{ts,tsx}\""

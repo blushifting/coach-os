@@ -152,12 +152,12 @@ test('profil : sheet Aide affiche les 13 entrées du glossaire', async ({
     'cycle',
     'poly',
     'iso',
+    'synergiste',
     'etire',
     'volumeHebdo',
     'vminmax',
     'intention',
     'adherence',
-    'vsSem1',
     'prDuJour',
   ];
   for (const t of topics) {

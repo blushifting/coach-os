@@ -8,11 +8,9 @@
  * unique colonne `jsonb`. Un snapshot ≈ 300 Ko après 7 mois d'entraînement,
  * contre 5 Go de bande passante incluse : trois ordres de grandeur de marge.
  *
- * Deux règles non négociables :
- *   1. **Jamais sur le chemin critique.** Aucun appelant n'attend le résultat,
- *      aucune erreur réseau ne remonte à l'écran. `pushSnapshot` ne jette pas.
- *   2. **Jamais en mode démo.** Le snapshot d'Alex n'a rien à faire dans le
- *      cloud de qui que ce soit.
+ * Règle non négociable : **jamais sur le chemin critique.** Aucun appelant
+ * n'attend le résultat, aucune erreur réseau ne remonte à l'écran. `pushSnapshot`
+ * ne jette pas.
  */
 
 import { buildExportPayload } from '@/io/export';
@@ -102,21 +100,18 @@ export function markRestored(at: string): void {
 export type BackupSkip =
   | 'not_configured'
   | 'signed_out'
-  | 'demo'
   | 'conflict'
   | 'offline';
 
 export interface BackupContext {
   readonly configured: boolean;
   readonly userId: string | null;
-  readonly demoMode: boolean;
   readonly hasConflict: boolean;
   readonly online: boolean;
 }
 
 /**
- * Gardes dans l'ordre du doc 12 §3.2 : configuré → connecté → pas en mode
- * démo → en ligne. Le conflit s'intercale avant le réseau : tant que
+ * Gardes dans l'ordre du doc 12 §3.2 : configuré → connecté → en ligne. Le conflit s'intercale avant le réseau : tant que
  * l'utilisateur n'a pas tranché, on n'écrase rien.
  *
  * Fonction pure — c'est elle que les tests couvrent.
@@ -124,7 +119,6 @@ export interface BackupContext {
 export function evaluateBackupGuards(ctx: BackupContext): BackupSkip | null {
   if (!ctx.configured) return 'not_configured';
   if (ctx.userId === null) return 'signed_out';
-  if (ctx.demoMode) return 'demo';
   if (ctx.hasConflict) return 'conflict';
   if (!ctx.online) return 'offline';
   return null;
@@ -135,7 +129,6 @@ function currentContext(force: boolean): BackupContext {
   return {
     configured: isSupabaseConfigured(),
     userId: auth.userId,
-    demoMode: useCoachOsStore.getState().demoMode,
     hasConflict: !force && auth.conflict !== null,
     online: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
   };
@@ -247,7 +240,7 @@ function humanError(message: string): string {
  * Envoie un snapshot complet. Ne jette jamais, renvoie toujours un statut.
  *
  * `force` ne contourne que la garde de conflit (l'utilisateur a explicitement
- * choisi d'écraser le cloud avec cet appareil) — jamais le mode démo ni
+ * choisi d'écraser le cloud avec cet appareil) — jamais
  * l'absence de compte.
  */
 export async function pushSnapshot(

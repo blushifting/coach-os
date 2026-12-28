@@ -88,6 +88,7 @@ import { effectiveLoadForE1rm } from '@/engine/prescription';
 import { buildPrescriptions } from '@/engine/progression';
 import { replayPlafonds } from '@/engine/plafond-replay';
 import { clearLocalBackupFlags, requestBackup } from '@/lib/backup';
+import { resetFirstSteps } from '@/lib/first-steps';
 import {
   importFromJsonString,
   importPayload,
@@ -321,12 +322,10 @@ export async function removeCustomExercise(exerciseId: string): Promise<void> {
  * consentement explicite du user).
  *
  * Idempotent : ne fait rien si `state.current_week_in_cycle` est déjà à
- * la bonne valeur ou plus avancé. Skip aussi en mode démo (la démo a son
- * propre snapshot temporel figé).
+ * la bonne valeur ou plus avancé.
  */
 export async function tickWeekIfNeeded(now: Date = new Date()): Promise<void> {
   const store = useCoachOsStore.getState();
-  if (store.demoMode) return;
   const state = store.userState;
   if (state === null) return;
   const cycle = store.history.cycles.find(
@@ -550,7 +549,7 @@ export async function openTodaySession(
  */
 async function saveCurrentDraft(): Promise<void> {
   const s = useCoachOsStore.getState();
-  if (s.demoMode || s.currentSessionId === null) return;
+  if (s.currentSessionId === null) return;
   if (s.currentSessionPlan === null || s.currentSessionEntries === null) return;
   await txSaveSessionDraft(
     s.currentSessionId,
@@ -615,7 +614,6 @@ export interface UnfinishedSession {
  * série cochée, il n'y a rien à sauver ni à demander.
  */
 export async function findUnfinishedSession(today: string): Promise<UnfinishedSession | null> {
-  if (useCoachOsStore.getState().demoMode) return null;
   const rows = await getDb().sessions.where('seance_date').below(today).sortBy('seance_date');
   for (const row of rows) {
     if (row.status !== 'planned' || row.in_progress === undefined) continue;
@@ -1196,7 +1194,7 @@ export async function recordFeedbackAndCommit(
   await refreshHistory();
   // Sauvegarde cloud aux moments qui comptent. Jamais attendue,
   // jamais bloquante : `requestBackup` pose un drapeau et lance l'envoi en
-  // arrière-plan (inerte sans compte, en démo ou hors ligne).
+  // arrière-plan (inerte sans compte ou hors ligne).
   requestBackup();
   return summary;
 }
@@ -1327,15 +1325,8 @@ export async function resetApp(): Promise<void> {
     lastCycleReview: null,
     catalog,
   });
-  // Reset des dismissals LS de la démo. Sans ça, un user
-  // qui reset l'app après avoir déjà vu la welcome overlay (via Profil >
-  // Aide) skiperait l'intro lors du prochain onboarding auto-launch.
-  try {
-    localStorage.removeItem('coach-os.demo-welcome-seen');
-    localStorage.removeItem('coach-os.welcome-dismissed');
-  } catch {
-    /* ignore */
-  }
+  // Un nouvel utilisateur commence : les premiers pas aussi.
+  resetFirstSteps();
   // L'app repart vierge : on ne veut surtout pas qu'un drapeau
   // « à envoyer » survivant pousse cet état vide par-dessus le cloud.
   clearLocalBackupFlags();

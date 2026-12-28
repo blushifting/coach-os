@@ -10,17 +10,14 @@
 
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { AddExercisesSheet } from '@/components/AddExercisesSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { Sheet } from '@/components/Sheet';
 import type { Exercise } from '@/engine/models';
 import { useEngine } from '@/hooks/useEngine';
 import { useCoachOsStore } from '@/store';
-import { useDemoMode, useGymBrand } from '@/store/selectors';
-import { displayExerciseName } from '@/lib/catalog-filter';
+import { useGymBrand } from '@/store/selectors';
 import { sessionDisplayName } from '@/lib/session-label';
-import { searchExercises } from '@/lib/favorites';
-import { ExerciseEyeButton } from '@/pages/catalogue/ExerciseEyeButton';
 import { PlannedExerciseRow } from '@/components/PlannedExerciseRow';
 
 export default function EditCyclePage() {
@@ -28,7 +25,6 @@ export default function EditCyclePage() {
   const engine = useEngine();
   const catalog = useCoachOsStore((s) => s.catalog);
   const userState = useCoachOsStore((s) => s.userState);
-  const demoActive = useDemoMode();
   const brand = useGymBrand() ?? undefined;
   const favoriteIds = useMemo(
     () => new Set(userState?.favorite_exercise_ids ?? []),
@@ -38,24 +34,17 @@ export default function EditCyclePage() {
   const [editingDay, setEditingDay] = useState<number | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [pickerDay, setPickerDay] = useState<number | null>(null);
-  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
 
   const plan = userState?.current_cycle_plan ?? null;
 
-  const pickerResults = useMemo<readonly Exercise[]>(() => {
-    if (catalog === null || pickerDay === null || plan === null) return [];
-    const day = plan.days[pickerDay];
-    const existing = new Set(day?.exercises.map((e) => e.exercise_id) ?? []);
-    return searchExercises(
-      catalog.all().filter((ex) => !existing.has(ex.id)),
-      query,
-      favoriteIds,
-    );
-  }, [catalog, pickerDay, query, plan, favoriteIds]);
+  const pickedIds = useMemo(
+    () => new Set((pickerDay === null ? [] : (plan?.days[pickerDay]?.exercises ?? [])).map((e) => e.exercise_id)),
+    [pickerDay, plan],
+  );
 
-  // Garde : pas de cycle / catalog / ou démo → on rebondit sur le Programme.
-  if (userState === null || plan === null || catalog === null || demoActive) {
+  // Garde : pas de programme ou de catalogue → retour à l'accueil.
+  if (userState === null || plan === null || catalog === null) {
     return <Navigate to="/programme" replace />;
   }
 
@@ -77,13 +66,13 @@ export default function EditCyclePage() {
     }
   }
 
-  async function addExo(ex: Exercise) {
+  async function toggleExo(ex: Exercise) {
     if (pickerDay === null) return;
+    const slot = plan!.days[pickerDay]!.exercises.findIndex((e) => e.exercise_id === ex.id);
     setBusy(true);
     try {
-      await engine.addExerciseToCycleDay(pickerDay, ex.id);
-      setPickerDay(null);
-      setQuery('');
+      if (slot >= 0) await engine.removeExerciseFromCycleDay(pickerDay, slot);
+      else await engine.addExerciseToCycleDay(pickerDay, ex.id);
     } finally {
       setBusy(false);
     }
@@ -211,12 +200,9 @@ export default function EditCyclePage() {
                   size="sm"
                   fullWidth
                   data-testid={`edit-add-${di}`}
-                  onClick={() => {
-                    setQuery('');
-                    setPickerDay(di);
-                  }}
+                  onClick={() => setPickerDay(di)}
                 >
-                  + Ajouter un exercice
+                  + Ajouter des exercices
                 </Button>
               </Card>
             );
@@ -238,50 +224,16 @@ export default function EditCyclePage() {
         </Button>
       </footer>
 
-      <Sheet
+      <AddExercisesSheet
         open={pickerDay !== null}
         onClose={() => setPickerDay(null)}
-        title="Ajouter un exercice"
-      >
-        <div className="flex flex-col gap-3">
-          <input
-            data-testid="edit-add-search"
-            type="search"
-            autoFocus
-            placeholder="Rechercher un exercice…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full rounded-xl border border-anthracite-700 bg-anthracite-900 px-3 py-2 text-sm text-white outline-none focus:border-sang-700/60"
-          />
-          <ul className="flex max-h-[55dvh] flex-col gap-1 overflow-y-auto pr-1">
-            {pickerResults.length === 0 ? (
-              <li className="px-2 py-4 text-center text-sm text-anthracite-400">
-                Aucun exercice trouvé.
-              </li>
-            ) : (
-              pickerResults.map((ex) => (
-                <li key={ex.id} className="flex items-stretch gap-2">
-                  <button
-                    type="button"
-                    data-testid={`edit-pick-${ex.id}`}
-                    disabled={busy}
-                    onClick={() => void addExo(ex)}
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-anthracite-700 bg-anthracite-900 px-3 py-2 text-left text-sm text-white transition hover:border-sang-700/50 disabled:opacity-50"
-                  >
-                    {favoriteIds.has(ex.id) && (
-                      <span aria-hidden className="shrink-0 text-amber-400">
-                        ★
-                      </span>
-                    )}
-                    <span className="truncate">{displayExerciseName(ex, brand)}</span>
-                  </button>
-                  <ExerciseEyeButton exercise={ex} brand={brand} />
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      </Sheet>
+        catalog={catalog}
+        brand={brand}
+        favoriteIds={favoriteIds}
+        pickedIds={pickedIds}
+        onToggle={(ex) => void toggleExo(ex)}
+        disabled={busy}
+      />
     </div>
   );
 }

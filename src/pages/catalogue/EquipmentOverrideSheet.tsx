@@ -22,7 +22,6 @@ import { useEngine } from '@/hooks/useEngine';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useCoachOsStore } from '@/store';
-import { useDemoMode } from '@/store/selectors';
 import { ChargeType, type Exercise } from '@/engine/models';
 
 interface EquipmentOverrideSheetProps {
@@ -49,7 +48,6 @@ export function EquipmentOverrideSheet({
   onClose,
 }: EquipmentOverrideSheetProps) {
   const engine = useEngine();
-  const demoActive = useDemoMode();
   const existing = useCoachOsStore(
     (s) => s.userState?.equipment_overrides[exercise.id] ?? null,
   );
@@ -147,7 +145,7 @@ export function EquipmentOverrideSheet({
           field={incField}
           onChange={setIncField}
           testId="override-inc"
-          disabled={demoActive || submitting}
+          disabled={submitting}
         />
         <FieldRow
           label="Charge minimale"
@@ -156,7 +154,7 @@ export function EquipmentOverrideSheet({
           field={minField}
           onChange={setMinField}
           testId="override-min"
-          disabled={demoActive || submitting}
+          disabled={submitting}
         />
         <FieldRow
           label="Charge maximale"
@@ -165,7 +163,7 @@ export function EquipmentOverrideSheet({
           field={maxField}
           onChange={setMaxField}
           testId="override-max"
-          disabled={demoActive || submitting}
+          disabled={submitting}
         />
 
         {allowsPdc && (
@@ -177,7 +175,7 @@ export function EquipmentOverrideSheet({
               <input
                 type="checkbox"
                 checked={pdcOnly}
-                disabled={demoActive || submitting}
+                disabled={submitting}
                 onChange={(e) => setPdcOnly(e.target.checked)}
                 data-testid="override-pdc-only"
                 className="h-4 w-4 accent-sang-600"
@@ -211,7 +209,7 @@ export function EquipmentOverrideSheet({
               variant="primary"
               fullWidth
               onClick={save}
-              disabled={demoActive || submitting}
+              disabled={submitting}
               data-testid="override-save"
             >
               {submitting ? 'Enregistrement…' : 'Enregistrer'}
@@ -222,7 +220,7 @@ export function EquipmentOverrideSheet({
               variant="ghost"
               fullWidth
               onClick={reset}
-              disabled={demoActive || submitting}
+              disabled={submitting}
               data-testid="override-reset"
             >
               Réinitialiser (catalogue par défaut)

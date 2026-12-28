@@ -12,7 +12,7 @@ import { cn } from '@/lib/cn';
 import { MOTION } from '@/lib/motion';
 import { useEngine } from '@/hooks/useEngine';
 import { useCoachOsStore } from '@/store';
-import { selectCycles, useDemoMode, useGymBrand, useToday } from '@/store/selectors';
+import { selectCycles, useGymBrand, useToday } from '@/store/selectors';
 import { exerciseNameById } from '@/lib/catalog-filter';
 import { MuscleIntention, SuggestedAction, type CycleReview } from '@/engine/models';
 import { forceTrend } from '@/engine/feedback';
@@ -158,7 +158,10 @@ export default function CycleBilanPage() {
               </Button>
             </Link>
           ) : (
-            <ReviewActions overloaded={overloadedMuscles(review, cycleForce.byMuscle)} />
+            <ReviewActions
+              overloaded={overloadedMuscles(review, cycleForce.byMuscle)}
+              nextCycle={(userState?.cycle_index ?? review.cycle_index) + 1}
+            />
           )}
         </>
       )}
@@ -269,7 +272,7 @@ function CycleVolumeRow({
   index: number;
 }) {
   const revealDelay = 120 + index * MOTION.stagger;
-  const mark = markLabel(data.intention, data.mark);
+  const mark = markLabel(data.mark);
   return (
     <div
       className="flex flex-col gap-1 motion-safe:animate-reveal-up"
@@ -488,10 +491,15 @@ function OverloadAlert({ muscles }: { muscles: ReadonlyArray<string> }) {
   );
 }
 
-function ReviewActions({ overloaded }: { overloaded: ReadonlyArray<string> }) {
+function ReviewActions({
+  overloaded,
+  nextCycle,
+}: {
+  overloaded: ReadonlyArray<string>;
+  nextCycle: number;
+}) {
   const engine = useEngine();
   const navigate = useNavigate();
-  const demoActive = useDemoMode();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -521,22 +529,19 @@ function ReviewActions({ overloaded }: { overloaded: ReadonlyArray<string> }) {
       <h2 className="text-sm font-semibold text-white">Et maintenant&nbsp;?</h2>
       {overloaded.length > 0 && <OverloadAlert muscles={overloaded} />}
       <div className="mt-2 flex flex-col gap-2">
-        {/* En mode démo, les boutons sont verrouillés :
-            sinon l'utilisateur peut accidentellement valider le bilan d'Alex
-            (= passer au cycle suivant dans le snapshot démo). */}
         <Button
           variant="primary"
           fullWidth
-          disabled={pending || demoActive}
+          disabled={pending}
           onClick={continueAsIs}
           data-testid="action-continuer"
         >
-          {pending ? 'Création du cycle suivant…' : 'Garder ce programme'}
+          {pending ? 'Création du cycle suivant…' : `Commencer le cycle ${nextCycle}`}
         </Button>
         <Button
           variant="secondary"
           fullWidth
-          disabled={pending || demoActive}
+          disabled={pending}
           onClick={startPartialRestart}
           data-testid="action-ajuster"
         >

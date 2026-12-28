@@ -5,7 +5,7 @@ import { runOnboardingMinimal } from './_helpers';
  * E2E runner séance — Conv #14b-1 (onglet "Séance" supprimé).
  *
  * Le démarrage passe par la feuille du jour (`PlanDaySheet`) :
- *  - tap sur aujourd'hui → « Nouvelle séance » (préremplie) → /seance/runner
+ *  - tap sur aujourd'hui → « Commencer » (séance préremplie) → /seance/runner
  *  - cocher / saisir → "Terminer" → bilan
  *  - bouton « Retour à l'accueil » → /programme
  */
@@ -30,7 +30,7 @@ test('seance : depuis programme → runner → terminer → bilan → retour', a
   await future.click();
   await expect(page.getByTestId('plan-day-sheet-content')).toBeVisible();
 
-  // La séance du jour est proposée, puis ouverte par « Nouvelle séance ».
+  // La séance du jour est proposée, puis ouverte par « Commencer ».
   await expect(page.getByTestId('day-exercises')).toBeVisible();
   await page.getByTestId('btn-new-session').click();
   await expect(page).toHaveURL(/\/seance\/runner$/);

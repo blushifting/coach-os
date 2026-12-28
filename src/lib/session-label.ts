@@ -7,7 +7,7 @@
  * « Séance A — Full ».
  *
  * Transformation **à l'affichage uniquement** : les labels stockés (cycle_plan,
- * feedbacks, démo Alex) gardent leur format moteur (« Full A », « Push »,
+ * feedbacks) gardent leur format moteur (« Full A », « Push »,
  * « Workout A2 »…). Avantages : s'applique immédiatement aux plans existants,
  * aucune migration de données.
  *

@@ -17,10 +17,9 @@ interface MusclesCardProps {
   readonly develop: readonly string[];
   readonly maintain: ReadonlySet<string>;
   readonly onEdit: () => void;
-  readonly editDisabled: boolean;
 }
 
-export function MusclesCard({ develop, maintain, onEdit, editDisabled }: MusclesCardProps) {
+export function MusclesCard({ develop, maintain, onEdit }: MusclesCardProps) {
   // Même correspondance que l'onboarding (palette `objective`).
   const highlights: Record<string, SilhouetteStatus> = {};
   for (const m of maintain) highlights[m] = 'ok';
@@ -35,7 +34,6 @@ export function MusclesCard({ develop, maintain, onEdit, editDisabled }: Muscles
           variant="ghost"
           size="sm"
           onClick={onEdit}
-          disabled={editDisabled}
           data-testid="profil-edit-priorities-programme"
         >
           Modifier

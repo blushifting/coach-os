@@ -125,6 +125,23 @@ export function computeStreak(
   return count;
 }
 
+/**
+ * Ce que dit la tuile « Régularité » quand le compte est à zéro : une première
+ * séance reste à faire, la semaine en cours a déjà sa séance (elle comptera une
+ * fois finie), ou l'on revient après une absence.
+ */
+export type IdleStreak = 'start' | 'running' | 'resume';
+
+export function idleStreak(
+  feedbacks: ReadonlyArray<{ readonly seance_date: string }>,
+  now: Date,
+  cycleStart: string | null,
+): IdleStreak {
+  if (feedbacks.length === 0) return 'start';
+  const week = weekKeyFor(now, cycleStart);
+  return feedbacks.some((f) => f.seance_date >= week) ? 'running' : 'resume';
+}
+
 export function plannedSessionsForCycle(plan: WeeklyTemplate | null): number {
   if (plan === null) return 0;
   return plan.days.length * CYCLE_WEEKS;

@@ -10,7 +10,6 @@ import {
 } from '@/lib/catalog-filter';
 import { useEngine } from '@/hooks/useEngine';
 import { useCoachOsStore } from '@/store';
-import { useDemoMode } from '@/store/selectors';
 import { CatalogueBand } from './catalogue/CatalogueBand';
 import { CatalogueDetailSheet } from './catalogue/CatalogueDetailSheet';
 import { ChargeBadge } from './catalogue/ChargeBadge';
@@ -65,7 +64,6 @@ export default function CataloguePage() {
 
   // Favoris unifiés + état d'ouverture des bandeaux.
   const engine = useEngine();
-  const demoActive = useDemoMode();
   const favoriteIds = useMemo<ReadonlySet<string>>(
     () => new Set(userState?.favorite_exercise_ids ?? []),
     [userState],
@@ -111,7 +109,7 @@ export default function CataloguePage() {
       onClick={() => setSelected(ex)}
       e1rm={e1rmMap[ex.id] ?? null}
       isFavorite={favoriteIds.has(ex.id)}
-      onToggleFavorite={demoActive ? undefined : () => void engine.toggleFavorite(ex.id)}
+      onToggleFavorite={() => void engine.toggleFavorite(ex.id)}
     />
   );
 

@@ -640,6 +640,8 @@ export interface SessionMuscleVolume {
   readonly mark: number | null;
   readonly intention: MuscleIntention | null;
   readonly status: CoverageStatus;
+  /** Dans cette séance, il a seulement aidé : ses séries comptent pour une demie. */
+  readonly helped: boolean;
 }
 
 export interface SessionSummaryData {
@@ -722,6 +724,7 @@ export function computeSessionSummary(
         mark,
         intention: state.muscle_goals[muscle]?.intention ?? null,
         status: classifyVolume(weekTotal, mark),
+        helped: feedback.sets.every((s) => (musclesOf[s.exercise_id]?.[muscle] ?? 0) <= 0.5),
       };
     })
     .sort((a, b) => b.sessionSets - a.sessionSets);

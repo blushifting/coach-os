@@ -25,13 +25,11 @@ import {
   type BackupResult,
 } from '@/lib/backup';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { useCoachOsStore } from '@/store';
 import { useAuthStore } from '@/store/auth';
 
 const OK: BackupContext = {
   configured: true,
   userId: 'u-1',
-  demoMode: false,
   hasConflict: false,
   online: true,
 };
@@ -79,10 +77,6 @@ describe('evaluateBackupGuards', () => {
     expect(evaluateBackupGuards({ ...OK, userId: null })).toBe('signed_out');
   });
 
-  it('refuse en mode démo — le snapshot d\'Alex ne part jamais en ligne', () => {
-    expect(evaluateBackupGuards({ ...OK, demoMode: true })).toBe('demo');
-  });
-
   it('refuse tant qu\'un conflit n\'est pas tranché', () => {
     expect(evaluateBackupGuards({ ...OK, hasConflict: true })).toBe('conflict');
   });
@@ -91,16 +85,8 @@ describe('evaluateBackupGuards', () => {
     expect(evaluateBackupGuards({ ...OK, online: false })).toBe('offline');
   });
 
-  it('ordonne les gardes : la configuration prime sur le mode démo', () => {
-    expect(
-      evaluateBackupGuards({ ...OK, configured: false, demoMode: true }),
-    ).toBe('not_configured');
-  });
-
-  it('ordonne les gardes : le mode démo prime sur le réseau', () => {
-    expect(evaluateBackupGuards({ ...OK, demoMode: true, online: false })).toBe(
-      'demo',
-    );
+  it('ordonne les gardes : la configuration prime sur le compte', () => {
+    expect(evaluateBackupGuards({ ...OK, configured: false, userId: null })).toBe('not_configured');
   });
 });
 
@@ -245,22 +231,5 @@ describe('markRestored', () => {
     markRestored('2026-08-01T10:00:00.000Z');
     expect(useAuthStore.getState().lastBackupAt).toBe('2026-08-01T10:00:00.000Z');
     useAuthStore.setState({ lastBackupAt: null });
-  });
-});
-
-describe('garde mode démo, branchée sur le vrai store', () => {
-  it('le store en mode démo produit un contexte refusé', () => {
-    useCoachOsStore.setState({ demoMode: true });
-    useAuthStore.setState({ userId: 'u-1' });
-    const ctx: BackupContext = {
-      configured: true,
-      userId: useAuthStore.getState().userId,
-      demoMode: useCoachOsStore.getState().demoMode,
-      hasConflict: false,
-      online: true,
-    };
-    expect(evaluateBackupGuards(ctx)).toBe('demo');
-    useCoachOsStore.setState({ demoMode: false });
-    useAuthStore.setState({ userId: null });
   });
 });

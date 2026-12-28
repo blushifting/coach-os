@@ -172,6 +172,31 @@ export function followedMuscles(draft: OnboardingDraft): Muscle[] {
   ];
 }
 
+/** Le brouillon sans ce muscle, qui passe sans objectif. */
+export function withoutMuscle(
+  draft: OnboardingDraft,
+  muscle: string,
+): Pick<OnboardingDraft, 'develop' | 'maintenance'> {
+  return {
+    develop: new Set([...draft.develop].filter((m) => m !== muscle)),
+    maintenance: new Set([...draft.maintenance].filter((m) => m !== muscle)),
+  };
+}
+
+/** Exercices cochés, plus celui par défaut de chacun de ces muscles qui n'en a aucun. */
+export function withDefaultChoices(
+  muscles: readonly Muscle[],
+  chosen: ReadonlySet<string>,
+  catalog: Catalog,
+): ReadonlySet<string> {
+  const all = new Set(chosen);
+  for (const m of muscles) {
+    const first = EXERCISE_CHOICES[m][0];
+    if (first !== undefined && chosenFor(m, all, catalog).length === 0) all.add(first);
+  }
+  return all;
+}
+
 /** Exercices cochés pour ce muscle (ceux dont il est le muscle principal). */
 export function chosenFor(
   muscle: string,
@@ -212,11 +237,7 @@ export function favoritesAfterChoices(
   chosen: ReadonlySet<string>,
   catalog: Catalog,
 ): string[] {
-  const all = new Set(chosen);
-  for (const m of followedMuscles(draft)) {
-    const first = EXERCISE_CHOICES[m][0];
-    if (first !== undefined && chosenFor(m, all, catalog).length === 0) all.add(first);
-  }
+  const all = withDefaultChoices(followedMuscles(draft), chosen, catalog);
   const kept = previous.filter((id) => all.has(id) || !catalog.has(id));
   const added = [...all].filter((id) => !previous.includes(id));
   return [...kept, ...added];

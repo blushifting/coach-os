@@ -19,7 +19,7 @@ import { cn } from '@/lib/cn';
 import { easeOutProgressAt, MOTION } from '@/lib/motion';
 import { useAnimateOnMount, useDelayedFlag } from '@/hooks/useMotion';
 import { VOLUME_HIGH_MARK } from '@/engine/volume';
-import { MuscleIntention } from '@/engine/models';
+import type { MuscleIntention } from '@/engine/models';
 import type { CoverageStatus } from '@/lib/progress';
 
 /** Couleur du remplissage par statut. */
@@ -47,17 +47,12 @@ export function formatSets(v: number): string {
   return Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ',');
 }
 
-/** « seuil 10 » ou « plancher 5 » : le repère de la barre, dit en clair. `null` sans objectif. */
-export function markLabel(
-  intention: MuscleIntention | null,
-  mark: number | null,
-): string | null {
-  if (mark === null || intention === null) return null;
-  const word = intention === MuscleIntention.DEVELOPPER ? 'seuil' : 'plancher';
-  return `${word} ${formatSets(mark)}`;
+/** « objectif 10 » : le repère de la barre, dit en clair. `null` sans objectif. */
+export function markLabel(mark: number | null): string | null {
+  return mark === null ? null : `objectif\u00a0${formatSets(mark)}`;
 }
 
-/** Libellé court d'un statut, selon l'intention du muscle. `null` quand il n'y a rien à dire. */
+/** Libellé court d'un statut. `null` quand il n'y a rien à dire. */
 export function statusLabel(
   status: CoverageStatus,
   intention: MuscleIntention | null,
@@ -66,9 +61,9 @@ export function statusLabel(
     case 'non_travaille':
       return intention === null ? null : 'pas travaillé';
     case 'sous_repere':
-      return intention === MuscleIntention.ENTRETENIR ? 'sous le plancher' : 'sous le seuil';
+      return "sous l'objectif";
     case 'ok':
-      return intention === MuscleIntention.ENTRETENIR ? 'entretenu' : 'dans la cible';
+      return "à l'objectif";
     case 'eleve':
       return 'volume élevé';
     case 'sans_objectif':
@@ -82,7 +77,7 @@ const pctOf = (v: number, scale: number): number =>
 interface VolumeBarProps {
   /** Séries pondérées à afficher. */
   readonly sets: number;
-  /** Repère (seuil ou plancher), `null` sans objectif. */
+  /** Repère de la semaine, `null` sans objectif. */
   readonly mark: number | null;
   readonly status: CoverageStatus;
   /** Échelle commune de l'écran (`volumeScale`). */

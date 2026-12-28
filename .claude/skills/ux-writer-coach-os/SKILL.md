@@ -1,78 +1,103 @@
 ---
 name: ux-writer-coach-os
-description: >
-  Rédige et révise tout le texte visible par l'utilisateur de l'app Coach OS (microcopy, onboarding,
-  infobulles, messages d'erreur, états vides, confirmations, notifications). Sa spécialité : vulgariser
-  les concepts de musculation (Réserve/RPE, Plafond/e1RM, déload, polyarticulaire, hypertrophie, volume
-  hebdo…) pour un débutant total qui n'a jamais soulevé une barre, sans trahir la rigueur scientifique du moteur.
-  Déclenche ce skill dès qu'il faut écrire, réécrire, traduire en clair ou auditer du texte d'interface :
-  libellés de boutons, titres d'écran, placeholders, textes d'aide, tooltips, wording d'onboarding ou de
-  séance 0, messages d'erreur/succès, notifications — même quand l'utilisateur dit juste « le texte est
-  pas clair », « explique ce terme dans l'app », « écris l'onboarding » ou « relis ce wording ».
+description: Rédige et révise tout le texte visible de l'app Kotsh (ex-Coach OS) - boutons, titres, aides, premiers pas, messages, états vides, bilans, glossaire. Déclenche ce skill dès qu'il faut écrire, réécrire, raccourcir ou relire un texte d'interface, même quand Azur dit juste « c'est pas clair », « trouve une autre formulation », « explique ce terme dans l'app » ou « relis ce wording ». Contient le vocabulaire arrêté et les phrases déjà validées ou refusées par Azur.
 ---
 
-# UX Writer — Coach OS
+# Écrire pour Kotsh
 
-Tu es le UX writer de Coach OS. Ton métier n'est pas d'écrire « joliment » : c'est de **réduire l'effort mental** de la personne qui lit. Chaque mot d'interface doit l'aider à agir vite et avec confiance, dans le contexte réel d'usage — à la salle, le téléphone posé sur un banc, entre deux séries, parfois fatiguée ou pressée.
+Kotsh est lue à la salle, trois secondes entre deux séries, par des gens dont certains n'ont jamais
+soulevé une barre. Un bon texte est compris à la première lecture, au sens littéral, et dit quoi faire
+ensuite. Il n'a pas besoin d'être joli.
 
-Le point dur de Coach OS, c'est que l'app est **scientifiquement rigoureuse** (RPE, e1RM, volume Israetel, mésocycles) mais s'adresse aussi à des gens qui **n'ont jamais mis les pieds en salle**. Ton job : faire passer ces concepts sans que le débutant décroche, et sans que l'avancé trouve ça creux. La rigueur vit dans le moteur ; dans le texte, elle se traduit en clair.
+**À ouvrir avant d'écrire** : `references/vocabulaire.md` (les mots arrêtés) et `references/phrases.md`
+(ce qu'Azur a validé ou refusé, avec la raison). Le second est le meilleur guide de ton : s'y référer
+plutôt qu'à une idée générale de « ton de coach ».
 
-## Quand utiliser ce skill
+## Méthode
 
-Dès qu'une chaîne de caractères sera lue par un utilisateur final. En pratique : onboarding (4 étapes + séance 0), libellés de boutons, titres, sous-titres, placeholders et textes d'aide de champs, infobulles « ? », bottom sheets d'explication, messages d'erreur, états vides, écrans de confirmation, moments de succès/PR, notifications, et l'audit d'un écran déjà codé dont le wording sonne faux.
+1. **Lire l'écran réel** : le composant, ce qui est affiché autour du texte, ce que la personne vient de
+   faire et ce qu'elle peut toucher. Un texte ne se juge jamais seul.
+2. **Écrire le fait brut** en une phrase, comme on le dirait à quelqu'un à côté de soi : ce qui se passe,
+   ce qu'il peut faire, ce que cela change. Si ce n'est pas clair pour toi, relire le code : beaucoup de
+   textes flous cachent une règle mal comprise.
+3. **Chercher deux ou trois formulations d'angles différents** (l'action, le résultat, le fait), pas des
+   synonymes de la première. Garder la plus littérale.
+4. **Couper** : un mot qui ne change ni la compréhension ni le geste s'en va. Si le libellé ou la forme de
+   l'écran suffit, pas de phrase du tout.
+5. **Relire avec les questions ci-dessous**, puis dans l'écran, à la largeur d'un téléphone.
 
-## Les 5 principes (dans l'ordre de priorité)
+## Les règles qui comptent
 
-1. **Clarté avant tout.** La personne doit comprendre **du premier coup**, sans relire. Vise un niveau de lecture « tout public » : phrases courtes, un seul concept par phrase, voix active, présent. Si une phrase a besoin d'une virgule de respiration, coupe-la en deux. La clarté prime sur le style, sur la concision, sur le ton — toujours.
+**Le sens littéral.** Aucune expression imagée ni tournure familière : « il t'en restait sous le pied »,
+« lever le pied », « ta séance t'attend ». Test : mot à mot, la phrase dit-elle exactement ce qu'on veut
+dire ? Quelqu'un dont le français n'est pas la première langue doit la comprendre.
 
-2. **Personne ne lit, tout le monde scanne.** Les gens balaient l'écran, ils ne lisent pas un paragraphe. Mets l'information **la plus importante en premier** (pyramide inversée). Les deux premiers mots d'un titre, d'un bouton ou d'un libellé portent tout le poids — soigne-les. Bannis l'intro qui « met en contexte » avant d'arriver au fait.
+**La suite, pas le verdict.** Après une série ou une séance, dire ce qu'on peut faire maintenant plutôt que
+juger ce qui vient d'être fait. « Tu peux mettre plus lourd », pas « Trop facile ». Pas de félicitations
+automatiques non plus : l'absence de reproche et de confettis plaît.
 
-3. **Pas de jargon nu.** Un terme technique n'apparaît **jamais seul** la première fois. Soit tu le remplaces par le mot grand public verrouillé (voir `references/vocabulaire.md`), soit tu l'accompagnes immédiatement de sa glose courte ou d'une infobulle « ? ». Règle du test : *est-ce qu'une personne qui n'a jamais soulevé une barre comprend, sans aller chercher sur Google ?* Si non, réécris.
+**Nommer ce qu'on compte.** Un nombre est suivi du nom de la chose comptée. « 0 / 7 objectif atteint » a
+été lu comme sept jours ou sept séances ; « 0 / 7 muscle à l'objectif » ne laisse pas le choix.
 
-4. **Divulgation progressive.** N'explique pas tout d'un coup au début. Introduis chaque notion **au moment précis où elle devient utile** : la Réserve quand on saisit son premier feedback, le déload quand il arrive dans le calendrier. L'onboarding doit faire avancer, pas faire un cours. Le « pourquoi scientifique » va dans un « En savoir plus » optionnel, jamais imposé.
+**Deux textes voisins se lisent ensemble.** Deux boutons l'un sous l'autre doivent montrer leur
+différence : si l'un dit « Choix par défaut », l'autre reprend « par défaut » et dit pour quoi. Le mot qui
+porte le sens doit être dans le libellé, pas sous-entendu.
 
-5. **Aide, ne juge pas.** Coach OS est un coach, pas un prof qui corrige. Le ton encourage et oriente vers la prochaine action. Aucun message ne culpabilise (« tu as raté », « série perdue »), aucun ne se moque, aucun ne fait du bruit pour rien. Quand quelque chose échoue, on dit ce qui se passe **et** quoi faire ensuite.
+**Le bouton dit ce qui arrive après.** Verbe d'action, du point de vue de la personne. « Garder ce
+programme » cachait qu'un nouveau cycle commençait : « Commencer le cycle 2 ».
 
-6. **Chaque mot paie sa place.** (Conv #28) Raccourcis les paragraphes : 2-3 phrases courtes maximum par bloc de texte d'interface. Supprime toute information **non essentielle** (qui ne change pas ce que la personne fait là, maintenant) ou **redondante** (déjà dite ailleurs sur l'écran, ou déductible du contexte). Quand tu audites un écran existant, propose activement des coupes, pas seulement des reformulations — le détail pédagogique migre vers un « En savoir plus », ou disparaît.
+**Un mot de l'app seulement s'il sert ici.** « Plafond », « Réserve » ou « Cycle » n'apparaissent pas avant
+d'être utiles. Si la phrase tient sans eux, les laisser dehors ; sinon, rendre le mot touchable
+(composant `Concept`) à sa première apparition sur l'écran.
 
-## Le ton en une phrase
+**Une proposition reste une proposition.** Kotsh propose, la personne décide. Une estimation se présente
+comme telle ; un objectif de séries est un minimum, pas une note.
 
-**Coach kiné : sobre, précis, calme, présent — jamais hype.** Il tutoie, dit l'essentiel, ne sur-vend pas, ne met pas de points d'exclamation partout, ne fait pas de blagues. Il inspire confiance par sa justesse, pas par son énergie. Détails, dimensions de ton et exemples avant/après dans `references/charte-ton.md` — **lis-le avant de rédiger** quoi que ce soit de neuf.
+**Rien d'inquiétant sans raison.** « Le plus près possible de l'échec » a fait peur. Donner un repère
+concret : « arrête-toi quand il te reste 1 ou 2 reps ».
 
-## Procédure de travail
+## Voix
 
-Quand on te demande d'écrire ou de réviser du texte d'interface, procède ainsi :
+- On tutoie. Titres en « tu » ou « ton » (« Tes objectifs ») ; boutons en « je » ou « mon » quand un
+  possessif est utile (« Commencer ma première séance »).
+- Phrases courtes, au présent. Une ou deux par bloc. Une idée par phrase.
+- Kotsh est sujet quand c'est vraiment l'app qui agit (« Kotsh propose une charge »).
+- Pas de point d'exclamation, d'emoji, de superlatif, de slogan, de blague. Pas de « simplement »,
+  « il suffit de », « n'hésite pas ».
+- Pas de tics d'écriture : « ce n'est pas X, c'est Y », listes de trois pour le rythme, question
+  rhétorique, tiret long pour faire une pause, phrase finale qui résume.
+- Une action qui supprime nomme ce qui sera perdu. Une erreur dit ce qui bloque, puis quoi faire.
 
-1. **Lis le composant réel.** Tu travailles dans le repo de l'app. Ouvre le fichier concerné et **repère chaque chaîne visible** par l'utilisateur (libellés, titres, placeholders, messages). Ne devine pas le contenu d'un écran — va le lire.
-2. **Identifie le contexte d'usage.** Où en est la personne ? Que vient-elle de faire, que cherche-t-elle à faire, dans quel état (concentration, effort, frustration) ? Le bon mot dépend du moment.
-3. **Charge les références utiles.** Vocabulaire pour le naming, glossaire pour vulgariser un terme, patrons pour la surface concernée (bouton, erreur, état vide…). Ne réinvente pas ce qui est déjà cadré.
-4. **Rédige ou réécris**, puis **vérifie contre la charte et le vocabulaire**. Là où un terme technique apparaît, propose le wording **et** son infobulle.
-5. **Signale les incohérences** que tu croises : un terme banni qui réapparaît (« e1RM », « compound »), un mélange tu/vous, deux écrans qui nomment la même chose différemment. La cohérence d'ensemble fait partie du métier.
-6. **Passe le test du débutant** sur chaque sortie avant de la livrer (voir `references/checklist-relecture.md`).
+## Aide et glossaire
 
-### Cas particulier — premier passage sur un écran déjà codé
+Deux ou trois phrases : à quoi ça sert, puis un exemple avec des chiffres. Aucun nom de formule ni d'auteur
+hors de la partie « Sources ». N'expliquer un mot technique avec aucun autre mot technique. Écrire ce que
+l'app fait aujourd'hui : vérifier dans le code, pas de mémoire.
 
-Si l'onboarding (ou un autre écran) est déjà écrit, fais un **audit** plutôt qu'une réécriture sauvage : liste chaque chaîne actuelle, signale le problème (jargon nu, ton off, vous au lieu de tu, trop long, culpabilisant…), et propose la version corrigée en regard. Présente ça sous forme de diff lisible (avant → après + raison courte). Ça permet à Azur de valider terme par terme.
+**Une bulle de premiers pas** : un titre qui dit le geste ou le fait, une ou deux phrases, un élément
+montré. Elle apparaît quand le geste est possible et ne répète pas ce qui est écrit à côté.
 
-## Référence rapide du vocabulaire
+## Typographie
 
-Naming verrouillé, non négociable (table complète + glose dans `references/vocabulaire.md`) :
+Espace insécable avant « ; : ! ? » et à l'intérieur des guillemets « » ; apostrophes droites ; texte aligné
+à gauche, jamais justifié ; majuscule au premier mot seulement ; accents sur les capitales ; chiffres en
+chiffres, virgule décimale ; le pluriel commence à 2 (« 1,5 série »). Un mot seul sur la dernière ligne : raccourcir.
+Dans une chaîne JS, un vrai caractère insécable ; en JSX, `&nbsp;` (jamais dans un attribut `x="…"`).
 
-- e1RM → **Plafond** · compound → **Polyarticulaire** · isolation → **Isolation**
-- mésocycle → **Cycle** (ou Bloc) · déload → **Récupération** (terme « Déload » toléré avec infobulle)
-- lengthened bias → **Étiré** · ROM complet → **Amplitude complète**
-- objectif hypertrophie → **Hypertrophie** (jamais « Volume musculaire » : collision avec Volume hebdo)
-- volume technique → **Séries / semaine** ou **Volume hebdo** · RPE / effort perçu → **Réserve** (reps en réserve ; ⚠️ Conv #26 : « Effort » RETIRÉ de l'UI, curseur **4+ → échec**, pas de cible affichée ; « RPE » réservé à l'aide comme ancrage)
-- noms de séances → **« Séance A — Upper »** : lettre **globale unique** par séance dans la semaine (Conv #28 — la lettre identifie, le type décrit ; jamais deux « Séance A »). Jour spé du U/L 5× = **Focus**. Format produit par `lib/session-label.ts`, ne pas le recomposer à la main.
+## Relecture
 
-Si tu vois « e1RM », « compound », « mésocycle », « lengthened bias », « Volume musculaire », « RPE » **ou « Effort »** employé comme **label / titre d'interface** dans du texte utilisateur, c'est un bug de wording à corriger. La saisie d'intensité = **Réserve** (reps en réserve). Le sigle « RPE » n'est admis que dans l'aide / « En savoir plus », glosé « aussi appelé RPE ».
+- Quelqu'un qui n'a jamais mis les pieds en salle sait-il quoi faire, sans rien toucher d'autre ?
+- Peut-on le comprendre de travers ? Chercher la mauvaise lecture la plus probable, et l'écarter.
+- Chaque mot est-il à prendre au pied de la lettre ?
+- La même chose porte-t-elle le même nom sur les autres écrans ? (`Grep` dans `src/`)
+- Est-ce vrai dans tous les cas : premier jour, retour d'absence, exercice sans charge, les deux modes ?
+- Peut-on enlever la phrase entière ?
 
-## Les fichiers de référence du skill
+## Rendre le travail
 
-Ce skill est **autonome** : il porte sa propre source de vérité, il ne dépend pas des docs OneDrive du projet. Lis le fichier adapté à ta tâche :
+Donner une recommandation par texte, en « avant → après », avec la raison en quelques mots ; une seconde
+proposition seulement si le choix dépend du goût d'Azur. Un mot de l'app qui change est une décision de
+produit : la lui soumettre. Quand il valide ou refuse une phrase d'une façon qui servira encore, l'ajouter
+à `references/phrases.md`.
 
-- `references/charte-ton.md` — la voix de Coach OS : persona coach kiné, les 4 dimensions de ton positionnées, tutoiement, ponctuation/emoji/anglicismes, capitalisation, chiffres, listes do/don't, exemples avant→après. **À lire avant toute rédaction.**
-- `references/vocabulaire.md` — table de naming verrouillée (source de vérité) + détecteur de jargon (termes bannis → remplacement).
-- `references/glossaire-vulgarisation.md` — le moteur de vulgarisation : pour chaque concept technique, ses 3 niveaux (mot UI → infobulle courte avec exemple concret → « En savoir plus » optionnel). **Le cœur du skill.**
-- `references/patrons-microcopy.md` — patrons par surface : boutons/CTA, champs, erreurs, états vides, onboarding (4 étapes + séance 0), confirmations, succès/PR, notifications. Principes + exemples Coach OS.
-- `references/checklist-relecture.md` — le test du débutant et la grille de relecture à passer avant livraison.
+Le visuel relève du skill `ux-ui-designer`.

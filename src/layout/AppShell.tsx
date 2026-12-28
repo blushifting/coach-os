@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { CloudConflictDialog } from '@/components/CloudConflictDialog';
 import { prechargerAnimations } from '@/components/ExerciseAnimation';
+import { GuideRecall } from '@/components/GuideRecall';
 import { HelpProvider } from '@/components/help-context';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
-import { DemoModeProvider } from '@/components/DemoMode';
 import { SplashScreen } from '@/components/SplashScreen';
 import { useCoachOsStore } from '@/store';
 import { bootstrap, watchWeekOnResume } from '@/hooks/useEngine';
@@ -40,8 +40,8 @@ export function AppShell() {
       <div className="fixed inset-0 flex flex-col overflow-hidden bg-graphite-950 text-white">
         {bootstrapped ? <Outlet /> : <SplashScreen />}
         <BrandWatermark />
+        <GuideRecall />
         <UpdatePrompt />
-        <DemoModeProvider />
         <CloudConflictDialog />
       </div>
     </HelpProvider>

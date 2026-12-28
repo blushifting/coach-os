@@ -105,6 +105,17 @@
     z-index: 0;
   }
 
+  /* Les cases chiffrées ont leurs boutons − et + : pas de flèches du navigateur,
+   * qui rognent le texte de la case sur ordinateur. */
+  input[type='number'] {
+    appearance: textfield;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+
   /* Hiérarchie typographique de base. Les composants restent libres
    * d'override via className — c'est juste un défaut plus lisible. */
   h1 {

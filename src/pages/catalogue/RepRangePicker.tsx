@@ -9,7 +9,6 @@ import {
 import { useEngine } from '@/hooks/useEngine';
 import { cn } from '@/lib/cn';
 import { useCoachOsStore } from '@/store';
-import { useDemoMode } from '@/store/selectors';
 
 /**
  * Choix de la fourchette de reps d'un exercice, dans sa
@@ -19,7 +18,6 @@ import { useDemoMode } from '@/store/selectors';
  */
 export function RepRangePicker({ exercise }: { readonly exercise: Exercise }) {
   const engine = useEngine();
-  const demoActive = useDemoMode();
   const userState = useCoachOsStore((s) => s.userState);
   if (userState === null || progressesByReps(userState, exercise)) return null;
 
@@ -38,7 +36,6 @@ export function RepRangePicker({ exercise }: { readonly exercise: Exercise }) {
               type="button"
               role="radio"
               aria-checked={selected}
-              disabled={demoActive}
               onClick={() => void engine.setRepRange(exercise.id, key)}
               data-testid={`rep-range-${key}`}
               className={cn(

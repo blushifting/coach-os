@@ -7,11 +7,10 @@
  *  - `liveE1rm !== null` : au moins une série fiable cochée. On affiche
  *    "Plafond appris : X kg" (moyenne pondérée des séries fiables, cohérent
  *    avec l'algo fin-de-séance).
- *  - Dernière série cochée non fiable (trop facile, n_équiv > 15) : message
- *    correctif + charge auto-suggérée pour la série suivante. L'user comprend
- *    pourquoi ça n'a pas calibré et a un point de départ pour la suivante.
- *  - Aucune série cochée encore : texte pédagogique appuyé sur l'importance
- *    d'aller chercher un effort 7-8/10.
+ *  - Dernière série cochée trop facile pour mesurer quoi que ce soit : on le dit
+ *    par ce qu'il y a à faire (une charge plus lourde, ou plus de reps).
+ *  - Aucune série cochée encore : où s'arrêter (1 ou 2 reps en réserve). Demander
+ *    l'échec n'apporterait rien de plus à la mesure.
  *
  * Bandeau invisible si `confidence === 'measured'` (mode normal, vue épurée).
  */
@@ -87,39 +86,33 @@ export function CalibrationBanner({
       ) : tooEasy !== null ? (
         <p>
           <span className="font-semibold text-blue-300">
-            Trop facile pour mesurer ton Plafond
+            {suggestedLoad !== null ? 'Tu peux mettre plus lourd.' : 'Tu peux en faire plus.'}
           </span>{' '}
-          — approche-toi le plus possible de l'échec.
           {suggestedLoad !== null ? (
             <>
-              {' '}
               À la série suivante, essaie autour de{' '}
               <span className="font-semibold text-white">
                 {formatNumber(suggestedLoad)}&nbsp;kg
               </span>
               .
             </>
-          ) : null}
+          ) : (
+            "Arrête-toi quand tu sens qu'il te reste 1 ou 2 reps."
+          )}
         </p>
       ) : (
         <p>
           <span className="font-semibold text-blue-300">
             {isStale
-              ? 'À recalibrer'
+              ? 'À remesurer'
               : bodyweightOnly
                 ? 'On apprend ton niveau'
                 : 'On apprend ta charge'}
           </span>{' '}
           —{' '}
-          {isStale ? (
-            "Ton Plafond n'a pas été mesuré depuis un moment, on va le rafraîchir."
-          ) : (
-            <>
-              pour mesurer ton Plafond, approche-toi le plus possible de
-              l'<Concept topic="echec">échec</Concept> sur cette série. C'est
-              cette intensité qui permet à Kotsh de l'apprendre.
-            </>
-          )}
+          {isStale
+            ? "ton Plafond n'a pas été mesuré depuis longtemps. Arrête-toi quand tu sens qu'il te reste 1 ou 2 reps."
+            : "arrête-toi quand tu sens qu'il te reste 1 ou 2 reps."}
         </p>
       )}
     </div>

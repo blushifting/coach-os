@@ -16,6 +16,8 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { Card } from '@/components/Card';
+import { GuideTour, type TourStop } from '@/components/GuideTour';
+import { useReplayed } from '@/lib/first-steps';
 import {
   AnatomicalSilhouette,
   statusToSilhouette,
@@ -87,6 +89,22 @@ function formatDay(key: string): string {
   return parseDateKey(key).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 }
 
+/** Premiers pas : la silhouette, puis la barre et les colonnes de la première carte. */
+const VOLUME_GUIDE: readonly TourStop[] = [
+  {
+    target: '[data-testid="volume-silhouette"]',
+    side: 'below',
+    title: 'Carte du volume',
+    text: 'Plus un muscle est rouge, plus il a fait de séries.',
+  },
+  {
+    target: '[data-testid^="volume-columns-"]',
+    side: 'below',
+    title: 'Volume sur le cycle',
+    text: 'Tu verras ici ton volume travaillé, semaine par semaine, pour chaque muscle.',
+  },
+];
+
 export function VolumeView({ cycles, currentWeek, muscleGoals, lastWorked }: VolumeViewProps) {
   const positions = useMemo(() => positionsOf(cycles), [cycles]);
   const initial: Position = useMemo(() => {
@@ -95,6 +113,7 @@ export function VolumeView({ cycles, currentWeek, muscleGoals, lastWorked }: Vol
     return positions.find((p) => samePosition(p, target)) ?? positions[positions.length - 1] ?? target;
   }, [cycles, currentWeek, positions]);
   const [position, setPosition] = useState<Position>(initial);
+  const replayed = useReplayed('volume');
   const [selected, setSelected] = useState<string | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -166,6 +185,12 @@ export function VolumeView({ cycles, currentWeek, muscleGoals, lastWorked }: Vol
     );
   }
 
+  // Premiers pas : à l'arrivée sur l'onglet, quand il y a de quoi montrer (ou à la demande).
+  const guided =
+    samePosition(position, initial) &&
+    (replayed ||
+      cycle.muscles.some((m) => m.intention !== null && readAt(m, position.week).sets > 0));
+
   let cardIndex = 0;
   const renderCards = (muscles: readonly string[]) =>
     muscles.map((muscle) => (
@@ -186,7 +211,7 @@ export function VolumeView({ cycles, currentWeek, muscleGoals, lastWorked }: Vol
     ));
 
   return (
-    <section className="flex flex-col gap-3" data-testid="volume-view">
+    <section className="relative flex flex-col gap-3" data-testid="volume-view">
       <h2 className="text-sm font-semibold text-white">Séries par muscle</h2>
 
       <Card className="flex flex-col items-center gap-2" data-testid="volume-silhouette">
@@ -237,6 +262,8 @@ export function VolumeView({ cycles, currentWeek, muscleGoals, lastWorked }: Vol
           </p>
         )}
       </div>
+
+      {guided && <GuideTour step="volume" stops={VOLUME_GUIDE} delayMs={700} />}
     </section>
   );
 }
@@ -258,7 +285,7 @@ function Legend() {
     <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-anthracite-300">
       <LegendItem dotClass="bg-anthracite-500" label="pas travaillé" />
       <LegendItem dotClass="bg-sang-900 ring-1 ring-anthracite-600" label="travaillé" />
-      <LegendItem dotClass="bg-sang-600" label="dans la cible" />
+      <LegendItem dotClass="bg-sang-600" label="à l'objectif" />
       <LegendItem dotClass="bg-sang-400" label="volume élevé" />
     </div>
   );
@@ -398,7 +425,7 @@ function MuscleVolumeCard({
   index,
 }: MuscleVolumeCardProps) {
   const { sets, mark, status } = readAt(data, week);
-  const markText = markLabel(data.intention, mark);
+  const markText = markLabel(mark);
   const label = statusLabel(status, data.intention);
   const unit = week === 'moyenne' ? `${setsWord(sets)} / sem.` : setsWord(sets);
 

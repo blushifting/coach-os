@@ -16,7 +16,7 @@ interface ExerciseCardProps {
   readonly isFavorite?: boolean;
   /**
    * Bascule favori. Si absent, l'étoile devient un simple indicateur
-   * non cliquable (listes en lecture seule, mode démo).
+   * non cliquable (listes en lecture seule).
    */
   readonly onToggleFavorite?: () => void;
 }

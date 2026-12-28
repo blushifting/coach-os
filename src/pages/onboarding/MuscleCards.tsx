@@ -15,12 +15,7 @@ import { Card } from '@/components/Card';
 import { MUSCLES } from '@/engine/models';
 import { cn } from '@/lib/cn';
 import { muscleLabel } from '@/lib/progress';
-import {
-  computeBalanceSuggestions,
-  PRESET_DEFAULT_DEVELOP,
-  PRESET_DEFAULT_MAINTENANCE,
-  type OnboardingDraft,
-} from '@/lib/onboarding-state';
+import { computeBalanceSuggestions, type OnboardingDraft } from '@/lib/onboarding-state';
 
 interface Props {
   readonly draft: OnboardingDraft;
@@ -78,13 +73,14 @@ export function MaintainCard({ draft, onChange }: Props) {
       }
     >
       {advice.length > 0 && (
-        <Card className="flex flex-col gap-3 border-blue-700/40 bg-blue-900/20" data-testid="balance-advice">
-          <p className="text-sm leading-relaxed text-blue-100">
-            <span className="font-semibold text-blue-200">Conseillés pour l'équilibre&nbsp;:</span>{' '}
-            {advice.map(muscleLabel).join(', ')}
+        <Card className="flex flex-col gap-2" data-testid="balance-advice">
+          <p className="text-sm leading-relaxed text-anthracite-200">
+            Pour compléter ceux que tu développes, si tu veux&nbsp;:{' '}
+            <span className="text-white">{advice.map(muscleLabel).join(', ')}</span>.
           </p>
           <Button
-            variant="secondary"
+            variant="ghost"
+            size="sm"
             data-testid="balance-accept"
             onClick={() => onChange({ maintenance: new Set([...draft.maintenance, ...advice]) })}
           >
@@ -96,11 +92,14 @@ export function MaintainCard({ draft, onChange }: Props) {
   );
 }
 
-/** Le préset full-body appliqué : la silhouette aux deux couleurs, et les deux listes. */
-export function PresetCard() {
+/**
+ * Le préset full-body appliqué : la silhouette aux deux couleurs, et les deux
+ * listes. Lu dans le brouillon : un muscle laissé de côté ensuite n'y est plus.
+ */
+export function PresetCard({ draft }: { readonly draft: OnboardingDraft }) {
   const tints: Record<string, SilhouetteStatus> = {};
-  for (const m of PRESET_DEFAULT_MAINTENANCE) tints[m] = 'ok';
-  for (const m of PRESET_DEFAULT_DEVELOP) tints[m] = 'highlight';
+  for (const m of draft.maintenance) tints[m] = 'ok';
+  for (const m of draft.develop) tints[m] = 'highlight';
   const names = (set: ReadonlySet<string>) =>
     MUSCLES.filter((m) => set.has(m)).map(muscleLabel).join(', ');
   return (
@@ -121,11 +120,11 @@ export function PresetCard() {
         testId="preset-silhouette"
       />
       <dl className="flex flex-col gap-3 text-sm leading-snug">
-        <PresetGroup label="À développer" dot="bg-amber-400" muscles={names(PRESET_DEFAULT_DEVELOP)} />
+        <PresetGroup label="À développer" dot="bg-amber-400" muscles={names(draft.develop)} />
         <PresetGroup
           label="À entretenir"
           dot="bg-yellow-700"
-          muscles={names(PRESET_DEFAULT_MAINTENANCE)}
+          muscles={names(draft.maintenance)}
         />
       </dl>
     </div>

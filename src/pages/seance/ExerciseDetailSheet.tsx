@@ -7,7 +7,6 @@ import type { Catalog } from '@/engine/catalog';
 import { progressesByReps, repRangeKeyOf, repRangeLabel } from '@/engine/progression';
 import { alternativeVariantsFor } from '@/lib/calibration';
 import { useCoachOsStore } from '@/store';
-import { useDemoMode } from '@/store/selectors';
 import { ChargeBadge } from '@/pages/catalogue/ChargeBadge';
 import { ExerciseVisual } from '@/pages/catalogue/ExerciseVisual';
 import { VariantPickerSheet } from '@/components/VariantPickerSheet';
@@ -43,9 +42,6 @@ export function ExerciseDetailSheet({
 }: ExerciseDetailSheetProps) {
   const userState = useCoachOsStore((s) => s.userState);
   const equipment = userState?.profile.available_equip ?? null;
-  // Protection démo : le remplacement d'exo écrit en DB
-  // (replaceSessionExercise) donc on désactive le bouton en mode démo.
-  const demoActive = useDemoMode();
   // DOIT rester au-dessus du `return null` ci-dessous : avant,
   // ce hook était appelé après l'early-return `if (exercise === null)`, donc
   // le nombre de hooks changeait à l'ouverture de la sheet (exercise null →
@@ -134,9 +130,8 @@ export function ExerciseDetailSheet({
               variant="secondary"
               fullWidth
               onClick={() => setPickerOpen(true)}
-              disabled={replacing || demoActive}
+              disabled={replacing}
               data-testid="btn-replace-exercise"
-              title={demoActive ? 'Désactivé en mode démo' : undefined}
             >
               {replacing ? 'Remplacement…' : 'Remplacer cet exercice'}
             </Button>

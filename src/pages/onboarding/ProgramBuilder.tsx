@@ -12,9 +12,9 @@
  */
 
 import { useMemo, useState } from 'react';
+import { AddExercisesSheet } from '@/components/AddExercisesSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { Sheet } from '@/components/Sheet';
 import type { Catalog } from '@/engine/catalog';
 import type { Exercise, UserState, WeeklyTemplate } from '@/engine/models';
 import {
@@ -24,14 +24,11 @@ import {
   type ProgramTension,
 } from '@/lib/onboarding-preview';
 import { alternativeVariantsFor } from '@/lib/calibration';
-import { displayExerciseName } from '@/lib/catalog-filter';
-import { searchExercises } from '@/lib/favorites';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand } from '@/store/selectors';
 import { cn } from '@/lib/cn';
 import { muscleLabel } from '@/lib/progress';
 import { sessionDisplayName } from '@/lib/session-label';
-import { ExerciseEyeButton } from '@/pages/catalogue/ExerciseEyeButton';
 import { VariantPickerSheet } from '@/components/VariantPickerSheet';
 import { VolumeGauges } from '@/components/VolumeGauges';
 import { PlannedExerciseRow } from '@/components/PlannedExerciseRow';
@@ -74,7 +71,6 @@ export function ProgramBuilder({
   const [expanded, setExpanded] = useState(true);
   const [pedagogyOpen, setPedagogyOpen] = useState(false);
   const [addDay, setAddDay] = useState<number | null>(null);
-  const [addQuery, setAddQuery] = useState('');
   const [editingDay, setEditingDay] = useState<number | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const storeBrand = useGymBrand();
@@ -96,17 +92,10 @@ export function ProgramBuilder({
     });
   }, [picker, catalog, equipment, expanded]);
 
-  const addResults = useMemo<readonly Exercise[]>(() => {
-    if (addDay === null) return [];
-    const existing = new Set(
-      template.days[addDay]?.exercises.map((e) => e.exercise_id) ?? [],
-    );
-    return searchExercises(
-      catalog.all().filter((ex) => !existing.has(ex.id)),
-      addQuery,
-      favoriteIds,
-    );
-  }, [catalog, addDay, addQuery, template, favoriteIds]);
+  const pickedIds = useMemo(
+    () => new Set((addDay === null ? [] : (template.days[addDay]?.exercises ?? [])).map((e) => e.exercise_id)),
+    [addDay, template],
+  );
 
   function openPicker(dayIndex: number, slotIndex: number, currentExerciseId: string) {
     setPicker({ dayIndex, slotIndex, currentExerciseId });
@@ -118,11 +107,11 @@ export function ProgramBuilder({
     setPicker(null);
   }
 
-  function handleAdd(ex: Exercise) {
+  function handleToggle(ex: Exercise) {
     if (addDay === null) return;
-    onAdd(addDay, ex.id);
-    setAddDay(null);
-    setAddQuery('');
+    const slot = template.days[addDay]?.exercises.findIndex((e) => e.exercise_id === ex.id) ?? -1;
+    if (slot >= 0) onRemove(addDay, slot);
+    else onAdd(addDay, ex.id);
   }
 
   return (
@@ -261,12 +250,9 @@ export function ProgramBuilder({
                 size="sm"
                 fullWidth
                 data-testid={`btn-add-${di}`}
-                onClick={() => {
-                  setAddQuery('');
-                  setAddDay(di);
-                }}
+                onClick={() => setAddDay(di)}
               >
-                + Ajouter un exercice
+                + Ajouter des exercices
               </Button>
             </Card>
           );
@@ -287,46 +273,15 @@ export function ProgramBuilder({
         />
       )}
 
-      <Sheet open={addDay !== null} onClose={() => setAddDay(null)} title="Ajouter un exercice">
-        <div className="flex flex-col gap-3">
-          <input
-            data-testid="step5-add-search"
-            type="search"
-            autoFocus
-            placeholder="Rechercher un exercice…"
-            value={addQuery}
-            onChange={(e) => setAddQuery(e.target.value)}
-            className="w-full rounded-xl border border-anthracite-700 bg-anthracite-900 px-3 py-2 text-sm text-white outline-none focus:border-sang-700/60"
-          />
-          <ul className="flex max-h-[55dvh] flex-col gap-1 overflow-y-auto pr-1">
-            {addResults.length === 0 ? (
-              <li className="px-2 py-4 text-center text-sm text-anthracite-400">
-                Aucun exercice trouvé.
-              </li>
-            ) : (
-              addResults.map((ex) => (
-                <li key={ex.id} className="flex items-stretch gap-2">
-                  <button
-                    type="button"
-                    data-testid={`step5-add-pick-${ex.id}`}
-                    onClick={() => handleAdd(ex)}
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-anthracite-700 bg-anthracite-900 px-3 py-2 text-left text-sm text-white transition hover:border-sang-700/50"
-                  >
-                    {favoriteIds.has(ex.id) && (
-                      <span aria-hidden className="shrink-0 text-amber-400">
-                        ★
-                      </span>
-                    )}
-                    <span className="truncate">{displayExerciseName(ex, brand)}</span>
-                  </button>
-                  <ExerciseEyeButton exercise={ex} brand={brand} />
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      </Sheet>
-
+      <AddExercisesSheet
+        open={addDay !== null}
+        onClose={() => setAddDay(null)}
+        catalog={catalog}
+        brand={brand}
+        favoriteIds={favoriteIds}
+        pickedIds={pickedIds}
+        onToggle={handleToggle}
+      />
     </div>
   );
 }

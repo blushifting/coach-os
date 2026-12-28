@@ -12,7 +12,7 @@ export function EndCard({ estimate }: { readonly estimate: StartingWeek }) {
     <div className="flex min-h-full flex-col p-5" data-testid="onboarding-end">
       <CardTitle>C'est prêt</CardTitle>
       <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6 text-center">
-        <p className="text-sm text-anthracite-200">Avec tes choix, compte environ</p>
+        <p className="text-sm text-anthracite-200">Pour commencer, compte environ</p>
         <div className="flex flex-col items-center gap-5">
           <Figure
             value={estimate.sessions}
@@ -24,7 +24,7 @@ export function EndCard({ estimate }: { readonly estimate: StartingWeek }) {
           <Figure value={estimate.minutes} unit="min" below="par séance" testId="end-minutes" />
         </div>
         <p className="max-w-[17rem] text-sm leading-relaxed text-anthracite-200">
-          Tu viens plus ou moins souvent&nbsp;? Tes séances s'adaptent à ton rythme.
+          Ce n'est qu'un point de départ. Viens quand tu veux&nbsp;: Kotsh apprend ton rythme.
         </p>
       </div>
     </div>

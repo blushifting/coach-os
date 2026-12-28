@@ -43,6 +43,8 @@ interface SetInputProps {
    */
   readonly loadRecalibrated?: boolean;
   readonly repsRecalibrated?: boolean;
+  /** Fourchette à viser (« 8–13 »), en filigrane tant que la case des reps est vide. */
+  readonly repsRange?: string;
 }
 
 /** Flash d'une case changée par l'app, porté par ses trois éléments (opaques). */
@@ -59,13 +61,14 @@ const LOAD_MAX_KG = 999;
 /**
  * Toucher une case sélectionne son contenu : le chiffre tapé remplace l'ancien au
  * lieu de s'y ajouter. L'appel différé couvre les navigateurs mobiles, qui
- * reposent le curseur après le focus.
+ * reposent le curseur après le focus ; il s'abstient si un chiffre est déjà tapé.
  */
 function selectOnFocus(e: FocusEvent<HTMLInputElement>): void {
   const input = e.currentTarget;
+  const before = input.value;
   input.select();
   requestAnimationFrame(() => {
-    if (document.activeElement === input) input.select();
+    if (document.activeElement === input && input.value === before) input.select();
   });
 }
 
@@ -121,6 +124,7 @@ export function SetInput({
   unilateral = false,
   loadRecalibrated = false,
   repsRecalibrated = false,
+  repsRange,
 }: SetInputProps) {
   // PdcOnly traite l'exo comme un BW pur (badge figé, charge=0).
   const bodyweightOnly = isBodyweightOnly(chargeType) || pdcOnly;
@@ -185,7 +189,7 @@ export function SetInput({
           sur la même hauteur. Reps et kg ont des +/-. Le tick ✓ est à
           droite et atteignable du pouce. */}
       <div className="flex items-end gap-1.5">
-        <div className="flex w-10 shrink-0 flex-col gap-0.5">
+        <div className="flex w-10 shrink-0 flex-col gap-0.5 max-[379px]:w-8">
           <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
             série
           </span>
@@ -203,6 +207,7 @@ export function SetInput({
           testId={`reps-${index}`}
           label={unilateral ? 'reps/côté' : 'reps'}
           value={entry.reps}
+          placeholder={repsRange}
           step={1}
           min={0}
           max={REPS_MAX}
@@ -277,6 +282,7 @@ interface StepperProps {
   readonly testId: string;
   readonly label: string;
   readonly value: number | null;
+  readonly placeholder?: string;
   readonly step: number;
   readonly min: number;
   readonly max?: number;
@@ -289,6 +295,7 @@ function Stepper({
   testId,
   label,
   value,
+  placeholder,
   step,
   min,
   max,
@@ -316,7 +323,7 @@ function Stepper({
   const isAtMax = value !== null && max !== undefined && value >= max;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5" data-testid={`field-${testId}`}>
       <span className="whitespace-nowrap text-[11px] uppercase tracking-wide text-anthracite-300">
         {label}
       </span>
@@ -328,7 +335,7 @@ function Stepper({
           disabled={disabled || isAtMin}
           onClick={() => bump(-step)}
           className={cn(
-            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
+            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 max-[379px]:w-7 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
             flash,
           )}
         >
@@ -343,6 +350,7 @@ function Stepper({
           max={max}
           disabled={disabled}
           value={displayValue}
+          placeholder={placeholder}
           onFocus={selectOnFocus}
           onChange={(e) => {
             const raw = e.target.value;
@@ -359,7 +367,7 @@ function Stepper({
             onChange(clamp(parsed));
           }}
           className={cn(
-            'min-w-0 flex-1 border-x border-anthracite-700 bg-anthracite-800 px-1 text-center text-sm font-semibold tabular-nums text-white outline-none transition focus:border-sang-700/50 disabled:opacity-60',
+            'min-w-0 flex-1 border-x border-anthracite-700 bg-anthracite-800 px-0 text-center text-sm font-semibold tabular-nums text-white outline-none transition placeholder:text-xs placeholder:font-normal max-[379px]:placeholder:text-[11px] placeholder:tracking-tight placeholder:text-anthracite-300 focus:border-sang-700/50 disabled:opacity-60',
             flash,
           )}
         />
@@ -370,7 +378,7 @@ function Stepper({
           disabled={disabled || isAtMax}
           onClick={() => bump(step)}
           className={cn(
-            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
+            'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 max-[379px]:w-7 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
             flash,
           )}
         >
@@ -419,7 +427,7 @@ function LoadField({
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5" data-testid={`field-load-${index}`}>
       <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
         kg
       </span>
@@ -476,7 +484,7 @@ function KgStepper({
         disabled={disabled || isAtMin}
         onClick={() => bump(-STEP)}
         className={cn(
-          'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
+          'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 max-[379px]:w-7 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
           flash,
         )}
       >
@@ -501,7 +509,7 @@ function KgStepper({
           onChange(Number.isFinite(parsed) ? parsed : null);
         }}
         className={cn(
-          'min-w-0 flex-1 border-x border-anthracite-700 bg-anthracite-800 px-1 text-center text-sm font-semibold tabular-nums text-white shadow-[inset_0_1px_2px_0_rgba(0,0,0,0.35)] outline-none transition focus:border-sang-700/50 disabled:opacity-60',
+          'min-w-0 flex-1 border-x border-anthracite-700 bg-anthracite-800 px-0 text-center text-sm font-semibold tabular-nums text-white shadow-[inset_0_1px_2px_0_rgba(0,0,0,0.35)] outline-none transition focus:border-sang-700/50 disabled:opacity-60',
           flash,
         )}
       />
@@ -512,7 +520,7 @@ function KgStepper({
         disabled={disabled}
         onClick={() => bump(STEP)}
         className={cn(
-          'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
+          'flex w-8 shrink-0 items-center justify-center bg-anthracite-800 max-[379px]:w-7 text-base text-anthracite-200 transition active:scale-95 disabled:cursor-not-allowed disabled:text-anthracite-400',
           flash,
         )}
       >
@@ -588,7 +596,7 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
   }
 
   return (
-    <div className="mt-3 px-1">
+    <div className="mt-3 px-1" data-testid={`field-reserve-${index}`}>
       <div className="mb-1 flex items-baseline justify-between gap-2">
         <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
           reps en réserve

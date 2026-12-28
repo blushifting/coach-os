@@ -4,9 +4,10 @@
  *  - Cycle          → séances faites sur les séances prévues du cycle, et l'anneau
  *    qui le montre ; ouvre Progrès › Cycles ; devient
  *    l'entrée du bilan quand le cycle est fini ;
- *  - Volume hebdo   → repères atteints cette semaine, une case par muscle suivi,
+ *  - Volume hebdo   → muscles à l'objectif cette semaine, une case par muscle suivi,
  *    dans les teintes de la silhouette de Progrès › Volume, qu'elle ouvre ;
  *  - Dernier record → exercice et date, ouvre sa courbe dans Progrès › Force.
+ * Avant la première séance, `FirstSessionCard` prend leur place.
  * Aucun chiffre de force qui puisse baisser : ce serait démoralisant.
  */
 
@@ -15,6 +16,7 @@ import { Card } from '@/components/Card';
 import { ChevronRight } from '@/components/icons';
 import { ProgressRing } from '@/components/ProgressRing';
 import { cn } from '@/lib/cn';
+import type { IdleStreak } from '@/lib/dashboard';
 import { daysAgo } from '@/lib/format';
 import type { WeekVolumeCell, WeekVolumeSummary } from '@/lib/progress';
 
@@ -26,6 +28,8 @@ export interface LastRecordTile {
 
 interface WidgetsProps {
   readonly streak: number;
+  /** Que dire quand le compte est à zéro. */
+  readonly idle: IdleStreak;
   /** Séances faites dans le cycle en cours. */
   readonly cycleSessions: number;
   /** Séances prévues sur le cycle (`plannedCycleSessions`). */
@@ -40,6 +44,7 @@ interface WidgetsProps {
 
 export function Widgets({
   streak,
+  idle,
   cycleSessions,
   cyclePlanned,
   cycleFinished,
@@ -49,7 +54,7 @@ export function Widgets({
 }: WidgetsProps) {
   return (
     <div className="grid grid-cols-2 gap-2.5" data-testid="programme-widgets">
-      <StreakWidget streak={streak} />
+      <StreakWidget streak={streak} idle={idle} />
       {cycleFinished ? (
         <BilanReadyWidget />
       ) : (
@@ -65,7 +70,19 @@ export function Widgets({
 // Streak — flamme stylisée + compteur
 // =============================================================================
 
-function StreakWidget({ streak }: { readonly streak: number }) {
+const IDLE_LABEL: Record<IdleStreak, string> = {
+  start: 'à démarrer',
+  running: 'en cours',
+  resume: 'à reprendre',
+};
+
+function StreakWidget({
+  streak,
+  idle,
+}: {
+  readonly streak: number;
+  readonly idle: IdleStreak;
+}) {
   const active = streak > 0;
   // "Série" renommé "Régularité" pour éviter la confusion avec
   // une série d'exercice (set). Le sublabel "semaine(s) d'affilée" rend
@@ -79,7 +96,11 @@ function StreakWidget({ streak }: { readonly streak: number }) {
             {active ? streak : '—'}
           </span>
           <span className="mt-1 text-xs text-anthracite-300">
-            {active ? (streak === 1 ? "semaine d'affilée" : "semaines d'affilée") : 'à démarrer'}
+            {active
+              ? streak === 1
+                ? "semaine d'affilée"
+                : "semaines d'affilée"
+              : IDLE_LABEL[idle]}
           </span>
         </div>
       </div>
@@ -191,7 +212,7 @@ function WeekVolumeWidget({ week }: { readonly week: WeekVolumeSummary }) {
               <span className="text-sm tabular-nums text-anthracite-300">/ {week.tracked}</span>
             </span>
             <span className="mt-1 text-xs text-anthracite-300">
-              {week.reached > 1 ? 'objectifs atteints' : 'objectif atteint'}
+              {week.reached > 1 ? "muscles à l'objectif" : "muscle à l'objectif"}
             </span>
           </div>
           <div className="flex gap-1" aria-hidden="true">

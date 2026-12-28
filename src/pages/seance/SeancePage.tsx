@@ -17,6 +17,8 @@ import {
 import { e1rmConfidenceFor } from '@/lib/calibration-status';
 import { repRangeSuggestion, type RepRangeSuggestion } from '@/engine/progression';
 import { ChevronLeft } from '@/components/icons';
+import { cn } from '@/lib/cn';
+import { useRecall } from '@/lib/first-steps';
 import { SessionRunner } from './SessionRunner';
 import { SessionSummary } from './SessionSummary';
 
@@ -57,6 +59,7 @@ export default function SeancePage() {
   const today = useToday();
 
   const [finishing, setFinishing] = useState(false);
+  const recall = useRecall();
   const [summary, setSummary] = useState<{
     label: string;
     customName?: string | null;
@@ -82,8 +85,6 @@ export default function SeancePage() {
   } | null>(null);
   const computeCalibrationSet = useCallback(
     (plan: SessionPlan): ReadonlySet<string> => {
-      // Date ancrée sur la démo si active (snapshots d'Alex figés,
-      // sinon tous `stale` → séance de démo en mode calibration intégral).
       const e1rm = userState?.e1rm ?? {};
       const out = new Set<string>();
       for (const item of plan.items) {
@@ -152,9 +153,7 @@ export default function SeancePage() {
       // On préserve les entries si elles correspondent déjà au plan
       // entrant. Tous les vrais flux de changement de séance passent par
       // `setCurrentSession`, qui remet `currentSessionEntries` à null : ils
-      // retombent donc toujours en ré-init. Seul le save/restore du mode démo
-      // réinjecte des entries non nulles à sessionId changé — et on veut alors
-      // les conserver (sinon la séance en cours est effacée au retour de démo).
+      // retombent donc toujours en ré-init.
       const compatible =
         storedEntries !== null &&
         storedEntries.length === currentSessionPlan.items.length &&
@@ -287,7 +286,13 @@ export default function SeancePage() {
           <ChevronLeft />
           Accueil
         </button>
-        <span className="ml-auto text-[11px] uppercase tracking-[0.18em] text-sang-400">
+        <span
+          className={cn(
+            'ml-auto text-[11px] uppercase tracking-[0.18em] text-sang-400',
+            // La place du logo d'aide.
+            recall !== null && 'mr-9',
+          )}
+        >
           Séance en cours
         </span>
       </header>

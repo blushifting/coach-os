@@ -85,8 +85,6 @@ const BOOTSTRAP_PCT: Record<string, number> = {
  * DUMBBELL. Pour les unilatéraux (concentration_curl, bulgarian_split…),
  * l'approximation reste correcte au premier ordre — la calibration
  * intra-séance corrige en 1-2 séries fiables.
- * (`ALEX_SWAP_E1RM.ohp_db_seated = 20 kg/haltère` posé manuellement parce
- * que le bootstrap retournait ~34 kg).
  */
 const BOOTSTRAP_DUMBBELL_FACTOR = 0.5;
 

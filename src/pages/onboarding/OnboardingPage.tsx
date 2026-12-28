@@ -4,8 +4,7 @@
  *   poids → muscles à développer → muscles à entretenir (ou, avec la sélection
  *   par défaut, la carte qui la montre) → carte de départ (le principe) →
  *     - « Choisir mes exercices » : un écran par muscle, fin ;
- *     - « Je préfère construire mon programme moi-même » (discret) : nombre de
- *       séances, construction.
+ *     - « Construire mon programme moi-même » : nombre de séances, construction.
  *
  * Nouveau passage (`?restart=1`, depuis le Profil ou le bilan de cycle) : même
  * parcours sans le poids, à partir des choix actuels ; il démarre un nouveau
@@ -45,6 +44,8 @@ import {
   makeInitialDraft,
   PRESET_DEFAULT_DEVELOP,
   PRESET_DEFAULT_MAINTENANCE,
+  withDefaultChoices,
+  withoutMuscle,
   type OnboardingDraft,
 } from '@/lib/onboarding-state';
 import { useCoachOsStore } from '@/store';
@@ -68,6 +69,20 @@ type Step =
 
 /** Le temps de voir l'exercice par défaut se cocher avant de passer au muscle suivant. */
 const DEFAULT_PICK_MS = 550;
+
+/** Part de la barre d'avancement pour les cartes communes à tous les parcours. */
+const COMMON_SHARE = 0.4;
+
+/**
+ * Avancement entre 0 et 1. Le nombre de cartes après celle de départ dépend des
+ * muscles choisis : compté sur l'ensemble, il ferait reculer la barre pendant
+ * qu'on avance. Les cartes communes ont donc une part fixe.
+ */
+function progressOf(index: number, steps: readonly Step[]): number {
+  const common = steps.indexOf('start') + 1;
+  if (index < common) return (COMMON_SHARE * (index + 1)) / common;
+  return COMMON_SHARE + ((1 - COMMON_SHARE) * (index + 1 - common)) / (steps.length - common);
+}
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
@@ -102,6 +117,8 @@ export default function OnboardingPage() {
   const [error, setError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const pickingDefault = useRef(false);
+  /** Un muscle a été laissé de côté : son écran a disparu, le premier restant n'est plus le premier vu. */
+  const [hasSetAside, setHasSetAside] = useState(false);
 
   useEffect(() => {
     void bootstrap();
@@ -224,6 +241,23 @@ export default function OnboardingPage() {
     });
   }
 
+  /** Le muscle affiché passe sans objectif, et on va à la carte suivante. */
+  function setAside(muscle: Muscle) {
+    if (pickingDefault.current || catalog === null) return;
+    const dropped = new Set(chosenFor(muscle, chosen, catalog));
+    setChosen((c) => new Set([...c].filter((id) => !dropped.has(id))));
+    patchDraft(withoutMuscle(draft, muscle));
+    setHasSetAside(true);
+    advance();
+  }
+
+  /** Muscle affiché et suivants : ceux sans choix prennent l'exercice par défaut. */
+  function defaultsForTheRest() {
+    if (pickingDefault.current || catalog === null) return;
+    setChosen(withDefaultChoices(screenMuscles.slice(screenSteps.indexOf(step)), chosen, catalog));
+    goTo('end', 'right');
+  }
+
   async function finalize() {
     if (isEmptySelection(draft)) {
       goTo('develop', 'left');
@@ -306,11 +340,11 @@ export default function OnboardingPage() {
       />
     );
   } else if (step === 'preset') {
-    content = <PresetCard />;
+    content = <PresetCard draft={draft} />;
   } else if (step === 'maintain') {
     content = <MaintainCard draft={draft} onChange={patchDraft} />;
-  } else if (step === 'start') {
-    content = <StartCard />;
+  } else if (step === 'start' && catalog !== null) {
+    content = <StartCard catalog={catalog} />;
     if (screenSteps.length > 0) button = 'Choisir mes exercices';
   } else if (step.startsWith('muscle:') && catalog !== null) {
     const muscle = step.slice('muscle:'.length) as Muscle;
@@ -322,6 +356,9 @@ export default function OnboardingPage() {
         onToggle={toggleChoice}
         catalog={catalog}
         brand={start?.profile.gym_brand}
+        onSetAside={
+          draft.develop.size === 1 && draft.develop.has(muscle) ? null : () => setAside(muscle)
+        }
       />
     );
     if (chosenFor(muscle, chosen, catalog).length === 0) button = 'Choix par défaut';
@@ -384,7 +421,7 @@ export default function OnboardingPage() {
       <OnboardingFrame
         cardKey={step}
         direction={direction}
-        progress={(index + 1) / steps.length}
+        progress={progressOf(index, steps)}
         onBack={index > 0 && !submitting ? goBack : null}
         onCancel={isRestart ? () => setConfirmCancel(true) : null}
         button={button}
@@ -393,13 +430,19 @@ export default function OnboardingPage() {
         secondary={
           step === 'start'
             ? {
-                label: 'Je préfère construire mon programme moi-même',
+                label: 'Construire mon programme moi-même',
                 onClick: () => {
                   patchDraft({ buildMode: 'manual' });
                   goTo('sessions', 'right');
                 },
               }
-            : null
+            : // Dès le deuxième muscle vu, et s'il en reste au moins deux après lui.
+              screenSteps.indexOf(step) >= (hasSetAside ? 0 : 1) && screenSteps.indexOf(step) + 2 < screenSteps.length
+              ? {
+                  label: 'Choix par défaut pour tous les muscles suivants',
+                  onClick: defaultsForTheRest,
+                }
+              : null
         }
         error={error}
       >

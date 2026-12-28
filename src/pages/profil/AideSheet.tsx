@@ -2,8 +2,8 @@
  * Sheet d'aide.
  *
  * Sections :
- *  1. Prise en main : relance de la démo Alex + mini-guides (première séance,
- *     après-séance, cycle).
+ *  1. Prise en main : revoir les bulles d'un écran, et mini-guides
+ *     (première séance, après-séance, cycle).
  *  2. Glossaire : entrées de `HELP_GLOSSARY` listées dans `GLOSSARY_ORDER`.
  *  3. Questions fréquentes : comportements contre-intuitifs du modèle.
  *  4. Sources scientifiques : références du moteur de prescription.
@@ -11,10 +11,8 @@
 
 import { Card } from '@/components/Card';
 import { Sheet } from '@/components/Sheet';
-import { Button } from '@/components/Button';
 import { HELP_GLOSSARY, type HelpTopic } from '@/lib/help-glossary';
-import { enterDemoMode } from '@/lib/demo';
-import { resetDemoDismissals } from '@/components/DemoMode';
+import { FirstStepsCard } from './FirstStepsCard';
 
 interface AideSheetProps {
   readonly open: boolean;
@@ -32,10 +30,9 @@ const TUTORIALS: readonly Tutorial[] = [
     id: 'first-session',
     title: 'Première séance',
     body:
-      "Pas de séance de test : à ta première séance, Kotsh pré-remplit des " +
-      "charges raisonnables selon ton poids — tu ajustes si besoin. Il apprend " +
-      "ton Plafond directement sur tes premières séries, sans phase de " +
-      "calibration séparée.",
+      "À ta première séance, Kotsh propose des charges d'après ton poids : change-les " +
+      "si elles ne vont pas. Arrête chaque série quand il te reste 1 ou 2 reps : c'est " +
+      "assez pour mesurer ton Plafond.",
   },
   {
     id: 'feedback',
@@ -50,8 +47,8 @@ const TUTORIALS: readonly Tutorial[] = [
     title: 'Comprendre le cycle',
     body:
       'Un cycle dure 5 semaines, avec les mêmes objectifs chaque semaine. ' +
-      'À la fin du cycle, Kotsh te propose un bilan : muscles qui ont progressé, ' +
-      "ceux qui ont plafonné. Tu choisis alors de continuer ou de changer tes " +
+      'À la fin, Kotsh te montre un bilan : ce que tu as fait, et les muscles qui ont ' +
+      'progressé ou non. Tu choisis alors de continuer ou de changer tes ' +
       'objectifs.',
   },
 ];
@@ -109,10 +106,8 @@ const FAQ: readonly FaqItem[] = [
     question: "Pourquoi le curseur de Réserve plafonne à « 4+ » ?",
     answer:
       "Au-delà de 4 reps en réserve, une série est trop facile pour apprendre " +
-      "ton Plafond. La formule d'Epley n'est fiable que pour les séries intenses (≤ 15 reps équivalentes) ; " +
-      "en deçà, Kotsh ne peut pas extrapoler ton Plafond sans erreur. " +
-      "« 4+ » est donc la Réserve maximum « informative » pour la calibration — " +
-      "au-delà, monte la charge.",
+      "ton Plafond : personne ne sent s'il lui en restait 5 ou 8. " +
+      "Si tu es souvent à « 4+ », mets plus lourd.",
   },
   {
     id: 'plafond-baisse',
@@ -199,22 +194,16 @@ const GLOSSARY_ORDER: readonly HelpTopic[] = [
   'cycle',
   'poly',
   'iso',
+  'synergiste',
   'etire',
   'volumeHebdo',
   'vminmax',
   'intention',
   'adherence',
-  'vsSem1',
   'prDuJour',
 ];
 
 export function AideSheet({ open, onClose }: AideSheetProps) {
-  async function startDemo() {
-    resetDemoDismissals();
-    onClose();
-    await enterDemoMode();
-  }
-
   return (
     <Sheet open={open} onClose={onClose} title="Aide & glossaire">
       <div className="max-h-[75dvh] overflow-y-auto pr-1">
@@ -224,20 +213,7 @@ export function AideSheet({ open, onClose }: AideSheetProps) {
               Prise en main
             </h4>
             <div className="flex flex-col gap-2">
-              <Card data-testid="aide-tuto-demo">
-                <p className="text-sm leading-relaxed text-anthracite-200">
-                  Un exemple&nbsp;: une séance et un bilan déjà remplis.
-                </p>
-                <div className="mt-3">
-                  <Button
-                    variant="primary"
-                    onClick={() => void startDemo()}
-                    data-testid="btn-relaunch-demo"
-                  >
-                    Voir la démo
-                  </Button>
-                </div>
-              </Card>
+              <FirstStepsCard onLeave={onClose} />
               {TUTORIALS.map((t) => (
                 <details
                   key={t.id}

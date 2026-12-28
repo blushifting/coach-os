@@ -12,7 +12,7 @@ import { displayExerciseName } from '@/lib/catalog-filter';
 import { cn } from '@/lib/cn';
 import { formatDecimal } from '@/lib/format';
 import { useCoachOsStore } from '@/store';
-import { useDemoMode, useGymBrand } from '@/store/selectors';
+import { useGymBrand } from '@/store/selectors';
 import { ManualE1rmSheet } from '@/pages/seance/ManualE1rmSheet';
 import { ChargeBadge } from './ChargeBadge';
 import { ExerciseVisual } from './ExerciseVisual';
@@ -43,9 +43,8 @@ export function CatalogueDetailSheet({
   onClose,
 }: CatalogueDetailSheetProps) {
   // Édition plafond hors séance : bouton qui ouvre `ManualE1rmSheet`
-  // par-dessus le détail. Verrouillé en démo (mutations DB interdites). On lit
-  // bodyweight + demoActive systématiquement (hooks ne peuvent pas être
-  // conditionnels) ; le `exercise === null` early-return est traité ensuite.
+  // par-dessus le détail. On lit bodyweight systématiquement (hooks ne peuvent
+  // pas être conditionnels) ; le `exercise === null` early-return est traité ensuite.
   const [manualOpen, setManualOpen] = useState(false);
   const [overrideOpen, setOverrideOpen] = useState(false);
   // Suppression d'un exo custom. Le bouton n'apparaît que
@@ -66,7 +65,6 @@ export function CatalogueDetailSheet({
     (s) => exercise !== null && s.customExerciseIds.has(exercise.id),
   );
   const engine = useEngine();
-  const demoActive = useDemoMode();
   const brand = useGymBrand();
   // État favori unifié (étoile catalogue/fiche).
   const isFavorite = useCoachOsStore(
@@ -86,12 +84,10 @@ export function CatalogueDetailSheet({
       subtitle={displayName !== exercise.nom_fr ? exercise.nom_fr : undefined}
       leading={<ChargeBadge charge={exercise.charge} size={32} />}
       actions={
-        // Bascule favori, même étoile que les cartes du catalogue. Désactivée
-        // en démo (pas d'écriture en base).
+        // Bascule favori, même étoile que les cartes du catalogue.
         <button
           type="button"
           onClick={() => void engine.toggleFavorite(exercise.id)}
-          disabled={demoActive}
           aria-pressed={isFavorite}
           aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
           title={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
@@ -146,12 +142,11 @@ export function CatalogueDetailSheet({
         <RepRangePicker exercise={exercise} />
 
         {/* Édition manuelle hors séance. Disponible que l'exo soit
-            déjà calibré ou non (label adapte le verbe). Désactivé en démo. */}
+            déjà calibré ou non (label adapte le verbe). */}
         <Button
           variant="secondary"
           size="sm"
           fullWidth
-          disabled={demoActive}
           data-testid={`btn-edit-plafond-${exercise.id}`}
           onClick={() => setManualOpen(true)}
         >
@@ -174,7 +169,7 @@ export function CatalogueDetailSheet({
             variant="ghost"
             size="sm"
             fullWidth
-            disabled={demoActive || resetting}
+            disabled={resetting}
             data-testid={`btn-reset-plafond-${exercise.id}`}
             onClick={() => setConfirmReset(true)}
           >
@@ -188,7 +183,6 @@ export function CatalogueDetailSheet({
           variant="ghost"
           size="sm"
           fullWidth
-          disabled={demoActive}
           data-testid={`btn-edit-equip-${exercise.id}`}
           onClick={() => setOverrideOpen(true)}
         >
@@ -206,7 +200,7 @@ export function CatalogueDetailSheet({
         {/* Bouton "Supprimer cet exo" pour les customs
             uniquement. Les exos du catalogue par défaut ne sont jamais
             supprimables (ils font partie du socle, on n'a pas envie de les
-            perdre). Désactivé en mode démo. */}
+            perdre). */}
         {isCustom && (
           <div
             className="mt-2 border-t border-anthracite-700 pt-3"
@@ -216,7 +210,7 @@ export function CatalogueDetailSheet({
               variant="ghost"
               size="sm"
               fullWidth
-              disabled={demoActive || deleting}
+              disabled={deleting}
               data-testid={`btn-delete-custom-${exercise.id}`}
               onClick={() => setConfirmDelete(true)}
             >

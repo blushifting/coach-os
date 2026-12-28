@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Concept } from '@/components/Concept';
+import { GuideTour, type TourStop } from '@/components/GuideTour';
 import { TrendArrow } from '@/components/icons';
 import type { Catalog } from '@/engine/catalog';
 import { exerciseNameById } from '@/lib/catalog-filter';
@@ -11,6 +12,7 @@ import { MOTION } from '@/lib/motion';
 import { useCountUp } from '@/hooks/useMotion';
 import { sessionNameOrDate } from '@/lib/session-label';
 import { muscleLabel, volumeScale } from '@/lib/progress';
+import { useCoachOsStore } from '@/store';
 import { formatSets, markLabel, VolumeBar, VOLUME_TEXT } from '@/components/VolumeBar';
 import type { RepRangeSuggestion } from '@/engine/progression';
 import { RepRangeSuggestionCard } from './RepRangeSuggestionCard';
@@ -54,6 +56,8 @@ const cardDelayMs = (index: number): number => index * MOTION.staggerCard;
  * au début : à 420 ms l'essentiel du fondu est joué, la barre peut partir.
  */
 const BAR_BASE_DELAY_MS = cardDelayMs(2) + 260;
+/** Les bulles attendent que le bilan soit déroulé. */
+const GUIDE_DELAY_MS = 1300;
 
 /**
  * Écran "État C" — bilan post-séance (cf. 08 §199).
@@ -69,8 +73,10 @@ export function SessionSummary({
   onClose,
 }: SessionSummaryProps) {
   const brand = useGymBrand() ?? undefined;
+  // Cette séance comprise : elle vient d'être enregistrée.
+  const firstSession = useCoachOsStore((s) => s.history.feedbacks.length === 1);
   return (
-    <div className="flex flex-col gap-3" data-testid="session-summary">
+    <div className="relative flex flex-col gap-3" data-testid="session-summary">
       <Card
         className="motion-safe:animate-reveal-up"
         style={{ animationDelay: `${cardDelayMs(0)}ms` }}
@@ -80,7 +86,7 @@ export function SessionSummary({
             Bilan — {sessionNameOrDate({ custom_name: customName, label, seance_date: seanceDate })}
           </span>
           <span className="text-lg font-semibold text-white">
-            Séance bouclée.
+            Séance terminée
           </span>
         </div>
       </Card>
@@ -108,7 +114,7 @@ export function SessionSummary({
           data-testid="summary-muscle-volume"
         >
           <h3 className="text-sm font-semibold text-white">
-            Volume par muscle · cette semaine
+            <Concept topic="volumeHebdo">Volume</Concept> par muscle · cette semaine
           </h3>
           {data.muscleVolume.map((m, i) => (
             <MuscleVolumeRow
@@ -131,7 +137,8 @@ export function SessionSummary({
         </h3>
         {data.plafondChanges.length === 0 ? (
           <p className="text-xs text-anthracite-300">
-            Aucune série assez intense cette séance pour mettre à jour tes Plafonds.
+            Pas de mesure cette fois&nbsp;: tes séries étaient encore faciles. Tu peux mettre plus
+            lourd la prochaine fois.
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
@@ -165,8 +172,56 @@ export function SessionSummary({
           </Button>
         </Link>
       </div>
+
+      <GuideTour
+        step="summary"
+        beginner={firstSession}
+        delayMs={GUIDE_DELAY_MS}
+        stops={summaryStops(data)}
+      />
     </div>
   );
+}
+
+/** Premier bilan : comment se lisent les barres, puis le Plafond. */
+function summaryStops({ muscleVolume, plafondChanges }: SessionSummaryData): TourStop[] {
+  const shown = muscleVolume.find((m) => m.mark !== null) ?? muscleVolume[0];
+  const helper = muscleVolume.find((m) => m.helped);
+  const plafond = plafondChanges[0];
+  const stops: TourStop[] = [];
+  if (shown !== undefined) {
+    stops.push({
+      target: `[data-testid="summary-muscle-${shown.muscle}"]`,
+      side: 'below',
+      title: 'Le volume travaillé',
+      text: `« +${formatSets(shown.sessionSets)} » : séries effectuées cette séance. À droite, le total cette semaine.`,
+    });
+    if (shown.mark !== null) {
+      stops.push({
+        target: `[data-testid="summary-bar-${shown.muscle}"]`,
+        side: 'below',
+        title: "L'objectif de la semaine",
+        text: `Le trait marque les ${formatSets(shown.mark)} séries à atteindre pour ce muscle.`,
+      });
+    }
+  }
+  if (helper !== undefined) {
+    stops.push({
+      target: `[data-testid="summary-muscle-${helper.muscle}"]`,
+      side: 'below',
+      title: 'Les muscles synergistes',
+      text: 'Ils aident le mouvement et peuvent donc compter comme une demi-série.',
+    });
+  }
+  if (plafond !== undefined) {
+    stops.push({
+      target: `[data-testid="plafond-${plafond.exerciseId}"]`,
+      side: 'above',
+      title: 'Ton Plafond',
+      text: "Ta charge maximale sur cet exercice. C'est ton indicateur de progrès.",
+    });
+  }
+  return stops;
 }
 
 /**
@@ -193,7 +248,7 @@ function MuscleVolumeRow({
   delayMs: number;
 }) {
   const shownSets = useCountUp(data.sessionSets, MOTION.fill, delayMs);
-  const mark = markLabel(data.intention, data.mark);
+  const mark = markLabel(data.mark);
 
   return (
     <div className="flex flex-col gap-1" data-testid={`summary-muscle-${data.muscle}`}>

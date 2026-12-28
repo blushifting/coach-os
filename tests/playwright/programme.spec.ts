@@ -22,24 +22,19 @@ test.beforeEach(async ({ context }) => {
   });
 });
 
-test('programme : widgets + calendrier 5×7 + sheet planifier', async ({ page }) => {
+test('programme : première séance + calendrier 5×7 + sheet planifier', async ({ page }) => {
   await runOnboardingMinimal(page);
 
   // Dashboard rendu
   await expect(page.getByTestId('programme-page')).toBeVisible();
-  await expect(page.getByTestId('programme-widgets')).toBeVisible();
 
-  // Les 4 tuiles sont présentes
-  await expect(page.getByTestId('widget-streak')).toBeVisible();
-  await expect(page.getByTestId('widget-cycle')).toBeVisible();
-  await expect(page.getByTestId('widget-week-volume')).toBeVisible();
-  await expect(page.getByTestId('widget-last-record')).toContainText('Pas encore de record');
-
-  // « Volume hebdo » ouvre Progrès › Volume, sans flèche pour le signaler.
-  await page.getByTestId('widget-week-volume').click();
-  await expect(page.getByTestId('volume-view')).toBeVisible();
-  await page.goBack();
-  await expect(page.getByTestId('programme-widgets')).toBeVisible();
+  // Avant la première séance, une carte tient la place des 4 tuiles.
+  await expect(page.getByTestId('first-session-card')).toBeVisible();
+  await expect(page.getByTestId('widget-streak')).toBeHidden();
+  await page.getByTestId('btn-first-session').click();
+  await expect(page.getByTestId('btn-new-session')).toHaveText('Commencer');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.getByTestId('plan-day-sheet-content')).toHaveCount(0);
 
   // Calendrier 5 semaines × 7 jours
   await expect(page.getByTestId('condensed-calendar')).toBeVisible();

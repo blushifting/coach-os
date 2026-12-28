@@ -82,7 +82,7 @@ export function VolumeGauges({ template, state, catalog, showHint }: Props) {
               <div className="flex items-baseline justify-between gap-2 text-[11px]">
                 <span className="truncate text-white">{muscleLabel(r.muscle)}</span>
                 <span className="shrink-0 tabular-nums text-anthracite-300">
-                  {formatSets(r.sets)} {setsWord(r.sets)} · {markLabel(intention, r.mark)}
+                  {formatSets(r.sets)} {setsWord(r.sets)} · {markLabel(r.mark)}
                   {status !== null && (
                     <span className={cn('ml-1.5', VOLUME_TEXT[r.status])}>· {status}</span>
                   )}

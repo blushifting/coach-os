@@ -2,9 +2,17 @@ import { expect, type Page } from '@playwright/test';
 
 /**
  * Onboarding minimal, mode Kotsh : poids par défaut, préset full-body, aucun
- * exercice coché (chaque écran prend l'exercice par défaut), puis l'accueil.
+ * exercice coché (chaque écran prend l'exercice par défaut), puis l'accueil. Les
+ * bulles des premiers pas sont tues, sauf `guide` : elles couvriraient des boutons.
  */
-export async function runOnboardingMinimal(page: Page): Promise<void> {
+export async function runOnboardingMinimal(page: Page, { guide = false } = {}): Promise<void> {
+  if (!guide) {
+    await page.addInitScript(() => {
+      const seen = ['session', 'summary', 'home', 'volume'];
+      if (localStorage.getItem('coach-os.first-steps') === null)
+        localStorage.setItem('coach-os.first-steps', JSON.stringify({ seen, replay: [] }));
+    });
+  }
   await page.goto('onboarding');
   await page.getByTestId('btn-next').click(); // poids
   await page.getByTestId('preset-default').click(); // mène à la carte du préset

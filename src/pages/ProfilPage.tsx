@@ -29,7 +29,6 @@ import { goalsDraftFromState } from '@/lib/profile-edit';
 import { gymBrandLabel } from '@/lib/catalog-filter';
 import { formatNumber } from '@/lib/format';
 import { useCoachOsStore } from '@/store';
-import { useDemoMode } from '@/store/selectors';
 import { AideSheet } from './profil/AideSheet';
 import { CompteSection } from './profil/CompteSection';
 import { EditProfileSheet } from './profil/EditProfileSheet';
@@ -40,7 +39,6 @@ import { ProgrammeCard } from './profil/ProgrammeCard';
 export default function ProfilPage() {
   const userState = useCoachOsStore((s) => s.userState);
   const catalog = useCoachOsStore((s) => s.catalog);
-  const demoActive = useDemoMode();
   const navigate = useNavigate();
 
   const [profileOpen, setProfileOpen] = useState(false);
@@ -140,24 +138,10 @@ export default function ProfilPage() {
   return (
     <section className="flex flex-col gap-4 pb-6" data-testid="profil-page">
       {/* Conv #11i bis — h1 "Profil" retiré : doublon du titre Header. */}
-      {/* Bannière démo : avertit que les éditions sont gelées pour
-          ne pas polluer le snapshot Alex. */}
-      {demoActive && (
-        <Card
-          className="border-blue-700/40 bg-blue-900/20"
-          data-testid="profil-demo-banner"
-        >
-          <p className="text-xs text-blue-100">
-            Mode démo actif — les modifications de profil et l'import sont
-            désactivés pour préserver les données d'Alex. Sors de la démo
-            depuis l'accueil pour reprendre la main sur ton propre compte.
-          </p>
-        </Card>
-      )}
       <CompteSection
         onLocalWipe={handleLocalWipe}
         onRestored={() => navigate('/programme')}
-        disabled={busy !== null || demoActive}
+        disabled={busy !== null}
       >
         <div className="flex items-center justify-between gap-3">
           <dl
@@ -177,7 +161,6 @@ export default function ProfilPage() {
             variant="ghost"
             size="sm"
             onClick={() => setProfileOpen(true)}
-            disabled={demoActive}
             data-testid="profil-edit-identity"
           >
             Modifier
@@ -189,7 +172,6 @@ export default function ProfilPage() {
         develop={goalsDraft.develop}
         maintain={goalsDraft.maintenance}
         onEdit={() => navigate('/onboarding?restart=1')}
-        editDisabled={demoActive}
       />
 
       <Card>
@@ -204,7 +186,6 @@ export default function ProfilPage() {
             variant="ghost"
             size="sm"
             onClick={() => navigate('/onboarding?restart=1&etape=depart')}
-            disabled={demoActive}
             data-testid="profil-change-mode"
           >
             Changer
@@ -219,8 +200,7 @@ export default function ProfilPage() {
           catalog={catalog}
           brand={userState.profile.gym_brand}
           onEdit={() => navigate('/programme/modifier')}
-          editDisabled={demoActive}
-        />
+          />
       )}
 
       {/* L'entrée principale de l'aide ; les termes soulignés (`Concept`) et
@@ -254,7 +234,7 @@ export default function ProfilPage() {
             variant="secondary"
             fullWidth
             onClick={handleImportClick}
-            disabled={busy !== null || demoActive}
+            disabled={busy !== null}
             data-testid="profil-import"
           >
             Importer un fichier JSON

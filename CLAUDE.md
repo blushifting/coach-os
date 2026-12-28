@@ -24,7 +24,7 @@ reste consultable par `git show b44fcd1:CLAUDE.md`.
 - `hooks/useEngine.ts` — **toute mutation de l'état passe par là** et est
   persistée dans la même opération.
 - `lib/` — calculs pour les écrans (progrès, tableau de bord, séance), sauvegarde,
-  démo. `store/` — état global et sélecteurs. `db/`, `io/` — base locale, import/export.
+  premiers pas. `store/` — état global et sélecteurs. `db/`, `io/` — base locale, import/export.
 - `pages/`, `components/`, `layout/` — interface. `data/` — catalogue d'exercices.
 - `visuels/` — moteur 3D des animations d'exercice (squelette, muscles, rendu WebGL sans
   bibliothèque), pur sauf `rendu.ts` et `animation.ts`. Une pose par exercice dans
@@ -48,11 +48,10 @@ reste consultable par `git show b44fcd1:CLAUDE.md`.
 ## Commandes
 | Commande | Effet | Durée mesurée (2026-11-14) |
 |---|---|---|
-| `npx vitest run --reporter=dot` | tous les tests unitaires et d'intégration (731) | ≈ 14 s (2026-12-06) |
+| `npx vitest run --reporter=dot` | tous les tests unitaires et d'intégration (735) | ≈ 20 s (2026-12-28) |
 | `npm run build` | vérification des types (`tsc -b`) puis bundle | ≈ 4 s |
-| `npx playwright test` | parcours de bout en bout (26), 4 en parallèle, 3D coupée | ≈ 1 min (2026-12-06) |
+| `npx playwright test` | parcours de bout en bout (29), 4 en parallèle, 3D coupée | ≈ 1 min (2026-12-06) |
 | `npm run dev` | serveur de développement (port 5173, chemin `/coach-os/`) | |
-| `npm run demo:generate` | régénère la démo `public/demo/alex.json` | |
 | `npm run check:rls` | vérifie de l'extérieur la sécurité de la base en ligne | |
 
 ## Pièges connus
@@ -63,16 +62,16 @@ reste consultable par `git show b44fcd1:CLAUDE.md`.
   configuration de test neutralise ces variables, ne pas retirer cette protection.
 - **Un push sur `main` déploie en production** (`.github/workflows/deploy.yml`).
   Le déploiement lance Vitest avant le build : un test rouge bloque la mise en ligne.
-- Dans un écran, la date du jour vient de `useToday()`, jamais de `new Date()`
-  (la démo est ancrée à une date fixe).
+- Dans un écran, la date du jour vient de `useToday()`, jamais de `new Date()`.
+- Les tests de parcours taisent les bulles des premiers pas (`runOnboardingMinimal`), sauf
+  `premiers-pas.spec.ts`, qui les vérifie.
 - Le catalogue d'exercices vit dans plusieurs fichiers de données à garder
   synchronisés (voir la mémoire `project_import_exos.md`).
 - Ce dépôt ne doit jamais être déplacé dans OneDrive (corruption de
   `node_modules` et de `.git`).
 - Le schéma d'import (`io/schema.ts`) et la lecture des sauvegardes
   (`db/serialize.ts`) tolèrent volontairement des champs disparus : les anciens
-  exports doivent toujours s'importer. Le schéma de la démo, lui, ne lit que le
-  fichier généré : un champ absent de ce schéma est retiré au chargement.
+  exports doivent toujours s'importer.
 - Les commentaires ne citent plus les conversations (nettoyage de la 2.4) : le
   récit d'un changement va dans le message de commit.
 

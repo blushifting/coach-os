@@ -21,7 +21,7 @@ interface FrameProps {
   readonly button: string;
   readonly onButton: () => void;
   readonly buttonDisabled?: boolean;
-  /** Une autre voie, discrète, sous le bouton principal. */
+  /** Une autre voie, sous le bouton principal. */
   readonly secondary?: { readonly label: string; readonly onClick: () => void } | null;
   readonly error: string | null;
   readonly children: ReactNode;
@@ -124,10 +124,10 @@ export function OnboardingFrame({
         </Button>
         {secondary !== null && (
           <Button
-            variant="ghost"
-            size="sm"
+            variant="secondary"
+            size="md"
             fullWidth
-            className="mt-2"
+            className="mt-2 !px-2 !text-[13px]"
             onClick={secondary.onClick}
             disabled={buttonDisabled}
             data-testid="btn-secondary"

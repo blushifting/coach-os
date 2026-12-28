@@ -4,11 +4,11 @@ export type HelpTopic =
   | 'cycle'
   | 'poly'
   | 'iso'
+  | 'synergiste'
   | 'etire'
   | 'volumeHebdo'
   | 'vminmax'
   | 'intention'
-  | 'vsSem1'
   | 'prDuJour'
   | 'adherence'
   | 'echec';
@@ -22,27 +22,26 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
   plafond: {
     title: 'Plafond',
     body:
-      "Charge max estimée pour 1 répétition sur un exo donné — aussi appelée 1RM ou e1RM dans le jargon muscu. " +
-      "Calculée automatiquement par Kotsh à partir de tes meilleures séries (formule d'Epley étendue) : " +
-      "pas besoin de tester un vrai 1RM, c'est plus sûr. " +
-      "Sur les exos au poids du corps (tractions, dips…), le plafond inclut ton poids de corps, pas juste la charge ajoutée. " +
-      "Il se met à jour à chaque séance : c'est ta courbe de progression, même quand la charge et les reps changent.",
+      "La charge maximale que tu pourrais soulever une seule fois sur un exercice (on dit aussi 1RM). " +
+      "Kotsh l'estime à partir de tes séries, sans que tu aies à la tester : " +
+      "plus tu fais de reps à une charge, plus ton Plafond est haut. " +
+      "Pour les tractions et les dips, il compte aussi ton poids. " +
+      "Il se met à jour après chaque séance.",
   },
   reserve: {
     title: 'Réserve',
     body:
       "Le nombre de reps que tu aurais encore pu faire avant l'échec. " +
-      "2 en réserve, c'est t'arrêter 2 reps avant de bloquer. " +
-      "L'échelle : 4+ = encore facile, 3 = confortable, " +
-      "2 = dur mais gérable, 1 = à la limite, " +
-      "0 = échec, plus aucune rep possible. " +
+      "2 en réserve : tu aurais pu en faire 2 de plus. " +
+      "L'échelle : 4+ = facile, 3 = confortable, 2 = dur, 1 = très dur, " +
+      "0 = échec, plus aucune rep possible. " +
+      "Tu hésites entre 2 et 3 ? Place le rond entre les deux : 2,5. " +
       "Kotsh s'en sert pour mesurer ton Plafond : " +
-      "plus tu es honnête, plus la mesure est juste. " +
-      "(Aussi appelé RIR ou RPE dans la littérature.)",
+      "plus tu es honnête, plus la mesure est juste.",
   },
   cycle: {
     title: 'Cycle',
-    body: "Période de 5 semaines, avec le même programme chaque semaine. À la fin, tu fais le bilan.",
+    body: "Une période de 5 semaines. À la fin, tu fais le bilan, puis tu commences le cycle suivant. Tes charges et tes Plafonds sont gardés.",
   },
   poly: {
     title: 'Polyarticulaire',
@@ -52,25 +51,36 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
     title: 'Isolation',
     body: 'Mobilise une seule articulation. Curl biceps, leg extension, élévation latérale. Pour cibler un muscle précis.',
   },
+  synergiste: {
+    title: 'Muscle synergiste',
+    body:
+      "Un muscle qui aide le muscle principal d'un exercice. " +
+      "Exemple : au développé couché, les triceps aident les pectoraux. " +
+      "Chaque série compte alors pour une demi-série de triceps.",
+  },
   etire: {
     title: 'Étiré (lengthened bias)',
     body: 'Variante où le muscle est travaillé en position allongée — meilleure stimulation pour la prise de muscle. Ex : curl incliné pour le biceps, extension triceps au-dessus de la tête.',
   },
   volumeHebdo: {
     title: 'Volume hebdo',
-    body: 'Nombre de séries par muscle par semaine. La variable la plus puissante pour grossir : seuil critique autour de 10 séries/sem/muscle (Schoenfeld 2017).',
+    body:
+      "Le nombre de séries faites pour un muscle dans la semaine. C'est ce qui compte le plus pour le faire grossir. " +
+      "Une série compte en entier pour le muscle principal de l'exercice, et pour une demie pour les muscles synergistes, ceux qui aident. " +
+      "Exemple : une série de développé couché compte 1 pour les pectoraux et 0,5 pour les triceps.",
   },
   vminmax: {
-    title: 'Repères de volume',
-    body: "Chaque barre de volume porte un seul repère. Muscle à développer : le seuil de croissance, en dessous duquel il progresse peu. Muscle à entretenir : le plancher d'entretien, autour de 40 % de ce seuil, qui suffit à le garder. Muscle sans objectif : pas de repère, on compte tes séries. Le bout de la barre, c'est 20 séries par semaine : au-delà, le volume est élevé. Rien d'interdit, mais le gain en plus devient incertain.",
+    title: 'Objectif de séries',
+    body:
+      "Le trait sur une barre de volume : le nombre de séries à atteindre dans la semaine pour ce muscle. " +
+      "À développer : autour de 10 selon le muscle. En dessous, il progresse peu. " +
+      "À entretenir : un peu moins de la moitié, assez pour le garder à son niveau. " +
+      "Sans objectif : pas de trait. " +
+      "Au-delà de 20 séries par semaine, le volume est élevé : rien d'interdit, mais le gain en plus est incertain.",
   },
   intention: {
     title: 'Développer, entretenir ou sans objectif',
     body: "Développer : faire progresser ce muscle. Entretenir : maintenir ce muscle à son niveau. Sans objectif : muscle travaillé occasionnellement, pas en priorité.",
-  },
-  vsSem1: {
-    title: 'Progression intra-cycle',
-    body: "Comparaison de la charge actuelle avec celle de la semaine 1 du cycle en cours. Mesure la progression nette sur le cycle.",
   },
   prDuJour: {
     title: 'Record personnel',
@@ -90,7 +100,7 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
     title: 'Échec',
     body:
       "Le point où tu ne peux plus faire une seule rep de plus, même en forçant — la barre ne monte plus. " +
-      "C'est l'intensité maximale d'une série : 0 rep en réserve. " +
-      "En calibration, c'est ce qui permet de mesurer ton vrai Plafond.",
+      "C'est 0 en réserve. " +
+      "Tu n'as pas besoin d'aller jusque-là : t'arrêter quand il te reste 1 ou 2 reps suffit.",
   },
 };

@@ -18,7 +18,6 @@ interface ProgrammeCardProps {
   readonly catalog: Catalog | null;
   readonly brand: GymBrand | undefined;
   readonly onEdit: () => void;
-  readonly editDisabled: boolean;
 }
 
 export function ProgrammeCard({
@@ -27,7 +26,6 @@ export function ProgrammeCard({
   catalog,
   brand,
   onEdit,
-  editDisabled,
 }: ProgrammeCardProps) {
   return (
     <Card>
@@ -37,7 +35,7 @@ export function ProgrammeCard({
           variant="ghost"
           size="sm"
           onClick={onEdit}
-          disabled={editDisabled || plan === null}
+          disabled={plan === null}
           data-testid="profil-edit-programme"
         >
           Modifier

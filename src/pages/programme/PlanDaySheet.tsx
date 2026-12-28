@@ -36,8 +36,8 @@ interface PlanDaySheetProps {
 /**
  * Feuille d'un jour du calendrier.
  *
- *  - **Aujourd'hui** : la séance proposée, puis « Nouvelle séance » (et « Ne
- *    plus prévoir ce jour » s'il était noté).
+ *  - **Aujourd'hui** : la séance proposée, puis « Commencer » (et « Ne plus
+ *    prévoir ce jour » s'il était noté). Une séance déjà ouverte se reprend.
  *  - **Jour libre à venir** : « Prévoir une séance » note le jour, sans exercice.
  *  - **Jour noté** : son contenu prévisionnel (la règle, ou la rotation du
  *    programme, appliquée jour noté après jour noté), recalculé à l'ouverture.
@@ -133,7 +133,7 @@ export function PlanDaySheet({ open, day, cyclePlan, onClose }: PlanDaySheetProp
             )
           }
         >
-          {pending ? 'Ouverture…' : 'Nouvelle séance'}
+          {pending ? 'Ouverture…' : 'Commencer'}
         </Button>
         {unnote !== null && (
           <Button variant="ghost" fullWidth disabled={pending} onClick={unnote} data-testid="btn-unnote-day">
