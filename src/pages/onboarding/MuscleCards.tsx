@@ -75,7 +75,7 @@ export function MaintainCard({ draft, onChange }: Props) {
       {advice.length > 0 && (
         <Card className="flex flex-col gap-2" data-testid="balance-advice">
           <p className="text-sm leading-relaxed text-anthracite-200">
-            Pour compléter ceux que tu développes, si tu veux&nbsp;:{' '}
+            Pour compléter ceux que tu développes&nbsp;:{' '}
             <span className="text-white">{advice.map(muscleLabel).join(', ')}</span>.
           </p>
           <Button
