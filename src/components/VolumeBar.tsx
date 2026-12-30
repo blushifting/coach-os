@@ -1,6 +1,6 @@
 /**
  * **La** barre de volume, la même sur tous les écrans
- * (bilan de séance, Progrès > Volume, bilan de cycle, aperçu du programme).
+ * (bilan de séance, Progrès > Volume, aperçu du programme).
  *
  * Anatomie (invariant n° 3 : tous les muscles ont la même) :
  *   - la piste va de 0 à l'échelle commune de l'écran (`volumeScale`) : 20
@@ -77,12 +77,12 @@ const pctOf = (v: number, scale: number): number =>
 interface VolumeBarProps {
   /** Séries pondérées à afficher. */
   readonly sets: number;
-  /** Repère de la semaine, `null` sans objectif. */
+  /** Repère par semaine, `null` sans objectif. */
   readonly mark: number | null;
   readonly status: CoverageStatus;
   /** Échelle commune de l'écran (`volumeScale`). */
   readonly scale: number;
-  /** Barre plus épaisse (cartes de Progrès). */
+  /** Barre plus épaisse (une ligne par muscle). */
   readonly size?: 'sm' | 'md';
   /**
    * Bilan de séance : séries apportées par la séance. La barre part
@@ -92,8 +92,6 @@ interface VolumeBarProps {
   readonly gained?: number;
   /** Décalage de l'animation (cascade du bilan). */
   readonly delayMs?: number;
-  /** La barre se remplit depuis 0 à l'ouverture (bilan de cycle : une moyenne, pas un ajout). */
-  readonly fillOnMount?: boolean;
   readonly testId?: string;
 }
 
@@ -105,7 +103,6 @@ export function VolumeBar({
   size = 'sm',
   gained = 0,
   delayMs = 0,
-  fillOnMount = false,
   testId,
 }: VolumeBarProps) {
   const animated = gained > 0;
@@ -114,7 +111,6 @@ export function VolumeBar({
   const pctMark = mark === null ? null : pctOf(mark, scale);
 
   const gainedWidth = useAnimateOnMount(0, Math.max(0, pctAfter - pctBefore));
-  const staticWidth = useAnimateOnMount(fillOnMount ? 0 : pctAfter, pctAfter);
   const crossesMark =
     animated && pctMark !== null && pctBefore < pctMark && pctMark <= pctAfter;
   const markHit = useDelayedFlag(
@@ -161,17 +157,15 @@ export function VolumeBar({
           </>
         ) : (
           // Glisse quand la valeur change sous les yeux (jauges du programme à la
-          // main, changement de semaine). Remplissage depuis 0 au montage
-          // seulement si demandé (bilan de cycle, conv #66).
+          // main, curseur de Progrès › Volume).
           <div
             className={cn(
               'absolute inset-y-0 left-0 motion-safe:transition-[width] motion-safe:ease-out',
               fill,
             )}
             style={{
-              width: `${staticWidth}%`,
-              transitionDuration: `${fillOnMount ? MOTION.fill : 300}ms`,
-              transitionDelay: fillOnMount ? `${delayMs}ms` : undefined,
+              width: `${pctAfter}%`,
+              transitionDuration: '300ms',
             }}
           />
         )}

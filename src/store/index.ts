@@ -17,7 +17,6 @@
 import { create } from 'zustand';
 import type { Catalog } from '@/engine/catalog';
 import type {
-  CycleReview,
   SessionFeedback,
   SessionPlan,
   UserState,
@@ -90,7 +89,6 @@ export interface CoachOsState {
   // --- méta ---
   bootstrapped: boolean;
   lastEndOfWeekReview: { event: string; cycle_index: number } | null;
-  lastCycleReview: CycleReview | null;
 }
 
 // =============================================================================
@@ -107,7 +105,6 @@ export interface CoachOsActions {
   setHistory: (h: HistorySnapshot) => void;
   setCatalogFilters: (f: CatalogFilters) => void;
   setLastEndOfWeek: (r: { event: string; cycle_index: number } | null) => void;
-  setLastCycleReview: (r: CycleReview | null) => void;
   /** Reset complet — utilisé après import ou reset de profil. */
   resetAll: () => void;
 }
@@ -131,7 +128,6 @@ const initialState: CoachOsState = {
   customExerciseIds: new Set<string>(),
   bootstrapped: false,
   lastEndOfWeekReview: null,
-  lastCycleReview: null,
 };
 
 export const useCoachOsStore = create<CoachOsState & CoachOsActions>((set) => ({
@@ -156,9 +152,8 @@ export const useCoachOsStore = create<CoachOsState & CoachOsActions>((set) => ({
   setHistory: (history) => set({ history }),
   setCatalogFilters: (catalogFilters) => set({ catalogFilters }),
   setLastEndOfWeek: (lastEndOfWeekReview) => set({ lastEndOfWeekReview }),
-  setLastCycleReview: (lastCycleReview) => set({ lastCycleReview }),
   resetAll: () => set({ ...initialState }),
 }));
 
 // Réexport des feedbacks publics (utile pour useEngine)
-export type { CycleReview, SessionFeedback, SessionPlan, UserState };
+export type { SessionFeedback, SessionPlan, UserState };

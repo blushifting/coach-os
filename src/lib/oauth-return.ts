@@ -73,7 +73,7 @@ export function readOAuthReturn(search: string, hash: string): OAuthReturn {
  * À appeler une seule fois, le plus tôt possible dans le démarrage.
  *
  * Ne touche à l'URL que si elle porte effectivement un retour OAuth : sinon un
- * lien profond légitime (`/cycle-bilan?cycle=2`) perdrait ses paramètres.
+ * lien profond légitime (`/progres?tab=force`) perdrait ses paramètres.
  */
 export function captureOAuthReturn(): void {
   if (typeof window === 'undefined') return;

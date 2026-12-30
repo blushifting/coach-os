@@ -24,7 +24,8 @@ import {
 import { getDb, resetDbInstance } from '@/db';
 import { buildExportPayload } from '@/io/export';
 import { importPayload, parseExportPayload } from '@/io/import';
-import { addDays, dateKey } from '@/lib/dashboard';
+import { addDaysToKey } from '@/engine/cycle-week';
+import { dateKey } from '@/lib/dashboard';
 import {
   applyProgressionToUpcomingSets,
   buildSessionFeedback,
@@ -36,7 +37,7 @@ import { useCoachOsStore } from '@/store';
 import { makeTestMuscleGoals, makeTestProfile } from '@/test-utils/fixtures';
 
 const today = () => dateKey(new Date());
-const daysAgo = (n: number) => dateKey(addDays(new Date(), -n));
+const daysAgo = (n: number) => addDaysToKey(dateKey(new Date()), -n);
 const store = () => useCoachOsStore.getState();
 
 /** L'app est fermée puis relancée : il ne reste que la base. */

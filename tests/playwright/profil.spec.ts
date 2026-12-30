@@ -11,7 +11,7 @@ import { clickThroughOnboarding, runOnboardingMinimal } from './_helpers';
  *  - modification post-export (poids différent)
  *  - import du buffer → poids revient à la valeur d'origine
  *  - bouton Réinitialiser → dialog confirmation → /welcome → /onboarding (DB vide)
- *  - sheet Aide affiche les 13 entrées du glossaire
+ *  - sheet Aide affiche les entrées du glossaire
  */
 
 test.beforeEach(async ({ context }) => {
@@ -144,12 +144,10 @@ test('profil : sheet Aide affiche les 13 entrées du glossaire', async ({
   await page.getByTestId('profil-open-aide').click();
   await expect(page.getByTestId('aide-tutos')).toBeVisible();
   await expect(page.getByTestId('aide-glossaire')).toBeVisible();
-  // Conv #26 : 'rpe' → 'reserve' dans l'UI ; Conv #27 (Bloc H) : + 'adherence'.
   const topics = [
     'plafond',
     'reserve',
     'echec',
-    'cycle',
     'poly',
     'iso',
     'synergiste',
@@ -157,8 +155,6 @@ test('profil : sheet Aide affiche les 13 entrées du glossaire', async ({
     'volumeHebdo',
     'vminmax',
     'intention',
-    'adherence',
-    'prDuJour',
   ];
   for (const t of topics) {
     await expect(page.getByTestId(`aide-glossaire-${t}`)).toBeVisible();

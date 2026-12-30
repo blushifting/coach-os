@@ -9,7 +9,7 @@
  *  - rouge (`sang`) : identité de l'app (anneaux et barres de l'accueil et de la
  *    séance compris) et muscles travaillés, jamais un jugement. Seule exception :
  *    une vraie erreur, toujours avec son message ;
- *  - or (`amber-400`, `yellow-700`) : objectifs, favoris, records ;
+ *  - or (`amber-400`, `yellow-700`) : objectifs, favoris ;
  *  - bleu : information (séances prévues comprises) ;
  *  - violet : aide.
  *
@@ -24,8 +24,3 @@ export const TREND_TEXT: Record<ForceTrend, string> = {
   flat: 'text-anthracite-200',
   down: 'text-orange-500',
 };
-
-/** Sens d'un simple écart (assiduité, meilleure progression d'un cycle à l'autre). */
-export function signTrend(delta: number): ForceTrend {
-  return delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
-}

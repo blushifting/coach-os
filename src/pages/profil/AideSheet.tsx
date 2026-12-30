@@ -3,7 +3,7 @@
  *
  * Sections :
  *  1. Prise en main : revoir les bulles d'un écran, et mini-guides
- *     (première séance, après-séance, cycle).
+ *     (première séance, après-séance).
  *  2. Glossaire : entrées de `HELP_GLOSSARY` listées dans `GLOSSARY_ORDER`.
  *  3. Questions fréquentes : comportements contre-intuitifs du modèle.
  *  4. Sources scientifiques : références du moteur de prescription.
@@ -41,15 +41,6 @@ const TUTORIALS: readonly Tutorial[] = [
       "En fin de séance, Kotsh récapitule tes séries et recalcule ton Plafond. " +
       "La prochaine fois, tes charges et tes reps partiront de ce que tu viens " +
       "de faire. Rien à régler à la main.",
-  },
-  {
-    id: 'cycle',
-    title: 'Comprendre le cycle',
-    body:
-      'Un cycle dure 5 semaines, avec les mêmes objectifs chaque semaine. ' +
-      'À la fin, Kotsh te montre un bilan : ce que tu as fait, et les muscles qui ont ' +
-      'progressé ou non. Tu choisis alors de continuer ou de changer tes ' +
-      'objectifs.',
   },
 ];
 
@@ -115,8 +106,7 @@ const FAQ: readonly FaqItem[] = [
     answer:
       "Oui. Chaque séance ne déplace ton Plafond que d'une partie de l'écart avec " +
       "ta performance du jour : une mauvaise journée laisse une petite trace, qui " +
-      "s'efface au fil des séances suivantes. Les étoiles de la courbe Force marquent " +
-      "tes records, et elles restent.",
+      "s'efface au fil des séances suivantes.",
   },
 ];
 
@@ -191,7 +181,6 @@ const GLOSSARY_ORDER: readonly HelpTopic[] = [
   'plafond',
   'reserve',
   'echec',
-  'cycle',
   'poly',
   'iso',
   'synergiste',
@@ -199,8 +188,6 @@ const GLOSSARY_ORDER: readonly HelpTopic[] = [
   'volumeHebdo',
   'vminmax',
   'intention',
-  'adherence',
-  'prDuJour',
 ];
 
 export function AideSheet({ open, onClose }: AideSheetProps) {

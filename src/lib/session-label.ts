@@ -70,12 +70,26 @@ const MONTHS = [
   'décembre',
 ];
 
+const dayNumber = (d: number): string => (d === 1 ? '1er' : String(d));
+
 /** « Vendredi 5 décembre », « Lundi 1er juin » (`YYYY-MM-DD`, date locale). */
 export function formatLongDate(key: string): string {
   const [y, m, d] = key.split('-').map(Number);
   const date = new Date(y!, (m ?? 1) - 1, d ?? 1);
   const day = DAYS[date.getDay()]!;
-  return `${day[0]!.toUpperCase()}${day.slice(1)} ${d === 1 ? '1er' : d} ${MONTHS[(m ?? 1) - 1]}`;
+  return `${day[0]!.toUpperCase()}${day.slice(1)} ${dayNumber(d ?? 1)} ${MONTHS[(m ?? 1) - 1]}`;
+}
+
+/**
+ * « du 23 au 29 décembre », « du 28 novembre au 4 décembre » ; l'année seulement
+ * quand la période ne finit pas cette année.
+ */
+export function formatPeriod(from: string, to: string, today: string): string {
+  const [, m0, d0] = from.split('-').map(Number);
+  const [year, m1, d1] = to.split('-').map(Number);
+  const start = `${dayNumber(d0!)}${m0 === m1 ? '' : ` ${MONTHS[m0! - 1]}`}`;
+  const end = `${dayNumber(d1!)} ${MONTHS[m1! - 1]}`;
+  return `du ${start} au ${end}${year === Number(today.slice(0, 4)) ? '' : ` ${year}`}`;
 }
 
 /** « Décembre 2026 » (`YYYY-MM`). */

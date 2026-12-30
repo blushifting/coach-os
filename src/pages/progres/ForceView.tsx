@@ -1,17 +1,7 @@
 /**
- * Onglet Progrès → vue "Force".
- *
- * Pour chaque exercice présent dans l'historique avec ≥ 2 points : nom,
- * plafond actuel (kg), delta % depuis le 1er point, et une mini-courbe
- * SVG (polyline) qui visualise l'évolution chronologique de l'e1RM.
- *
- * Refonte #14a-1 : axe Y avec 3 ticks (min/mid/max) en kg, ligne pointillée
- * au plafond courant, polyline plus épaisse, étoiles sur les points record.
- *
- * L'axe horizontal suit les dates (n° 21) : une pause garde
- * sa vraie longueur, son segment passe en pointillé avec sa durée. Une étoile
- * marque une séance record (n° 9 : deux reps de mieux que la meilleure mesure
- * passée).
+ * Onglet Progrès → vue « Force » : une courbe de Plafond par exercice mesuré au
+ * moins deux fois. L'axe horizontal suit les dates : une pause garde sa vraie
+ * longueur, son segment passe en pointillé avec sa durée.
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -41,21 +31,14 @@ import type { E1rmPoint, ExerciseE1rmSeries } from '@/lib/progress';
  */
 const FORCE_PAGE_SIZE = 10;
 
-/** Une période en séances, en mois, en cycle, et tout. */
-export type ForceRange = 'sessions' | 'months' | 'cycle' | 'all';
+/** Une période en séances, en mois, et tout. */
+export type ForceRange = 'sessions' | 'months' | 'all';
 
 const FORCE_RANGES: ReadonlyArray<{ id: ForceRange; label: ReactNode }> = [
   { id: 'sessions', label: <>{FORCE_WINDOW_SESSIONS}&nbsp;séances</> },
   { id: 'months', label: <>3&nbsp;mois</> },
-  { id: 'cycle', label: 'Ce cycle' },
   { id: 'all', label: 'Tout' },
 ];
-
-/** Début de cycle, pour les repères verticaux. */
-export interface CycleStart {
-  readonly cycle_index: number;
-  readonly start_date: string;
-}
 
 interface ForceViewProps {
   /** Séries déjà restreintes à la période choisie. */
@@ -65,11 +48,10 @@ interface ForceViewProps {
    * `null` : chaque courbe va de sa première à sa dernière mesure (« Tout »).
    */
   readonly axis: { readonly from: string; readonly to: string } | null;
-  readonly cycleStarts: ReadonlyArray<CycleStart>;
   /** Période choisie, commune à toutes les cartes. */
   readonly range: ForceRange;
   readonly onRangeChange: (range: ForceRange) => void;
-  /** Courbe à montrer à l'ouverture (tuile « Dernier record » de l'accueil). */
+  /** Courbe à montrer à l'ouverture (tuile « Meilleur progrès » de l'accueil). */
   readonly focusExerciseId?: string | null;
 }
 
@@ -84,7 +66,6 @@ function axisOf(
 export function ForceView({
   series,
   axis,
-  cycleStarts,
   range,
   onRangeChange,
   focusExerciseId = null,
@@ -95,9 +76,7 @@ export function ForceView({
   const focusIndex = series.findIndex((s) => s.exercise_id === focusExerciseId);
   const pageFor = (): number => Math.max(FORCE_PAGE_SIZE, focusIndex + 1);
   const [visibleCount, setVisibleCount] = useState(pageFor);
-  // Le catalogue d'exos suivis change (nouveau cycle, exo remplacé) → on
-  // repart d'une liste courte plutôt que de garder une pagination héritée
-  // d'une autre liste.
+  // Une autre période donne une autre liste : on repart d'une liste courte.
   useEffect(() => {
     setVisibleCount(pageFor());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,7 +151,7 @@ export function ForceView({
             data-exercise-id={s.exercise_id}
             className={cn(
               'outline outline-2 outline-transparent transition-[outline-color] duration-700',
-              focused && s.exercise_id === focusExerciseId && 'outline-amber-400/70',
+              focused && s.exercise_id === focusExerciseId && 'outline-anthracite-100/70',
             )}
           >
             <header className="mb-2 flex items-baseline justify-between gap-2">
@@ -221,7 +200,6 @@ export function ForceView({
               points={s.points}
               current={s.current}
               axis={axisOf(s.points, axis)}
-              cycleStarts={cycleStarts}
               testId={`force-chart-${s.exercise_id}`}
             />
           </Card>
@@ -264,25 +242,22 @@ interface MiniLineProps {
   readonly current: number;
   /** Bornes de l'axe du temps (dates YYYY-MM-DD). */
   readonly axis: { readonly from: string; readonly to: string };
-  readonly cycleStarts: ReadonlyArray<CycleStart>;
   readonly testId?: string;
 }
 
 /**
  * Mini-courbe avec axe Y (3 ticks en kg), ligne pointillée au plafond courant,
- * étoiles sur les séances record, axe du temps à l'échelle réelle (mois en bas,
- * repères de cycle en haut) et pauses en pointillé avec leur durée.
+ * axe du temps à l'échelle réelle (mois en bas) et pauses en pointillé avec leur
+ * durée.
  *
- * Layout :
- *   viewBox 320×104. Marge gauche à la largeur du plus long label de l'axe Y, marge haute
- *   16 px pour les étoiles et les repères de cycle, marge basse 24 px pour la
- *   durée des pauses et les mois.
+ * Layout : viewBox 320×96. Marge gauche à la largeur du plus long label de l'axe Y,
+ * marge basse de 24 pour la durée des pauses et les mois.
  */
-function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps) {
+function MiniLine({ points, current, axis, testId }: MiniLineProps) {
   const W = 320;
-  const H = 104;
+  const H = 96;
   const MR = 4; // marge droite (le dernier point ne touche pas le bord)
-  const MT = 16; // marge haute (étoiles records, repères de cycle)
+  const MT = 8; // marge haute (le point le plus haut n'est pas rogné)
   const MB = 24; // marge basse (durée des pauses, mois)
   const innerH = H - MT - MB;
   if (points.length < 2) return null;
@@ -291,7 +266,7 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
   const min = Math.min(...values);
   const max = Math.max(...values);
   const range = max - min || 1;
-  const layout = forceChartLayout(points, axis.from, axis.to, cycleStarts);
+  const layout = forceChartLayout(points, axis.from, axis.to);
 
   // Ticks Y : extrémités + milieu, puis déduplication par LIBELLÉ affiché
   // (extrémités prioritaires). #63 — libellés à 1 décimale.
@@ -352,34 +327,6 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
               className="tabular-nums"
             >
               {formatDecimal(v)}&nbsp;kg
-            </text>
-          </g>
-        );
-      })}
-
-      {/* Repères de début de cycle, à leur vraie date, sous la courbe. */}
-      {layout.cycleMarks.map(({ x: f, cycleIndex }) => {
-        const x = xOf(f);
-        const nearRightEdge = x > W - 20;
-        return (
-          <g key={`cycle-${cycleIndex}`} data-testid={`force-cycle-${cycleIndex}`}>
-            <line
-              x1={x}
-              x2={x}
-              y1={MT - 5}
-              y2={MT + innerH}
-              stroke="rgba(154,160,170,0.45)"
-              strokeWidth={1}
-              strokeDasharray="2 3"
-            />
-            <text
-              x={nearRightEdge ? x - 3 : x + 3}
-              y={MT - 7}
-              textAnchor={nearRightEdge ? 'end' : 'start'}
-              fontSize="10"
-              fill="#9aa0aa"
-            >
-              C{cycleIndex}
             </text>
           </g>
         );
@@ -450,16 +397,13 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
       {/* Points en fondu, synchronisés sur le tracé. */}
       {xy.map(([x, y], i) => {
         const delayMs = layout.xs[i]! * MOTION.draw;
-        const record = points[i]!.record;
         return (
           <circle
             key={i}
             cx={x}
             cy={y}
-            r={record ? 3.5 : 2.5}
+            r={2.5}
             fill="#cc4a59"
-            stroke={record ? '#fff' : 'none'}
-            strokeWidth={record ? 1 : 0}
             className="motion-safe:animate-point-fade-in"
             style={{ animationDelay: `${delayMs}ms` }}
           />
@@ -480,30 +424,6 @@ function MiniLine({ points, current, axis, cycleStarts, testId }: MiniLineProps)
           data-testid="force-last-point-ping"
         />
       )}
-
-      {/* Étoiles « record » au-dessus des séances record. Conv #16 — deux niveaux
-          de <g> : l'externe positionne, l'interne anime (sinon le transform CSS
-          de l'animation écrase celui du SVG). */}
-      {xy.map(([x, y], i) => {
-        if (!points[i]!.record) return null;
-        return (
-          <g key={`pr-${i}`} transform={`translate(${x} ${y - 9})`} data-testid="force-pr-chip">
-            <g
-              className="motion-safe:animate-reveal-up"
-              style={{ animationDelay: `${700 + i * 60}ms`, animationFillMode: 'both' }}
-            >
-              {/* Étoile record en doré : accent décoratif ponctuel (amber-400). */}
-              <polygon
-                points="0,-5 1.5,-1.5 5,-1.5 2.2,0.7 3.3,4.5 0,2.2 -3.3,4.5 -2.2,0.7 -5,-1.5 -1.5,-1.5"
-                fill="#fbbf24"
-                stroke="#fff"
-                strokeWidth={0.6}
-                strokeLinejoin="round"
-              />
-            </g>
-          </g>
-        );
-      })}
 
       {/* Mois sous la courbe, au premier du mois. */}
       {layout.monthTicks.map(({ x: f, label }) => {

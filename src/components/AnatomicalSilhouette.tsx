@@ -43,7 +43,7 @@
  *  - Zones neutres (tête, genoux, avant-bras) : gris constant.
  *
  * Composant utilisé par :
- *  - `pages/progres/CoverageView` (face + dos, h-48)
+ *  - `pages/progres/VolumeView` (face + dos)
  *  - `pages/catalogue/MiniSilhouette` (face uniquement, h-20, mini cards)
  */
 
@@ -57,24 +57,19 @@ export type SilhouetteStatus =
   | 'ok'
   | 'high'
   | 'highlight'
-  | 'synergist'
-  | 'up'
-  | 'flat'
-  | 'down';
+  | 'synergist';
 
 /**
  * Palette de coloration selon le contexte d'usage :
  *  - `catalogue` (défaut) — muscles d'un exercice (mini silhouette + détail
  *     exo) : primaire / synergiste en deux teintes de sang.
- *  - `force` — bilan de cycle : hausse (vert), stable (neutre clair), baisse
- *     (orange), comme partout dans l'app.
  *  - `volume` — mono-teinte sang pour la vue Progrès → Volume. La couleur
  *     graduée signale uniquement la position relative au volume cible
  *     (sang-900 travaillé → sang-600 dans la cible → sang-400 volume élevé).
  *  - `objective` — objectifs par muscle (onboarding, Profil) : `highlight` =
  *     développer (or vif), `ok` = entretenir (or sombre).
  */
-export type SilhouettePalette = 'catalogue' | 'force' | 'volume' | 'objective';
+export type SilhouettePalette = 'catalogue' | 'volume' | 'objective';
 
 export interface AnatomicalSilhouetteProps {
   /** Mapping `muscle_id` Coach OS → statut. Muscle absent = `off`. */
@@ -117,12 +112,6 @@ const PALETTES: Record<SilhouettePalette, ToneFill> = {
   catalogue: {
     highlight: 'fill-sang-700',
     synergist: 'fill-sang-900',
-  },
-  // Mêmes couleurs que les textes de progression (`TREND_TEXT`).
-  force: {
-    up: 'fill-emerald-600',
-    flat: 'fill-anthracite-200',
-    down: 'fill-orange-500',
   },
   // Mono-teinte sang : le contraste fait tout le travail (pas de trait ni
   // d'animation). Correspondance des statuts : `statusToSilhouette`.

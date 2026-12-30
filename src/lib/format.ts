@@ -33,8 +33,3 @@ export function formatSigned(v: number): string {
   const text = formatDecimal(v);
   return text.startsWith('−') || text === '0,0' ? text : `+${text}`;
 }
-
-/** Séances par semaine : « 2,8 séances / sem. », « 3 séances / sem. ». */
-export function formatPerWeek(n: number): string {
-  return `${formatDecimal(n).replace(/,0$/, '')}\u00a0séances\u00a0/\u00a0sem.`;
-}

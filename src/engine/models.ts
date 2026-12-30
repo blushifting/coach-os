@@ -594,8 +594,7 @@ export interface SkeletonTemplate {
 
 /**
  * Les bilans enregistrés avant la 2.5.6 portent aussi `plafonds_progression`,
- * `muscles_progresses`, `muscles_plateau` et `suggested_action`. Plus personne ne
- * les lit : la progression se calcule depuis les instantanés (`cycle-progress.ts`).
+ * `muscles_progresses`, `muscles_plateau` et `suggested_action`, que personne ne lit.
  */
 export interface CycleReview {
   cycle_index: number;

@@ -16,7 +16,7 @@
  *     il reste en calibration).
  */
 
-import type { Exercise, SetFeedback, UserState } from './models';
+import type { Exercise, SessionFeedback, SetFeedback, UserState } from './models';
 import {
   e1rmObserved,
   effectiveLoadForE1rm,
@@ -196,14 +196,14 @@ function smoothed(measured: number, old: number): number {
 }
 
 // =============================================================================
-// 4. Mesure d'une séance, unité « une rep », tendance et records
+// 4. Mesure d'une séance, unité « une rep », tendance
 // =============================================================================
 
 /**
  * Seuils d'une hausse et d'une baisse, en reps. Les mêmes partout, mais pas sur
  * la même grandeur : au bilan de séance, la mesure **avant lissage** contre le
  * Plafond d'avant (comparer au Plafond déjà lissé demanderait 3,3 fois plus) ;
- * sur un cycle ou une période, le Plafond de début contre celui de fin.
+ * sur une période, le Plafond de début contre celui de fin.
  *
  * Rejoué sur un historique réel (285 mesures) : entre +0,5 et +1 rep, la mesure
  * suivante dépasse encore le Plafond d'avant dans 90 % des cas, comme entre +1
@@ -224,20 +224,12 @@ export function forceTrend(reps: number | null): ForceTrend {
   return 'flat';
 }
 
-/**
- * Un record (n° 9) : la mesure d'une séance, avant lissage, dépasse la meilleure
- * mesure passée de l'exercice d'au moins ce nombre de reps. Jugé sur la mesure
- * brute : le Plafond lissé ne parcourt qu'une fraction d'un bond, il ne
- * franchirait presque jamais deux reps d'un coup.
- */
-export const RECORD_REPS = 2;
-
 export interface SessionMeasure {
   /** Plafond mesuré par la séance, avant lissage (séries informatives). */
   readonly measured: number;
   /**
    * Ce que vaut une rep de plus en Plafond, à la charge la plus lourde de la
-   * séance : charge × pente. Unité commune des seuils du bilan et des records.
+   * séance : charge × pente. Unité commune des écarts affichés.
    */
   readonly repKg: number;
 }
@@ -267,41 +259,23 @@ export function sessionMeasure(
   return { measured, repKg: top * slopeFor(exercise) };
 }
 
-/** La séance bat-elle la meilleure mesure passée d'au moins `RECORD_REPS` reps ? */
-export function isRecord(measure: SessionMeasure, bestBefore: number | null): boolean {
-  // Tolérance d'arrondi : deux reps pile comptent.
-  return bestBefore !== null && measure.measured >= bestBefore + RECORD_REPS * measure.repKg - 1e-9;
-}
-
 /**
- * Séances record d'un exercice, en parcourant son historique dans l'ordre :
- * date → reps de mieux que la meilleure mesure passée. La première mesure
- * n'est jamais un record (rien à battre).
+ * Ce que vaut une rep de Plafond pour un exercice, à la charge de sa dernière
+ * séance mesurée parmi `sessions`. `null` si aucune ne l'est.
  */
-export function recordGains(
-  sessions: ReadonlyArray<{ readonly seance_date: string; readonly sets: readonly SetFeedback[] }>,
+export function latestRepKg(
   exercise: Exercise,
+  sessions: readonly SessionFeedback[],
   bodyweightKg: number,
-): Map<string, number> {
-  const ordered = [...sessions].sort((a, b) =>
-    a.seance_date < b.seance_date ? -1 : a.seance_date > b.seance_date ? 1 : 0,
-  );
-  const out = new Map<string, number>();
-  let best: number | null = null;
-  for (const s of ordered) {
-    const m = sessionMeasure(s.sets, exercise, bodyweightKg);
-    if (m === null) continue;
-    if (isRecord(m, best)) out.set(s.seance_date, (m.measured - best!) / m.repKg);
-    best = best === null ? m.measured : Math.max(best, m.measured);
+): number | null {
+  let date = '';
+  let repKg: number | null = null;
+  for (const s of sessions) {
+    if (s.seance_date < date) continue;
+    const measure = sessionMeasure(s.sets, exercise, bodyweightKg);
+    if (measure === null) continue;
+    date = s.seance_date;
+    repKg = measure.repKg;
   }
-  return out;
-}
-
-/** Dates des séances record d'un exercice (`recordGains`). */
-export function recordDates(
-  sessions: ReadonlyArray<{ readonly seance_date: string; readonly sets: readonly SetFeedback[] }>,
-  exercise: Exercise,
-  bodyweightKg: number,
-): Set<string> {
-  return new Set(recordGains(sessions, exercise, bodyweightKg).keys());
+  return repKg;
 }

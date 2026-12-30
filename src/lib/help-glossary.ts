@@ -1,7 +1,6 @@
 export type HelpTopic =
   | 'plafond'
   | 'reserve'
-  | 'cycle'
   | 'poly'
   | 'iso'
   | 'synergiste'
@@ -9,8 +8,6 @@ export type HelpTopic =
   | 'volumeHebdo'
   | 'vminmax'
   | 'intention'
-  | 'prDuJour'
-  | 'adherence'
   | 'echec';
 
 export interface HelpEntry {
@@ -38,10 +35,6 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
       "Tu hésites entre 2 et 3 ? Place le rond entre les deux : 2,5. " +
       "Kotsh s'en sert pour mesurer ton Plafond : " +
       "plus tu es honnête, plus la mesure est juste.",
-  },
-  cycle: {
-    title: 'Cycle',
-    body: "Une période de 5 semaines. À la fin, tu fais le bilan, puis tu commences le cycle suivant. Tes charges et tes Plafonds sont gardés.",
   },
   poly: {
     title: 'Polyarticulaire',
@@ -81,20 +74,6 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
   intention: {
     title: 'Développer, entretenir ou sans objectif',
     body: "Développer : faire progresser ce muscle. Entretenir : maintenir ce muscle à son niveau. Sans objectif : muscle travaillé occasionnellement, pas en priorité.",
-  },
-  prDuJour: {
-    title: 'Record personnel',
-    body:
-      "Tu bats un record quand ta séance sur un exercice dépasse ta meilleure séance passée d'au moins l'équivalent de 2 reps : par exemple, 2 reps de plus à la même charge, ou une charge plus lourde pour autant de reps. " +
-      "Kotsh compare tes séances grâce au Plafond, qui tient compte de la charge, des reps et de ta Réserve : le calcul reste juste même quand la charge change. " +
-      "La première séance d'un exercice n'est jamais un record : il n'y a rien à battre. " +
-      "Une étoile marque chaque record, dans le bilan de séance et sur les courbes de force.",
-  },
-  adherence: {
-    title: 'Assiduité',
-    body:
-      "Nombre moyen de séances faites par semaine sur le cycle. " +
-      "C'est l'indicateur le plus simple pour suivre ta régularité.",
   },
   echec: {
     title: 'Échec',

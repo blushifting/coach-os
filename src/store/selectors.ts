@@ -8,15 +8,6 @@ import { useMemo } from 'react';
 import { useCoachOsStore, type CoachOsState } from './index';
 
 
-
-
-
-
-
-
-
-export const selectCycles = (s: CoachOsState) => s.history.cycles;
-
 // === Slice "catalog" ===
 export const selectCatalog = (s: CoachOsState) => s.catalog;
 

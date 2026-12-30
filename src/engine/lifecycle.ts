@@ -2,8 +2,7 @@
  * Bilan de fin de cycle : `generateCycleReview` → CycleReview (volume,
  * assiduité). Le passage au cycle suivant se fait dans `useEngine.endOfCycle`.
  *
- * La progression de force n'est pas dans le bilan enregistré : elle se calcule
- * à la lecture, depuis les instantanés de Plafond (cf. `cycle-progress.ts`).
+ * Plus aucun écran ne le lit : il reste écrit pour la 3.0.6 et les Statistiques.
  *
  * L'étape d'ajustement automatique de `volume_min`/`volume_max`
  * a été retirée (cf. §3). Une fin de cycle ne mute plus aucune borne.

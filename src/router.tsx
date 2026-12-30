@@ -6,7 +6,6 @@ import WelcomeScreen from '@/pages/WelcomeScreen';
 import OnboardingPage from '@/pages/OnboardingPage';
 import ProgrammePage from '@/pages/programme/ProgrammePage';
 import EditCyclePage from '@/pages/programme/EditCyclePage';
-import CycleBilanPage from '@/pages/cycle-bilan/CycleBilanPage';
 import BilanPage from '@/pages/seance/BilanPage';
 import SeancePage from '@/pages/seance/SeancePage';
 import ProgresPage from '@/pages/ProgresPage';
@@ -32,7 +31,8 @@ export const router = createBrowserRouter(
               children: [
                 { path: 'programme', element: <ProgrammePage /> },
                 { path: 'programme/bilan/:date', element: <BilanPage /> },
-                { path: 'cycle-bilan', element: <CycleBilanPage /> },
+                // Les bilans de cycle n'existent plus : un ancien lien mène à Progrès.
+                { path: 'cycle-bilan', element: <Navigate to="/progres" replace /> },
                 { path: 'progres', element: <ProgresPage /> },
                 { path: 'catalogue', element: <CataloguePage /> },
                 { path: 'profil', element: <ProfilPage /> },

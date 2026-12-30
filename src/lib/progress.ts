@@ -1,40 +1,21 @@
 /**
  * Sélecteurs purs pour l'onglet Progrès.
  *
- * Volume (dump 2.4, étape 3 — `recherche/13_ligne_directrice_2_4.md`) : un
- * seul repère par muscle selon son intention, une zone haute commune (20
- * séries pondérées par semaine), une échelle commune par écran, et le volume
- * d'un cycle semaine par semaine. Cycles : historique nommé par programme.
- * Force : courbes de Plafond.
+ * Volume : séries pondérées sur une fenêtre glissante, un seul repère par muscle
+ * selon son objectif, une zone haute commune (20 séries par semaine), une échelle
+ * commune par écran. Force : courbes de Plafond.
  *
- * Tout est pur : aucune dépendance au store ni à la DB. Les composants UI
- * lisent l'état via les sélecteurs Zustand puis appellent ces fonctions.
+ * Tout est pur : aucune dépendance au store ni à la DB.
  */
 
 import type { Catalog } from '@/engine/catalog';
-import type { CycleRow, E1rmSnapshotRow, FeedbackRow } from '@/db/schema';
-import type {
-  CycleReview,
-  SessionFeedback,
-  UserState,
-} from '@/engine/models';
-import { MuscleIntention } from '@/engine/models';
-import { migrateMuscleGoalList } from '@/engine/intentions';
+import type { E1rmSnapshotRow, FeedbackRow } from '@/db/schema';
+import type { SessionFeedback, UserState } from '@/engine/models';
 import { displayMark, SETS_EPSILON, VOLUME_HIGH_MARK, volumeMark } from '@/engine/volume';
-import { addDaysToKey, CYCLE_WEEKS, weekOfCycle } from '@/engine/cycle-week';
-import {
-  cycleForceChanges,
-  latestRepKg,
-  muscleForceChanges,
-  type ForceChange,
-} from '@/engine/cycle-progress';
-import { forceTrend, recordDates } from '@/engine/feedback';
-import {
-  addDays,
-  dateKey,
-  isCycleFinished,
-  parseDateKey,
-} from '@/lib/dashboard';
+import { addDaysToKey, daysBetween } from '@/engine/cycle-week';
+import { latestRepKg } from '@/engine/feedback';
+import { PERIOD_DAYS } from '@/engine/goals-check';
+import { dateKey, parseDateKey } from '@/lib/dashboard';
 
 // =============================================================================
 // Helpers communs
@@ -42,7 +23,7 @@ import {
 
 /**
  * Construit le mapping `exercise_id → { muscle: coef }` exploité par les
- * sélecteurs de volume. Équivalent du dict transmis à `countWeeklyVolume`.
+ * sélecteurs de volume.
  */
 export function buildMusclesOf(
   catalog: Catalog,
@@ -149,6 +130,48 @@ export function rollingSets(
   );
 }
 
+/** Progrès › Volume : les 7 derniers jours, ou la moyenne par semaine sur 4 semaines. */
+export type VolumePeriod = typeof VOLUME_DAYS | typeof PERIOD_DAYS;
+export const VOLUME_PERIODS: readonly VolumePeriod[] = [VOLUME_DAYS, PERIOD_DAYS];
+
+export interface WeeklyVolume {
+  /** Premier jour compté, `YYYY-MM-DD`. */
+  readonly from: string;
+  /** Séries pondérées par semaine, par muscle. */
+  readonly sets: Readonly<Record<string, number>>;
+}
+
+/** Date de la première séance, `null` sans séance. */
+export function firstSessionDate(feedbacks: readonly SessionFeedback[]): string | null {
+  return feedbacks.reduce<string | null>(
+    (first, f) => (first === null || f.seance_date < first ? f.seance_date : first),
+    null,
+  );
+}
+
+/**
+ * Séries par semaine sur la période qui finit le jour `date`. Avec moins de quatre
+ * semaines d'historique, la moyenne porte sur les jours écoulés depuis la première
+ * séance (`firstDate`), 7 au moins.
+ */
+export function weeklyVolume(
+  feedbacks: readonly SessionFeedback[],
+  musclesOf: MusclesOf,
+  date: string,
+  period: VolumePeriod,
+  firstDate: string | null,
+): WeeklyVolume {
+  const elapsed = firstDate === null ? 0 : daysBetween(firstDate, date) + 1;
+  const days = Math.min(period, Math.max(VOLUME_DAYS, elapsed));
+  const sets = rollingSets(feedbacks, musclesOf, date, days);
+  return {
+    from: addDaysToKey(date, 1 - days),
+    sets: Object.fromEntries(
+      Object.entries(sets).map(([muscle, n]) => [muscle, (n * VOLUME_DAYS) / days]),
+    ),
+  };
+}
+
 export type VolumeCell = 'eleve' | 'atteint' | 'commence' | 'rien';
 
 export interface VolumeSummary {
@@ -216,369 +239,8 @@ export function addedVolumeOvershoot(
 }
 
 // =============================================================================
-// 2. Volume d'un cycle, semaine par semaine (Progrès > Volume, bilan de cycle)
+// 2. Formatages utilitaires (purs)
 // =============================================================================
-
-export interface CycleWeek {
-  /** Numéro de la semaine dans le cycle (1, 2, …). */
-  readonly week: number;
-  /** Premier jour de la semaine, `YYYY-MM-DD`. */
-  readonly start: string;
-  /** Semaine déjà commencée (le cycle en cours a des semaines à venir). */
-  readonly started: boolean;
-}
-
-export interface MuscleCycleVolume {
-  readonly muscle: string;
-  readonly intention: MuscleIntention | null;
-  /** Rang d'un muscle à développer, `null` sinon. */
-  readonly priorityRank: number | null;
-  /** Séries pondérées de chaque semaine (index 0 = semaine 1). */
-  readonly perWeek: readonly number[];
-  /** Repère de chaque semaine, donc aussi de la moyenne ; `null` sans objectif. */
-  readonly mark: number | null;
-  /** Séries pondérées moyennes par semaine, sur les semaines comptées. */
-  readonly average: number;
-  readonly averageStatus: CoverageStatus;
-}
-
-export interface CycleVolume {
-  readonly cycleIndex: number;
-  readonly weeks: readonly CycleWeek[];
-  /** Numéros des semaines comptées dans la moyenne. */
-  readonly countedWeeks: readonly number[];
-  /** Tous les muscles connus, plus ceux travaillés sur le cycle (ordre alphabétique). */
-  readonly muscles: readonly MuscleCycleVolume[];
-}
-
-export interface CycleVolumeInput {
-  readonly cycleIndex: number;
-  readonly startDate: string;
-  /** Date de clôture, `null` pour le cycle en cours. */
-  readonly endDate: string | null;
-  /**
-   * Cycle en cours dont le bilan est déjà proposé. Sa moyenne compte les mêmes
-   * semaines que s'il était clôturé aujourd'hui : le bilan ne doit pas changer
-   * de chiffres au moment où on le valide.
-   */
-  readonly finished?: boolean;
-}
-
-/**
- * Bornes d'un cycle pour `computeCycleVolume`. Seul endroit où elles se
- * décident : Progrès et le bilan de cycle donnent donc les mêmes moyennes.
- */
-export function cycleVolumeInput(
-  cycle: CycleRow,
-  cycles: ReadonlyArray<CycleRow>,
-  state: Pick<UserState, 'cycle_index' | 'current_cycle_plan' | 'build_mode'>,
-  feedbacks: ReadonlyArray<FeedbackRow>,
-  today: Date,
-): CycleVolumeInput {
-  const base = { cycleIndex: cycle.cycle_index, startDate: cycle.start_date };
-  if (cycle.cycle_index === state.cycle_index) {
-    return {
-      ...base,
-      endDate: null,
-      finished: isCycleFinished(state, feedbacks, cycles, today),
-    };
-  }
-  const next = cycles.find((c) => c.cycle_index === cycle.cycle_index + 1);
-  return {
-    ...base,
-    endDate: cycle.end_date ?? next?.start_date ?? null,
-  };
-}
-
-/**
- * Volume d'un cycle semaine par semaine, et sa
- * moyenne comparée au repère hebdomadaire.
- *
- * La moyenne compte les semaines écoulées du cycle (pour le cycle en cours :
- * les semaines terminées, ou la semaine en cours si aucune ne l'est ; une fois
- * son bilan proposé, les mêmes semaines que s'il était clôturé).
- *
- * La semaine d'une séance se lit sur sa date. Une séance faite après la
- * fin prévue du cycle tombe en semaine 6 et compte comme une semaine normale.
- */
-export function computeCycleVolume(
-  state: VolumeState,
-  feedbacks: readonly FeedbackRow[],
-  musclesOf: MusclesOf,
-  cycle: CycleVolumeInput,
-  today: string,
-): CycleVolume {
-  const inCycle = feedbacks.filter((f) => f.cycle_index === cycle.cycleIndex);
-  const byWeek = new Map<number, SessionFeedback[]>();
-  let lastWorkedWeek = 0;
-  for (const f of inCycle) {
-    const w = weekOfCycle(f.seance_date, cycle.startDate);
-    const list = byWeek.get(w) ?? [];
-    list.push(f.feedback);
-    byWeek.set(w, list);
-    lastWorkedWeek = Math.max(lastWorkedWeek, w);
-  }
-
-  const isCurrent = cycle.endDate === null;
-  const reachedWeek = isCurrent
-    ? weekOfCycle(today, cycle.startDate)
-    : Math.min(CYCLE_WEEKS, weekOfCycle(cycle.endDate!, cycle.startDate));
-  const lastWeek = Math.max(isCurrent ? CYCLE_WEEKS : 1, reachedWeek, lastWorkedWeek);
-
-  const weeks: CycleWeek[] = [];
-  for (let w = 1; w <= lastWeek; w++) {
-    weeks.push({
-      week: w,
-      start: dateKey(addDays(parseDateKey(cycle.startDate), 7 * (w - 1))),
-      started: w <= Math.max(reachedWeek, lastWorkedWeek),
-    });
-  }
-
-  const elapsed =
-    isCurrent && cycle.finished !== true
-      ? Math.max(1, reachedWeek - 1)
-      : Math.max(Math.min(CYCLE_WEEKS, reachedWeek), lastWorkedWeek);
-  const countedWeeks: number[] = [];
-  for (let w = 1; w <= elapsed; w++) {
-    countedWeeks.push(w);
-  }
-
-  const sumsByWeek = weeks.map((wk) => sumMuscleSets(byWeek.get(wk.week) ?? [], musclesOf));
-  const muscleSet = new Set<string>(Object.keys(state.volume_min));
-  for (const sums of sumsByWeek) for (const m of Object.keys(sums)) muscleSet.add(m);
-
-  const muscles: MuscleCycleVolume[] = [...muscleSet]
-    .sort((a, b) => a.localeCompare(b))
-    .map((muscle) => {
-      const goal = state.muscle_goals[muscle];
-      const mark = weeklyMark(state, muscle);
-      const perWeek = sumsByWeek.map((sums) => sums[muscle] ?? 0);
-      const n = Math.max(1, countedWeeks.length);
-      const total = countedWeeks.reduce((acc, w) => acc + perWeek[w - 1]!, 0);
-      const average = total / n;
-      return {
-        muscle,
-        intention: goal?.intention ?? null,
-        priorityRank:
-          goal?.intention === MuscleIntention.DEVELOPPER ? goal.priority_rank : null,
-        perWeek,
-        mark,
-        average,
-        averageStatus: classifyVolume(average, mark),
-      };
-    });
-
-  return { cycleIndex: cycle.cycleIndex, weeks, countedWeeks, muscles };
-}
-
-/**
- * Case d'un muscle dans la tuile « Volume hebdo » de l'accueil : les paliers et
- * les teintes de la silhouette de Progrès › Volume.
- */
-/**
- * Assiduité d'un cycle : séances faites par semaine, sur les semaines que
- * compte sa moyenne de volume (`countedWeeks`). Les deux modes se comparent
- * ainsi, anciens cycles compris : il n'y a plus de nombre de séances prévu.
- */
-export function sessionsPerWeek(
-  volume: CycleVolume,
-  feedbacks: ReadonlyArray<Pick<FeedbackRow, 'cycle_index'>>,
-): number {
-  const sessions = feedbacks.filter((f) => f.cycle_index === volume.cycleIndex).length;
-  return sessions / Math.max(1, volume.countedWeeks.length);
-}
-
-// =============================================================================
-// 3. Historique des cycles
-// =============================================================================
-
-export interface CycleHistoryItem {
-  readonly cycleIndex: number;
-  readonly startDate: string;
-  readonly endDate: string | null;
-  /**
-   * Assiduité du cycle : séances faites par semaine (`sessionsPerWeek`). Le
-   * pourcentage enregistré dans `CycleReview` n'est plus lu.
-   */
-  readonly sessionsPerWeek: number;
-  /** Trois meilleures progressions de Plafond du cycle, en kg décroissants. */
-  readonly plafondsTop: ReadonlyArray<readonly [string, ForceChange]>;
-  /** Écart d'assiduité avec le cycle précédent, en séances par semaine. */
-  readonly deltaSessionsPerWeek: number | null;
-  /** Δ de la meilleure progression vs cycle précédent (kg), null si N/A. */
-  readonly deltaTopPlafondKg: number | null;
-  /**
-   * 7 — comparaison "visé vs fait" par muscle prioritaire, dérivée
-   * du snapshot des `muscle_goals` au moment du bilan, de la progression en
-   * force et du volume (`undertrained` / `overshoot`). `null` si le cycle n'a pas
-   * été clôturé avec la nouvelle feature (rétrocompat).
-   */
-  readonly objectivesByMuscle: ReadonlyArray<MuscleIntentionOutcome> | null;
-}
-
-export type MuscleOutcomeStatus =
-  | 'progressed'
-  | 'declined'
-  | 'undertrained'
-  | 'overshoot'
-  | 'stable'
-  | 'unknown';
-
-export interface MuscleIntentionOutcome {
-  readonly muscle: string;
-  /** Intention du muscle à la clôture du cycle (ancien format migré). */
-  readonly intention: MuscleIntention;
-  /** Rang (1 = top) — trie les muscles à développer. */
-  readonly priorityRank: number;
-  /** Comment ce muscle a fini le cycle d'après la classification. */
-  readonly outcome: MuscleOutcomeStatus;
-}
-
-/** Progression de force d'un cycle : par exercice, et par muscle (en reps). */
-export interface CycleForce {
-  readonly byExercise: Readonly<Record<string, ForceChange>>;
-  readonly byMuscle: Readonly<Record<string, number>>;
-}
-
-/** Le même calcul pour le bilan de cycle et Progrès > Cycles (`cycleForceChanges`). */
-export function computeCycleForce(
-  cycleIndex: number,
-  history: {
-    readonly e1rmSnapshots: ReadonlyArray<E1rmSnapshotRow>;
-    readonly feedbacks: ReadonlyArray<FeedbackRow>;
-  },
-  catalog: Catalog,
-  bodyweightKg: number,
-): CycleForce {
-  const byExercise = cycleForceChanges({
-    cycleIndex,
-    snapshots: history.e1rmSnapshots,
-    sessions: history.feedbacks.map((r) => r.feedback),
-    catalog,
-    bodyweightKg,
-  });
-  return { byExercise, byMuscle: muscleForceChanges(byExercise, catalog) };
-}
-
-/**
- * Construit l'historique lisible des cycles, du plus récent au plus ancien.
- * On ne garde que les cycles ayant `review` non-null (cycles terminés) — un
- * cycle en cours n'a pas encore de bilan à afficher.
- */
-export function buildCycleHistory(
-  cycles: readonly CycleRow[],
-  forceOf: (cycleIndex: number) => CycleForce,
-  perWeekOf: (cycleIndex: number) => number,
-): CycleHistoryItem[] {
-  // Tri chronologique ascendant (cycle_index = ordre naturel).
-  const sorted = [...cycles].sort((a, b) => a.cycle_index - b.cycle_index);
-
-  const items: CycleHistoryItem[] = [];
-  // Meilleure progression (kg) du dernier cycle terminé parcouru.
-  let prevTop = 0;
-  for (let i = 0; i < sorted.length; i++) {
-    const c = sorted[i]!;
-    const review = c.review;
-    if (review === null) continue;
-
-    const force = forceOf(c.cycle_index);
-    const plafondsTop = Object.entries(force.byExercise)
-      .sort((a, b) => b[1].kg - a[1].kg)
-      .slice(0, 3);
-    const top = plafondsTop[0]?.[1].kg ?? 0;
-
-    // Δ vs cycle précédent (le précédent ayant aussi une review).
-    const perWeek = perWeekOf(c.cycle_index);
-    let deltaSessionsPerWeek: number | null = null;
-    let deltaTopPlafondKg: number | null = null;
-    for (let j = i - 1; j >= 0; j--) {
-      const prev = sorted[j]!;
-      if (prev.review === null) continue;
-      deltaSessionsPerWeek = perWeek - perWeekOf(prev.cycle_index);
-      deltaTopPlafondKg = top - prevTop;
-      break;
-    }
-    prevTop = top;
-
-    const objectivesByMuscle = buildObjectivesByMuscle(review, force.byMuscle);
-
-    items.push({
-      cycleIndex: c.cycle_index,
-      startDate: c.start_date,
-      endDate: c.end_date,
-      sessionsPerWeek: perWeek,
-      plafondsTop,
-      deltaSessionsPerWeek,
-      deltaTopPlafondKg,
-      objectivesByMuscle,
-    });
-  }
-
-  // Retour du plus récent au plus ancien pour l'UI.
-  return items.reverse();
-}
-
-function buildObjectivesByMuscle(
-  review: CycleReview,
-  muscleForce: Readonly<Record<string, number>>,
-): ReadonlyArray<MuscleIntentionOutcome> | null {
-  // Les cycles clos avant la 2.4 portent l'ancien format.
-  const snapshot = migrateMuscleGoalList(review.muscle_goals_snapshot ?? []);
-  if (snapshot.length === 0) return null;
-  const undertrained = new Set(review.muscles_undertrained);
-  const overshoot = new Set(review.muscles_overshoot);
-
-  const items: MuscleIntentionOutcome[] = snapshot.map((g) => {
-    const reps = muscleForce[g.muscle] ?? null;
-    const trend = forceTrend(reps);
-    let outcome: MuscleOutcomeStatus = 'unknown';
-    if (trend === 'up') outcome = 'progressed';
-    else if (trend === 'down') outcome = 'declined';
-    else if (undertrained.has(g.muscle)) outcome = 'undertrained';
-    else if (overshoot.has(g.muscle)) outcome = 'overshoot';
-    else if (reps !== null) outcome = 'stable';
-    return {
-      muscle: g.muscle,
-      intention: g.intention,
-      priorityRank: g.priority_rank,
-      outcome,
-    };
-  });
-
-  // Tri : à développer (rank croissant) puis le reste par muscle alphabétique.
-  items.sort((a, b) => {
-    const aPrio = a.intention === MuscleIntention.DEVELOPPER ? 0 : 1;
-    const bPrio = b.intention === MuscleIntention.DEVELOPPER ? 0 : 1;
-    if (aPrio !== bPrio) return aPrio - bPrio;
-    if (aPrio === 0) return a.priorityRank - b.priorityRank;
-    return a.muscle.localeCompare(b.muscle);
-  });
-
-  return items;
-}
-
-// =============================================================================
-// 4. Formatages utilitaires (purs)
-// =============================================================================
-
-/** "12 avr. – 17 mai 2026" à partir de deux YYYY-MM-DD. */
-export function formatCycleDates(start: string, end: string | null): string {
-  const startD = parseDateKey(start);
-  const startStr = startD.toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'short',
-  });
-  if (end === null) {
-    return `depuis le ${startStr}`;
-  }
-  const endD = parseDateKey(end);
-  const endStr = endD.toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  return `${startStr} – ${endStr}`;
-}
 
 /**
  * Libellé court FR d'un muscle pour titres, listes et badges.
@@ -633,7 +295,7 @@ export function muscleListInSentence(muscles: readonly string[]): string {
 }
 
 // =============================================================================
-// Courbe Force (onglet Progrès) — dump 2.4, étape 5
+// 3. Courbe Force (onglet Progrès)
 // =============================================================================
 
 export interface E1rmPoint {
@@ -641,13 +303,6 @@ export interface E1rmPoint {
   readonly date: string;
   /** Plafond après la séance de cette date. */
   readonly e1rm: number;
-  /** Cycle de la mesure (porté par l'instantané). */
-  readonly cycleIndex: number;
-  /**
-   * La séance de cette date bat la meilleure mesure
-   * passée de l'exercice d'au moins deux reps (`recordDates`).
-   */
-  readonly record: boolean;
 }
 
 export interface ExerciseE1rmSeries {
@@ -669,8 +324,7 @@ export interface ExerciseE1rmSeries {
 /**
  * Historique du Plafond (onglet Force) construit à partir des instantanés
  * persistés (`e1rmSnapshots`) : la valeur EXACTE du Plafond après chaque mesure
- * définitive, la même que le bilan de séance. Les records se lisent, eux, sur
- * les séries, avant lissage (`recordDates`).
+ * définitive, la même que le bilan de séance.
  *
  * Mises à jour provisoires (séance trop facile) : pas d'instantané, donc pas de
  * point. Une saisie manuelle de Plafond en crée un.
@@ -685,16 +339,16 @@ export function computeE1rmSeriesFromSnapshots(
   bodyweightKg: number,
 ): ExerciseE1rmSeries[] {
   // Un seul point par (exo, date) : le dernier instantané de la journée fait foi.
-  const byExo = new Map<string, Map<string, { e1rm: number; cycleIndex: number }>>();
+  const byExo = new Map<string, Map<string, number>>();
   for (const snap of snapshots) {
     if (!Number.isFinite(snap.e1rm) || snap.e1rm <= 0) continue;
     if (!catalog.has(snap.exercise_id)) continue;
     let inner = byExo.get(snap.exercise_id);
     if (inner === undefined) {
-      inner = new Map<string, { e1rm: number; cycleIndex: number }>();
+      inner = new Map<string, number>();
       byExo.set(snap.exercise_id, inner);
     }
-    inner.set(snap.date, { e1rm: snap.e1rm, cycleIndex: snap.cycle_index });
+    inner.set(snap.date, snap.e1rm);
   }
 
   const sessions = feedbacks.map((r) => r.feedback);
@@ -702,20 +356,10 @@ export function computeE1rmSeriesFromSnapshots(
   for (const [exId, dateMap] of byExo) {
     if (dateMap.size < 2) continue;
     const exercise = catalog.get(exId);
-    const records = recordDates(
-      sessions.filter((s) => s.sets.some((f) => f.exercise_id === exId)),
-      exercise,
-      bodyweightKg,
-    );
     const points: E1rmPoint[] = [...dateMap.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, v]) => ({
-        date,
-        e1rm: v.e1rm,
-        cycleIndex: v.cycleIndex,
-        record: records.has(date),
-      }));
-    const repKg = latestRepKg(exId, sessions, catalog, bodyweightKg);
+      .map(([date, e1rm]) => ({ date, e1rm }));
+    const repKg = latestRepKg(exercise, sessions, bodyweightKg);
     result.push(
       seriesOf({ exercise_id: exId, nom_fr: exercise.nom_fr, repKg }, points),
     );
@@ -754,9 +398,8 @@ function seriesOf(
 }
 
 /**
- * Périodes de l'onglet Force : en nombre de séances
- * (propre à chaque exercice), en mois, sur le cycle en cours (communes à toutes
- * les cartes), ou tout l'historique.
+ * Périodes de l'onglet Force : en nombre de séances (propre à chaque exercice), en
+ * mois (commune à toutes les cartes), ou tout l'historique.
  */
 export const FORCE_WINDOW_DAYS = 91;
 export const FORCE_WINDOW_SESSIONS = 12;
@@ -802,8 +445,6 @@ export interface ForceChartLayout {
   readonly xs: readonly number[];
   /** Segments longs : index du point d'arrivée et durée en semaines (arrondie). */
   readonly gaps: ReadonlyArray<{ readonly index: number; readonly weeks: number }>;
-  /** Débuts de cycle tombant sur l'axe. */
-  readonly cycleMarks: ReadonlyArray<{ readonly x: number; readonly cycleIndex: number }>;
   /** Premiers du mois tombant sur l'axe, avec leur libellé court (« oct. »). */
   readonly monthTicks: ReadonlyArray<{ readonly x: number; readonly label: string }>;
 }
@@ -820,7 +461,6 @@ export function forceChartLayout(
   points: ReadonlyArray<{ readonly date: string }>,
   from: string,
   to: string,
-  cycleStarts: ReadonlyArray<{ readonly cycle_index: number; readonly start_date: string }>,
 ): ForceChartLayout {
   const d0 = dayNumber(from);
   const span = Math.max(1, dayNumber(to) - d0);
@@ -848,42 +488,6 @@ export function forceChartLayout(
   return {
     xs: points.map((p) => xOf(p.date)),
     gaps,
-    cycleMarks: cycleStarts
-      .filter((c) => c.cycle_index > 1 && c.start_date > from && c.start_date <= to)
-      .map((c) => ({ x: xOf(c.start_date), cycleIndex: c.cycle_index })),
     monthTicks,
   };
-}
-
-// =============================================================================
-// Récence de travail par muscle (B-1 du dump 2.2.0)
-// =============================================================================
-
-/**
- * Date de la dernière séance ayant réellement sollicité chaque muscle
- * (`YYYY-MM-DD`), pour trier les cartes de l'onglet Volume du plus récemment
- * travaillé au plus ancien. Un muscle jamais travaillé est absent de la map.
- *
- * « Sollicité » = au moins une série dont l'exercice porte un coefficient > 0
- * sur ce muscle — synergies comprises (coef 0,5), exactement comme le volume
- * pondéré affiché sur la carte.
- */
-export function computeLastWorkedByMuscle(
-  feedbacks: readonly FeedbackRow[],
-  musclesOf: Readonly<Record<string, Readonly<Record<string, number>>>>,
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const fb of feedbacks) {
-    for (const set of fb.feedback.sets) {
-      const muscles = musclesOf[set.exercise_id] ?? {};
-      for (const [m, coef] of Object.entries(muscles)) {
-        if (coef <= 0) continue;
-        const known = out[m];
-        if (known === undefined || fb.seance_date > known) {
-          out[m] = fb.seance_date;
-        }
-      }
-    }
-  }
-  return out;
 }

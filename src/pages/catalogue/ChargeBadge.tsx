@@ -6,7 +6,7 @@
  * « métal » à peine teinté par famille : acier froid (barre), fonte chaude
  * (haltères), chrome (machine), graphite (poulie), sang (poids du corps). Ces
  * gris restent hors du code couleur (bleu = information, violet = aide,
- * or = records) : c'est le dessin qui identifie, la teinte ne fait qu'aider.
+ * or = favoris) : c'est le dessin qui identifie, la teinte ne fait qu'aider.
  *
  * Lesté et assisté reprennent le dessin du poids du corps, avec une marque en
  * coin : un disque pour lesté, une flèche vers le haut pour assisté.

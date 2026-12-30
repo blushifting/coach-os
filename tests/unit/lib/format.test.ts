@@ -4,7 +4,6 @@ import {
   displayedDelta,
   formatDecimal,
   formatNumber,
-  formatPerWeek,
   formatSigned,
   setsWord,
 } from '@/lib/format';
@@ -43,13 +42,6 @@ describe('nombres en typographie française', () => {
       'séries',
       'séries',
     ]);
-  });
-});
-
-describe('assiduité', () => {
-  it('séances par semaine, sans « ,0 » inutile', () => {
-    expect(formatPerWeek(2.75)).toBe('2,8 séances / sem.');
-    expect(formatPerWeek(3)).toBe('3 séances / sem.');
   });
 });
 

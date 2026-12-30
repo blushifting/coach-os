@@ -111,8 +111,6 @@ test('première séance, retour à l’accueil, puis Progrès', async ({ page })
   await page.getByRole('link', { name: 'Progrès', exact: true }).click();
   await expectBubbleOn(page, 'Carte du volume', '[data-testid="volume-silhouette"]');
   await next(page);
-  await expectBubbleOn(page, 'Volume sur le cycle', '[data-testid^="volume-columns-"]');
-  await next(page);
   await expect(bubble(page)).toHaveCount(0);
 
   // Lues, elles ne reviennent pas ; l'aide les rappelle, écran par écran.

@@ -16,7 +16,8 @@ import {
 import { getDb } from '@/db';
 import { txSaveSessionPlan } from '@/db/transactions';
 import { useCoachOsStore } from '@/store';
-import { addDays, dateKey } from '@/lib/dashboard';
+import { addDaysToKey } from '@/engine/cycle-week';
+import { dateKey } from '@/lib/dashboard';
 import { makeTestMuscleGoals, makeTestPlan, makeTestProfile } from '@/test-utils/fixtures';
 
 /** Démarre un utilisateur dont le cycle a commencé il y a `daysAgo` jours. */
@@ -24,7 +25,7 @@ async function userWithCycleStartedDaysAgo(daysAgo: number): Promise<string> {
   await bootstrap();
   await startUser({ profile: makeTestProfile(), muscleGoals: makeTestMuscleGoals() });
   await setCurrentCyclePlan(makeTestPlan());
-  const start = dateKey(addDays(new Date(), -daysAgo));
+  const start = addDaysToKey(dateKey(new Date()), -daysAgo);
   const state = useCoachOsStore.getState().userState!;
   await getDb().cycles.update(state.cycle_index, { start_date: start });
   await refreshHistory();
@@ -35,7 +36,7 @@ describe('e2e — semaine par dates (dump 2.4, étape 1)', () => {
   it('un ancien numéro enregistré est recalé sur la date à la lecture', async () => {
     const start = await userWithCycleStartedDaysAgo(0);
     const state = useCoachOsStore.getState().userState!;
-    const inNineDays = dateKey(addDays(new Date(start + 'T00:00:00'), 9));
+    const inNineDays = addDaysToKey(start, 9);
     // Ligne écrite comme avant le correctif : semaine du jour de programmation.
     await txSaveSessionPlan(
       {

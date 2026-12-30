@@ -116,6 +116,24 @@
     margin: 0;
   }
 
+  /* Curseur de Progrès › Volume : 44 px de haut pour le doigt, piste et pastille
+   * dessinées ici parce que les navigateurs ne s'accordent pas. */
+  .time-slider {
+    @apply m-0 block h-11 w-full cursor-pointer appearance-none bg-transparent disabled:cursor-default disabled:opacity-25;
+  }
+  .time-slider::-webkit-slider-runnable-track {
+    @apply h-1.5 rounded-full bg-anthracite-600;
+  }
+  .time-slider::-moz-range-track {
+    @apply h-1.5 rounded-full bg-anthracite-600;
+  }
+  .time-slider::-webkit-slider-thumb {
+    @apply -mt-2.5 h-[26px] w-[26px] appearance-none rounded-full border-0 bg-white;
+  }
+  .time-slider::-moz-range-thumb {
+    @apply h-[26px] w-[26px] rounded-full border-0 bg-white;
+  }
+
   /* Hiérarchie typographique de base. Les composants restent libres
    * d'override via className — c'est juste un défaut plus lisible. */
   h1 {

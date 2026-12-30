@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Catalog } from '@/engine/catalog';
-import { PLAFOND_SMOOTHING, updateE1rmForExercise } from '@/engine/feedback';
+import { forceTrend, PLAFOND_SMOOTHING, updateE1rmForExercise } from '@/engine/feedback';
 import type { SetFeedback } from '@/engine/models';
 import { e1rmObserved, EPLEY_K, ISOLATION_K, slopeFor } from '@/engine/prescription';
 
@@ -170,5 +170,12 @@ describe('updateE1rmForExercise — fraction de lissage', () => {
       { exercise_id: 'bench_bb', reps_done: 5, load_kg: 100, rpe_perceived: 10 },
     ]);
     expect(res!.next).toBeCloseTo(100 + PLAFOND_SMOOTHING * 16.65, 5);
+  });
+});
+
+describe('forceTrend', () => {
+  it('hausse dès une demi-rep, baisse à partir d’une rep, stable entre les deux', () => {
+    expect([0.5, 0.49, 0, -0.99, -1].map(forceTrend)).toEqual(['up', 'flat', 'flat', 'flat', 'down']);
+    expect(forceTrend(null)).toBe('flat');
   });
 });

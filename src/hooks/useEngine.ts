@@ -1270,7 +1270,6 @@ export async function resetApp(): Promise<void> {
     history: { sessions: [], feedbacks: [], e1rmSnapshots: [], cycles: [] },
     bootstrapped: true,
     lastEndOfWeekReview: null,
-    lastCycleReview: null,
     catalog,
   });
   // Un nouvel utilisateur commence : les premiers pas aussi.
@@ -1334,7 +1333,6 @@ async function reloadStoreAfterImport(): Promise<void> {
     currentSessionId: null,
     currentSessionEntries: null,
     lastEndOfWeekReview: null,
-    lastCycleReview: null,
   });
 }
 
@@ -1408,7 +1406,6 @@ export async function endOfCycle(args: EndOfCycleArgs = {}) {
   await refreshHistory();
   useCoachOsStore.setState({
     userState: next,
-    lastCycleReview: review,
     // Un nouveau cycle invalide toute séance en cours : sa ligne
     // DB `planned` vient d'être supprimée par `txEndOfCycle`, mais le store
     // gardait le `currentSessionPlan` → une séance « commencée » résiduelle

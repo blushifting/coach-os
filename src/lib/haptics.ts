@@ -19,7 +19,6 @@ export type HapticEvent =
   | 'set-done' // série validée
   | 'set-undone' // série déverrouillée
   | 'session-done' // séance terminée
-  | 'pr' // nouveau record personnel (e1RM en hausse)
   | 'error'; // saisie invalide
 
 const PATTERNS: Record<HapticEvent, number | number[]> = {
@@ -27,7 +26,6 @@ const PATTERNS: Record<HapticEvent, number | number[]> = {
   'set-done': 25,
   'set-undone': 12,
   'session-done': [40, 60, 40, 60, 80],
-  pr: [30, 50, 30, 50, 30, 50, 80],
   error: [15, 40, 15],
 };
 

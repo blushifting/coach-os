@@ -22,8 +22,11 @@ import {
   type RuleInput,
 } from './session-rule';
 
-/** Fenêtre de la moyenne, et délai avant une première question sur le temps. */
-const PERIOD_DAYS = 28;
+/**
+ * Fenêtre de la moyenne (aussi celle de Progrès › Volume), et délai avant une
+ * première question sur le temps.
+ */
+export const PERIOD_DAYS = 28;
 const MIN_SESSIONS = 4;
 /** Part du repère sous laquelle on pose la question. */
 const TOO_LOW = 0.5;

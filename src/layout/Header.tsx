@@ -3,7 +3,6 @@ import { ChevronLeft } from '@/components/icons';
 
 const TITLES: Record<string, string> = {
   '/programme': 'Accueil',
-  '/cycle-bilan': 'Bilan de cycle',
   '/seance': 'Séance',
   '/progres': 'Progrès',
   '/catalogue': 'Exercices',

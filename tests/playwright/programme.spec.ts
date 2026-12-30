@@ -66,9 +66,9 @@ test('un jour sans séance n’a pas de bilan', async ({ page }) => {
   await expect(page.getByTestId('programme-page')).toBeVisible();
 });
 
-test('cycle-bilan : page accessible et affiche message vide si pas de bilan', async ({ page }) => {
+test('un ancien lien vers un bilan de cycle mène à Progrès', async ({ page }) => {
   await runOnboardingMinimal(page);
-  await page.goto('cycle-bilan');
-  await expect(page.getByTestId('cycle-bilan-page')).toBeVisible();
-  await expect(page.getByTestId('bilan-empty')).toBeVisible();
+  await page.goto('cycle-bilan?cycle=1');
+  await expect(page).toHaveURL(/\/progres$/);
+  await expect(page.getByTestId('volume-view')).toBeVisible();
 });
