@@ -6,41 +6,52 @@
 
 import type { SessionEntries } from './session-runner';
 
-export type SessionGuideStep =
-  /** Tout est replié : ouvrir un exercice. */
-  | { readonly kind: 'open'; readonly item: number }
-  /** Faire la première série et noter ses reps. */
-  | { readonly kind: 'reps'; readonly item: number }
-  /** Noter sa Réserve, puis cocher. */
-  | { readonly kind: 'reserve'; readonly item: number }
-  /** La charge de la série suivante. */
-  | { readonly kind: 'load'; readonly item: number; readonly set: number };
+/**
+ * `open` ouvrir un exercice ; `load` choisir sa charge (exercice nouveau) ; `reps`
+ * faire la première série et noter ses reps ; `reserve` noter sa Réserve, puis
+ * cocher ; `next` la charge de la série suivante.
+ */
+export type SessionGuideKind = 'open' | 'load' | 'reps' | 'reserve' | 'next';
+
+export interface GuidedExercise {
+  /** Aucune charge à régler. */
+  readonly bodyweight: boolean;
+  /** Jamais fait : la charge est à trouver. */
+  readonly isNew: boolean;
+}
+
+/** Les bulles d'un exercice, dans l'ordre. */
+export function sessionGuideKinds({ bodyweight, isNew }: GuidedExercise): SessionGuideKind[] {
+  if (bodyweight) return ['open', 'reps', 'reserve'];
+  return isNew ? ['open', 'load', 'reps', 'reserve', 'next'] : ['open', 'reps', 'reserve', 'next'];
+}
 
 export function sessionGuideStep({
   entries,
   collapsed,
-  bodyweight,
-  repsNoted,
+  exercises,
+  noted,
 }: {
   readonly entries: SessionEntries;
   /** Carte repliée, par exercice. */
   readonly collapsed: readonly boolean[];
-  /** Exercice sans charge à régler, par exercice. */
-  readonly bodyweight: readonly boolean[];
-  /** Exercice dont les reps de la première série viennent d'être notées. */
-  readonly repsNoted: number | null;
-}): SessionGuideStep | null {
-  if (entries.length === 0) return null;
-  const started = entries.findIndex((sets) => sets.some((s) => s.done));
-  if (started >= 0) {
-    // Série cochée : reste la charge suivante, s'il y en a une à régler.
-    const set = entries[started]!.findIndex((s) => !s.done);
-    if (set < 0 || collapsed[started] || bodyweight[started]) return null;
-    return { kind: 'load', item: started, set };
+  readonly exercises: readonly GuidedExercise[];
+  /** Exercices dont la charge, ou les reps, de la première série viennent d'être notées. */
+  readonly noted: { readonly load: readonly number[]; readonly reps: readonly number[] };
+}): { readonly kind: SessionGuideKind; readonly item: number } | null {
+  // Un exercice fini : les premiers pas sont faits.
+  if (entries.length === 0 || entries.some((sets) => sets.every((s) => s.done))) return null;
+  const item = collapsed.indexOf(false);
+  if (item < 0) {
+    const started = entries.findIndex((sets) => sets.some((s) => s.done));
+    return { kind: 'open', item: Math.max(0, started) };
   }
-  if (repsNoted !== null && collapsed[repsNoted] === false) {
-    return { kind: 'reserve', item: repsNoted };
+  const first = entries[item]![0]!;
+  const { bodyweight, isNew } = exercises[item]!;
+  if (entries[item]!.some((s) => s.done)) return bodyweight ? null : { kind: 'next', item };
+  if (isNew && !bodyweight && (first.load_kg === null || !noted.load.includes(item))) {
+    return { kind: 'load', item };
   }
-  const open = collapsed.indexOf(false);
-  return open >= 0 ? { kind: 'reps', item: open } : { kind: 'open', item: 0 };
+  if (first.reps === null || !noted.reps.includes(item)) return { kind: 'reps', item };
+  return { kind: 'reserve', item };
 }

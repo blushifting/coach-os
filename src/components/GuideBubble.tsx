@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft } from '@/components/icons';
+import { ChevronLeft, ChevronRight } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { prefersReducedMotion } from '@/lib/motion';
 
@@ -25,8 +25,12 @@ export interface GuideBubbleProps {
   readonly count?: string;
   /** Revenir à la bulle d'avant. */
   readonly onBack?: () => void;
+  /** « Fermer l'aide ». */
   readonly onSkip?: () => void;
-  readonly next?: { readonly label: string; readonly onClick: () => void };
+  /** Bulle suivante ; absent, la flèche est éteinte : il faut d'abord faire le geste. */
+  readonly onNext?: () => void;
+  /** Dernière bulle : « Compris » à la place de la flèche. */
+  readonly last?: boolean;
   /** Attente avant d'apparaître : le temps que la page ait fini d'entrer. */
   readonly delayMs?: number;
   /** L'élément n'est pas à l'écran : à l'appelant de passer à la suite. */
@@ -63,7 +67,8 @@ export function GuideBubble({
   count,
   onBack,
   onSkip,
-  next,
+  onNext,
+  last = false,
   delayMs = 350,
   onMissing,
 }: GuideBubbleProps) {
@@ -247,27 +252,30 @@ export function GuideBubble({
           <p className="mt-1 text-[13px] leading-snug text-anthracite-100">{children}</p>
         </div>
         <div className="flex min-h-[44px] items-center gap-1">
-          {onBack !== undefined && (
+          {onSkip !== undefined && (
             <button
               type="button"
-              onClick={onBack}
-              aria-label="Revenir à la bulle précédente"
-              data-testid="guide-back"
-              className="-ml-3 flex h-11 w-8 items-center justify-center rounded-lg text-base text-violet-300/70 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+              onClick={onSkip}
+              data-testid="guide-skip"
+              className={cn('-ml-1.5 px-1.5 text-xs text-anthracite-300', BUTTON)}
             >
-              <ChevronLeft />
+              Fermer l'aide
             </button>
           )}
-          <span className="mr-auto text-xs tabular-nums text-violet-300">{count}</span>
-          {onSkip !== undefined && (
-            <BubbleButton quiet onClick={onSkip} testId="guide-skip">
-              Passer
-            </BubbleButton>
-          )}
-          {next !== undefined && (
-            <BubbleButton onClick={next.onClick} testId="guide-next">
-              {next.label}
-            </BubbleButton>
+          <span className="ml-auto" />
+          {onBack !== undefined && <Arrow onClick={onBack} />}
+          <span className="px-0.5 text-xs tabular-nums text-violet-300">{count}</span>
+          {last ? (
+            <button
+              type="button"
+              onClick={onNext}
+              data-testid="guide-next"
+              className={cn('-mr-1.5 px-2 text-sm font-semibold text-violet-200', BUTTON)}
+            >
+              Compris
+            </button>
+          ) : (
+            <Arrow forward onClick={onNext} />
           )}
         </div>
       </div>
@@ -275,28 +283,31 @@ export function GuideBubble({
   );
 }
 
-function BubbleButton({
+const BUTTON =
+  'flex min-h-[44px] items-center rounded-lg transition enabled:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400';
+
+/** Sans `onClick`, la flèche reste visible mais éteinte. */
+function Arrow({
   onClick,
-  children,
-  testId,
-  quiet = false,
+  forward = false,
 }: {
-  readonly onClick: () => void;
-  readonly children: ReactNode;
-  readonly testId: string;
-  readonly quiet?: boolean;
+  readonly onClick?: () => void;
+  readonly forward?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      data-testid={testId}
+      disabled={onClick === undefined}
+      aria-label={forward ? 'Bulle suivante' : 'Bulle précédente'}
+      data-testid={forward ? 'guide-next' : 'guide-back'}
       className={cn(
-        '-mr-1.5 flex min-h-[44px] items-center rounded-lg px-2 text-sm transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400',
-        quiet ? 'text-anthracite-200' : 'font-semibold text-violet-200',
+        'w-9 justify-center text-xl text-violet-200 disabled:text-anthracite-500',
+        BUTTON,
+        forward && '-mr-2.5',
       )}
     >
-      {children}
+      {forward ? <ChevronRight /> : <ChevronLeft />}
     </button>
   );
 }

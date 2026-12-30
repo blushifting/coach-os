@@ -54,7 +54,8 @@ export function GuideTour({ step, beginner = true, stops, delayMs }: GuideTourPr
       count={stops.length > 1 ? `${index + 1} / ${stops.length}` : undefined}
       onBack={index > 0 ? () => go(index - 1) : undefined}
       onSkip={last ? undefined : () => close(index)}
-      next={{ label: last ? 'Compris' : 'Suivant', onClick: advance }}
+      onNext={advance}
+      last={last}
       // Élément absent de l'écran : continuer dans le sens de la lecture.
       onMissing={() => (goingBack && index > 0 ? go(index - 1) : advance())}
       delayMs={closed ? 0 : delayMs}

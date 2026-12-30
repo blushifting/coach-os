@@ -229,6 +229,14 @@ const config: Config = {
         // masqueraient un fond animé posé sur leur conteneur, donc chacun porte
         // l'animation, et l'image finale est leur couleur de classe — sans quoi
         // la case se creuserait d'un cran avant de revenir.
+        // Le premier jour d'un exercice : le bandeau et la case qu'il concerne
+        // battent ensemble, deux fois. Durée totale : `MOTION.call`.
+        'call-blue': {
+          '0%, 100%': { boxShadow: '0 0 0 0 rgba(96,165,250,0)' },
+          '45%': {
+            boxShadow: '0 0 0 3px rgba(96,165,250,0.75), 0 0 18px 3px rgba(59,130,246,0.45)',
+          },
+        },
         'recalibrate-field': {
           '0%': { backgroundColor: 'rgba(249,115,22,0.45)' },
           '100%': { backgroundColor: '#1c1f24' },
@@ -260,6 +268,7 @@ const config: Config = {
         'subtab-in-right': 'subtab-in-right 180ms ease-out',
         'subtab-in-left': 'subtab-in-left 180ms ease-out',
         'recalibrate-field': 'recalibrate-field 600ms ease-out',
+        'call-blue': 'call-blue 620ms ease-in-out 120ms 2',
       },
       boxShadow: {
         // Conv #11c — halo rouge diffus pour les éléments primaires hover/focus.

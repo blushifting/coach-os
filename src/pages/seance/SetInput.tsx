@@ -8,7 +8,7 @@ import {
 import { cn } from '@/lib/cn';
 import { ChargeType } from '@/engine/models';
 import { triggerHaptic } from '@/lib/haptics';
-import { type SetEntry, DEFAULT_RPE } from '@/lib/session-runner';
+import type { SetEntry } from '@/lib/session-runner';
 
 interface SetInputProps {
   readonly index: number;
@@ -45,7 +45,18 @@ interface SetInputProps {
   readonly repsRecalibrated?: boolean;
   /** Fourchette à viser (« 8–13 »), en filigrane tant que la case des reps est vide. */
   readonly repsRange?: string;
+  /** La série à faire maintenant : « ? » dans la case des kilos tant qu'elle est vide. */
+  readonly current?: boolean;
+  /** Premier jour de l'exercice : on ne coche pas sans avoir touché au curseur. */
+  readonly firstDay?: boolean;
+  /** La case des kilos attend un choix : contour bleu. */
+  readonly askLoad?: boolean;
+  /** Les cases à remplir battent deux fois en bleu, avec le bandeau. */
+  readonly calling?: boolean;
 }
+
+/** Double battement bleu : « c'est ici que ça se passe ». */
+const CALL = 'motion-safe:animate-call-blue';
 
 /** Flash d'une case changée par l'app, porté par ses trois éléments (opaques). */
 const FIELD_FLASH = 'motion-safe:animate-recalibrate-field';
@@ -53,6 +64,7 @@ const FIELD_FLASH = 'motion-safe:animate-recalibrate-field';
 const RPE_MIN = 6;
 const RPE_MAX = 10;
 const RPE_STEP = 0.5;
+const DRAG_MIN_PX = 4;
 
 /** Bornes de saisie : au-delà, le chiffre de trop est ignoré (pas ramené au maximum). */
 const REPS_MAX = 99;
@@ -74,7 +86,7 @@ function selectOnFocus(e: FocusEvent<HTMLInputElement>): void {
 
 /**
  * Repères de l'échelle Réserve, positionnés en `%` dans le
- * MÊME repère que le thumb (0 % = RPE 6 = « 4+ » … 100 % = RPE 10 = « échec »)
+ * MÊME repère que le thumb (0 % = RPE 6 = « 4+ » … 100 % = RPE 10 = « 0 »)
  * pour que chaque cran tombe pile sous son libellé.
  */
 const RESERVE_TICKS = [
@@ -82,15 +94,15 @@ const RESERVE_TICKS = [
   { pct: 25, label: '3' },
   { pct: 50, label: '2' },
   { pct: 75, label: '1' },
-  { pct: 100, label: 'ÉCHEC' },
+  { pct: 100, label: '0' },
 ] as const;
 
 /**
- * L'UI affiche les « reps en réserve » (Réserve), plus un effort. Le
+ * L'UI affiche les reps encore possibles (la Réserve), pas un effort. Le
  * moteur garde le RPE en interne ; conversion : réserve = 10 − RPE.
  *  - RPE 6  → 4 en réserve → « 4+ » (plancher de l'échelle, on ne descend pas
  *    plus bas : tout ce qui est ≥ 4 en réserve = trop facile pour mesurer)
- *  - RPE 10 → 0 en réserve → « 0 » (« échec » n'est écrit que sous la barre)
+ *  - RPE 10 → 0 en réserve → « 0 »
  *  - demi-crans : 2,5 en réserve… (virgule décimale FR)
  */
 function reserveLabel(rpe: number): string {
@@ -125,15 +137,18 @@ export function SetInput({
   loadRecalibrated = false,
   repsRecalibrated = false,
   repsRange,
+  current = false,
+  firstDay = false,
+  askLoad = false,
+  calling = false,
 }: SetInputProps) {
   // PdcOnly traite l'exo comme un BW pur (badge figé, charge=0).
   const bodyweightOnly = isBodyweightOnly(chargeType) || pdcOnly;
   const effectiveLoad: number | null = bodyweightOnly ? 0 : entry.load_kg;
 
-  // Plus aucun « lock » : ni ordre des séries, ni curseur.
-  // Le ✓ ne se grise QUE si une valeur est vide (reps/charge), seul cas =
-  // 1re séance d'un exo (calibration, reps à saisir). La Réserve démarrant
-  // toujours à « 4+ », elle ne bloque jamais la validation.
+  // Le ✓ se grise si une valeur est vide (reps ou charge). Le premier jour d'un
+  // exercice, la Réserve sert au calcul : cocher sans l'avoir donnée fait battre le
+  // curseur au lieu de valider. Les autres jours, on peut l'ignorer.
   const canCheck =
     entry.reps !== null &&
     entry.reps > 0 &&
@@ -147,6 +162,9 @@ export function SetInput({
     entry.done || canCheck
       ? undefined
       : 'Renseigne reps et charge avant de valider';
+
+  const [missedReserve, setMissedReserve] = useState(0);
+  const needsReserve = firstDay && !entry.done && entry.rpe === null;
 
   const [justChecked, setJustChecked] = useState(false);
   // Le décochage avait le retour haptique mais aucun retour visuel :
@@ -203,27 +221,33 @@ export function SetInput({
           </span>
         </div>
 
-        <Stepper
-          testId={`reps-${index}`}
-          label={unilateral ? 'reps/côté' : 'reps'}
-          value={entry.reps}
-          placeholder={repsRange}
-          step={1}
-          min={0}
-          max={REPS_MAX}
-          disabled={disableInputs}
-          recalibrated={repsRecalibrated}
-          onChange={(v) => onChange({ reps: v })}
-        />
+        <div data-testid={`field-values-${index}`} className="flex min-w-0 flex-[2] gap-1.5">
+          <Stepper
+            testId={`reps-${index}`}
+            label={unilateral ? 'reps/côté' : 'reps'}
+            value={entry.reps}
+            placeholder={repsRange}
+            step={1}
+            min={0}
+            max={REPS_MAX}
+            disabled={disableInputs}
+            recalibrated={repsRecalibrated}
+            calling={calling && !askLoad}
+            onChange={(v) => onChange({ reps: v })}
+          />
 
-        <LoadField
-          index={index}
-          load={effectiveLoad}
-          bodyweightOnly={bodyweightOnly}
-          disabled={disableInputs}
-          recalibrated={loadRecalibrated}
-          onChange={(v) => onChange({ load_kg: v })}
-        />
+          <LoadField
+            index={index}
+            load={effectiveLoad}
+            bodyweightOnly={bodyweightOnly}
+            disabled={disableInputs}
+            recalibrated={loadRecalibrated}
+            placeholder={current ? '?' : undefined}
+            asking={askLoad}
+            calling={calling}
+            onChange={(v) => onChange({ load_kg: v })}
+          />
+        </div>
 
         <div className="flex shrink-0 flex-col gap-0.5">
           <span className="text-[11px] uppercase tracking-wide text-anthracite-300 opacity-0">
@@ -236,14 +260,9 @@ export function SetInput({
             title={checkTitle}
             disabled={disableCheck}
             onClick={() =>
-              // Validation : si la Réserve n'a jamais été posée (rpe null,
-              // ex. ancienne séance ou exo fraîchement remplacé), on fige le
-              // défaut « 4+ » pour que la série ne soit pas écartée du feedback.
-              onChange(
-                !entry.done && entry.rpe === null
-                  ? { done: true, rpe: DEFAULT_RPE }
-                  : { done: !entry.done },
-              )
+              needsReserve
+                ? setMissedReserve((n) => n + 1)
+                : onChange({ done: !entry.done })
             }
             className={cn(
               'flex h-11 w-11 items-center justify-center rounded-full text-lg transition-all duration-200 active:scale-95',
@@ -265,6 +284,9 @@ export function SetInput({
           du curseur (atteint le vif à RPE 10), grisé à droite. La valeur
           courante s'affiche à côté du label + la cible si fournie. */}
       <RpeSlider
+        // Remonté à chaque essai : le battement repart.
+        key={missedReserve}
+        calling={missedReserve > 0 && needsReserve}
         index={index}
         value={entry.rpe}
         disabled={disableInputs}
@@ -288,6 +310,7 @@ interface StepperProps {
   readonly max?: number;
   readonly disabled: boolean;
   readonly recalibrated: boolean;
+  readonly calling: boolean;
   readonly onChange: (v: number | null) => void;
 }
 
@@ -301,6 +324,7 @@ function Stepper({
   max,
   disabled,
   recalibrated,
+  calling,
   onChange,
 }: StepperProps) {
   const flash = recalibrated ? FIELD_FLASH : undefined;
@@ -327,7 +351,12 @@ function Stepper({
       <span className="whitespace-nowrap text-[11px] uppercase tracking-wide text-anthracite-300">
         {label}
       </span>
-      <div className="flex h-11 items-stretch overflow-hidden rounded border border-anthracite-700">
+      <div
+        className={cn(
+          'flex h-11 items-stretch overflow-hidden rounded border border-anthracite-700',
+          calling && CALL,
+        )}
+      >
         <button
           type="button"
           data-testid={`stepper-dec-${testId}`}
@@ -398,7 +427,10 @@ interface LoadFieldProps {
   readonly load: number | null;
   readonly bodyweightOnly: boolean;
   readonly disabled: boolean;
-  readonly recalibrated?: boolean;
+  readonly recalibrated: boolean;
+  readonly placeholder?: string;
+  readonly asking: boolean;
+  readonly calling: boolean;
   readonly onChange: (v: number | null) => void;
 }
 
@@ -407,8 +439,7 @@ function LoadField({
   load,
   bodyweightOnly,
   disabled,
-  recalibrated = false,
-  onChange,
+  ...kilos
 }: LoadFieldProps) {
   if (bodyweightOnly) {
     return (
@@ -431,37 +462,30 @@ function LoadField({
       <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
         kg
       </span>
-      <KgStepper
-        index={index}
-        value={load}
-        disabled={disabled}
-        recalibrated={recalibrated}
-        onChange={onChange}
-      />
+      <KgStepper index={index} value={load} disabled={disabled} {...kilos} />
     </div>
   );
 }
 
-interface KgStepperProps {
-  readonly index: number;
+type KgStepperProps = Omit<LoadFieldProps, 'load' | 'bodyweightOnly'> & {
   readonly value: number | null;
-  readonly disabled: boolean;
-  readonly recalibrated?: boolean;
-  readonly onChange: (v: number | null) => void;
-}
+};
 
 function KgStepper({
   index,
   value,
   disabled,
-  recalibrated = false,
+  recalibrated,
+  placeholder,
+  asking,
+  calling,
   onChange,
 }: KgStepperProps) {
   // +/- sur kg toujours en pas de 1 kg, indépendamment de l'inc_kg
   // de l'exo. Si l'user appuie sur "+", il s'attend à voir la charge augmenter
   // de 1 — pas de 1,25 ni de 2,5. Un "+" qui ne fait pas +1 est déroutant.
   // L'incrément spécifique à l'équipement reste utilisé par le moteur pour
-  // l'arrondi des prescriptions (cf. effectiveIncrement).
+  // les prescriptions (cf. `neighbourLoads`).
   const STEP = 1;
 
   function bump(delta: number) {
@@ -476,7 +500,14 @@ function KgStepper({
   const flash = recalibrated ? FIELD_FLASH : undefined;
 
   return (
-    <div className="flex h-11 items-stretch overflow-hidden rounded border border-anthracite-700">
+    <div
+      data-asking={asking || undefined}
+      className={cn(
+        'flex h-11 items-stretch overflow-hidden rounded border',
+        asking ? 'border-blue-400/75 bg-blue-900/35' : 'border-anthracite-700',
+        calling && CALL,
+      )}
+    >
       <button
         type="button"
         data-testid={`stepper-dec-load-${index}`}
@@ -497,6 +528,7 @@ function KgStepper({
         step={0.5}
         disabled={disabled}
         value={displayValue}
+        placeholder={placeholder}
         onFocus={selectOnFocus}
         onChange={(e) => {
           const raw = e.target.value;
@@ -509,7 +541,7 @@ function KgStepper({
           onChange(Number.isFinite(parsed) ? parsed : null);
         }}
         className={cn(
-          'min-w-0 flex-1 border-x border-anthracite-700 bg-anthracite-800 px-0 text-center text-sm font-semibold tabular-nums text-white shadow-[inset_0_1px_2px_0_rgba(0,0,0,0.35)] outline-none transition focus:border-sang-700/50 disabled:opacity-60',
+          'min-w-0 flex-1 border-x border-anthracite-700 bg-anthracite-800 px-0 text-center text-sm font-semibold tabular-nums text-white shadow-[inset_0_1px_2px_0_rgba(0,0,0,0.35)] outline-none transition placeholder:text-xs placeholder:font-normal placeholder:text-anthracite-300 focus:border-sang-700/50 disabled:opacity-60',
           flash,
         )}
       />
@@ -538,10 +570,11 @@ interface RpeSliderProps {
   readonly index: number;
   readonly value: number | null;
   readonly disabled: boolean;
+  readonly calling: boolean;
   readonly onChange: (v: number | null) => void;
 }
 
-function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
+function RpeSlider({ index, value, disabled, calling, onChange }: RpeSliderProps) {
   // Curseur sur-mesure, refondu : le POUCE (thumb) est
   // l'unique poignée de drag. La piste est totalement inerte au pointeur — un
   // tap ne pose plus aucune valeur, et le scroll vertical de la page passe
@@ -552,11 +585,14 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
   // L'`<input type=range>` natif reste caché (`pointer-events:none`) pour
   // l'a11y clavier (flèches) + le pilotage e2e (`fill`). Thumb et libellés
   // partagent le même repère % → alignement exact des crans.
-  const rpe = value ?? DEFAULT_RPE;
+  // Jamais touché (`null`) : « ? » et rond en pointillé, posé à gauche.
+  const rpe = value ?? RPE_MIN;
   const pct = ((rpe - RPE_MIN) / (RPE_MAX - RPE_MIN)) * 100;
 
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const draggingRef = useRef(false);
+  /** Où le doigt s'est posé ; `null` : pas de geste en cours. */
+  const startX = useRef<number | null>(null);
+  const moved = useRef(false);
 
   function valueFromClientX(clientX: number): number {
     const el = trackRef.current;
@@ -571,7 +607,10 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
 
   function onThumbPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (disabled) return;
-    draggingRef.current = true;
+    startX.current = e.clientX;
+    moved.current = false;
+    // Un simple toucher du rond répond « 4+ ».
+    if (value === null) onChange(RPE_MIN);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -579,15 +618,16 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
     }
   }
   function onThumbPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
-    if (disabled || !draggingRef.current) return;
-    // Un tap pur sur le pouce ne bouge rien : valueFromClientX à sa position
-    // courante renvoie ~la valeur actuelle.
+    if (disabled || startX.current === null) return;
+    // Un doigt posé tremble : ce n'est pas encore un glissement.
+    if (!moved.current && Math.abs(e.clientX - startX.current) < DRAG_MIN_PX) return;
+    moved.current = true;
     const v = valueFromClientX(e.clientX);
     if (v !== value) onChange(v);
   }
   function onThumbPointerEnd(e: ReactPointerEvent<HTMLDivElement>) {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
+    if (startX.current === null) return;
+    startX.current = null;
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -596,16 +636,16 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
   }
 
   return (
-    <div className="mt-3 px-1" data-testid={`field-reserve-${index}`}>
+    <div className={cn('mt-3 rounded-lg px-1', calling && CALL)} data-testid={`field-reserve-${index}`}>
       <div className="mb-1 flex items-baseline justify-between gap-2">
         <span className="text-[11px] uppercase tracking-wide text-anthracite-300">
-          reps en réserve
+          reps encore possibles
         </span>
         <span
           data-testid={`rpe-value-${index}`}
           className="font-display text-base leading-none tabular-nums tracking-wide text-white"
         >
-          {reserveLabel(rpe)}
+          {value === null ? '?' : reserveLabel(value)}
         </span>
       </div>
 
@@ -621,7 +661,9 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
         >
           {/* Dégradé plein : la couleur à une position donnée ne dépend pas du
               remplissage (constante le long de la piste). */}
-          <div className="absolute inset-0 rounded-full bg-gradient-to-r from-sang-900 to-sang-500" />
+          {value !== null && (
+            <div className="absolute inset-0 rounded-full bg-gradient-to-r from-sang-900 to-sang-500" />
+          )}
           {/* Partie « non atteinte » (réserve plus grande) à droite du thumb. */}
           <div
             aria-hidden="true"
@@ -639,7 +681,10 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
             onPointerUp={disabled ? undefined : onThumbPointerEnd}
             onPointerCancel={disabled ? undefined : onThumbPointerEnd}
             className={cn(
-              "absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-sang-600 bg-white shadow-[0_1px_4px_rgba(0,0,0,0.5)] before:absolute before:-inset-3 before:content-['']",
+              "absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 before:absolute before:-inset-3 before:content-['']",
+              value === null
+                ? 'border-dashed border-anthracite-200 bg-anthracite-900'
+                : 'border-sang-600 bg-white shadow-[0_1px_4px_rgba(0,0,0,0.5)]',
               disabled
                 ? 'cursor-not-allowed'
                 : 'cursor-grab touch-none transition-transform active:scale-110 active:cursor-grabbing',
@@ -663,8 +708,8 @@ function RpeSlider({ index, value, disabled, onChange }: RpeSliderProps) {
             }}
             style={{ pointerEvents: 'none' }}
             className="absolute inset-0 h-full w-full opacity-0"
-            aria-label="Reps en réserve : de 4+ (facile) à 0 (échec)"
-            aria-valuetext={reserveLabel(rpe)}
+            aria-label={'Reps encore possibles\u00a0: de 4+ (facile) à 0 (échec)'}
+            aria-valuetext={value === null ? 'pas encore répondu' : reserveLabel(value)}
           />
         </div>
 

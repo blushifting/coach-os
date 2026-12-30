@@ -5,21 +5,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSessionFeedback,
-  computeLiveE1rmFromEntries,
   countDoneSets,
   isExerciseCollapsed,
   countPlannedSets,
   initEntries,
-  lastCheckedSetTooEasy,
+  applyFirstDayToUpcomingSets,
   applyProgressionToUpcomingSets,
   appendSetToItem,
-  recalibrateUpcomingSets,
-  suggestNextLoadAfterTooEasy,
   updateSetEntry,
   type SessionEntries,
+  type SetEntry,
 } from '@/lib/session-runner';
 import type { SessionPlan, UserState } from '@/engine/models';
 import { Catalog } from '@/engine/catalog';
+import { buildPrescriptions } from '@/engine/progression';
 import { makeProfile, makeUserState, Level } from '@/engine/models';
 
 // =============================================================================
@@ -56,23 +55,10 @@ function makePlan(): SessionPlan {
 // =============================================================================
 
 describe('initEntries', () => {
-  it('mode normal : reps cibles pré-remplies, charge prescrite, réserve 4+ par défaut', () => {
+  it('consignes du plan, rien de coché, Réserve inconnue', () => {
     const entries = initEntries(makePlan());
-    expect(entries).toHaveLength(2);
-    expect(entries[0]).toHaveLength(2);
-    expect(entries[1]).toHaveLength(1);
-    // Bloc I : rpe présélectionné à 6 (« 4+ », DEFAULT_RPE) — plus de null.
-    expect(entries[0]![0]).toEqual({ reps: 5, load_kg: 80, rpe: 6, done: false });
-  });
-
-  it('mode calibration : reps vides pour les exos non calibrés', () => {
-    const entries = initEntries(makePlan(), {
-      calibrationExoIds: new Set(['bench_press']),
-    });
-    // bench_press en calibration → reps null (mais réserve 4+ comme partout)
-    expect(entries[0]![0]).toEqual({ reps: null, load_kg: 80, rpe: 6, done: false });
-    // shoulder_press en mode normal → reps pré-remplies
-    expect(entries[1]![0]).toEqual({ reps: 8, load_kg: 40, rpe: 6, done: false });
+    expect(entries.map((row) => row.length)).toEqual([2, 1]);
+    expect(entries[0]![0]).toEqual({ reps: 5, load_kg: 80, rpe: null, done: false });
   });
 });
 
@@ -80,7 +66,7 @@ describe('updateSetEntry', () => {
   it('mute uniquement la case ciblée, retourne une nouvelle matrice', () => {
     const e0 = initEntries(makePlan());
     const e1 = updateSetEntry(e0, 0, 1, { reps: 6, done: true });
-    expect(e1[0]![1]).toEqual({ reps: 6, load_kg: 80, rpe: 6, done: true, repsAuto: false });
+    expect(e1[0]![1]).toEqual({ reps: 6, load_kg: 80, rpe: null, done: true, repsAuto: false });
     expect(e1[0]![0]).toEqual(e0[0]![0]);
     expect(e1[1]).toEqual(e0[1]);
     expect(e1).not.toBe(e0);
@@ -182,18 +168,11 @@ describe('buildSessionFeedback', () => {
     expect(fb!.sets[0]!.exercise_id).toBe('shoulder_press');
   });
 
-  // Conv #16 — rpe null = série non comptée pour le feedback (au même titre
-  // que reps null), car l'effort est obligatoire pour calculer le plafond.
-  // Bloc I : le défaut est désormais 6 (« 4+ »), donc on vide explicitement le
-  // rpe pour vérifier que le skip-sur-null fonctionne toujours.
-  it('skip un set done si rpe === null', () => {
-    let e = initEntries(makePlan());
-    e = updateSetEntry(e, 0, 0, { done: true, rpe: null });
-    e = updateSetEntry(e, 1, 0, { done: true, rpe: 8 });
-    const fb = buildSessionFeedback(makePlan(), e);
-    expect(fb).not.toBeNull();
-    expect(fb!.sets).toHaveLength(1);
-    expect(fb!.sets[0]!.exercise_id).toBe('shoulder_press');
+  it('curseur jamais touché : enregistré « 4+ »', () => {
+    const e = updateSetEntry(initEntries(makePlan()), 0, 0, { done: true });
+    expect(buildSessionFeedback(makePlan(), e)!.sets).toMatchObject([
+      { exercise_id: 'bench_press', rpe_perceived: 6 },
+    ]);
   });
 
   it('accepte load_kg === 0 (poids du corps)', () => {
@@ -206,230 +185,88 @@ describe('buildSessionFeedback', () => {
   });
 });
 
-// =============================================================================
-// =============================================================================
-// Calibration intra-séance (Conv #16)
-// =============================================================================
-
 const catalog = new Catalog();
 
-function makeCalibPlan(): SessionPlan {
-  return {
-    seance_date: '2026-05-13',
-    week_in_cycle: 1,
-    cycle_index: 1,
-    rpe_target: 7,
-    label: 'Legs',
-    items: [
-      {
-        exercise_id: 'leg_press_45',
-        sets: [
-          { exercise_id: 'leg_press_45', reps: 8, load_kg: 50, rpe_target: 7, rest_s: 120 },
-          { exercise_id: 'leg_press_45', reps: 8, load_kg: 50, rpe_target: 7, rest_s: 120 },
-          { exercise_id: 'leg_press_45', reps: 8, load_kg: 50, rpe_target: 7, rest_s: 120 },
-        ],
-      },
-    ],
+// =============================================================================
+// Le premier jour d'un exercice, série après série
+// =============================================================================
+
+describe('applyFirstDayToUpcomingSets', () => {
+  const press = catalog.get('leg_press_45'); // machine, fourchette 8–13
+  const state = makeUserState(
+    makeProfile({
+      level: Level.INTERMEDIAIRE,
+      sessions_per_week: 3,
+      bodyweight_kg: 70,
+      available_equip: new Set(['leg_press']),
+    }),
+  );
+  const plan: SessionPlan = {
+    ...makePlan(),
+    items: [{ exercise_id: 'leg_press_45', sets: buildPrescriptions(state, press, 4) }],
   };
-}
+  const edit = (entries: SessionEntries, j: number, patch: Partial<SetEntry>) =>
+    applyFirstDayToUpcomingSets({
+      entries: updateSetEntry(entries, 0, j, patch),
+      itemIdx: 0,
+      state,
+      exercise: press,
+    });
+  const loads = (entries: SessionEntries) => entries[0]!.map((s) => s.load_kg);
+  const reps = (entries: SessionEntries) => entries[0]!.map((s) => s.reps);
+  const start = initEntries(plan);
 
-describe('computeLiveE1rmFromEntries', () => {
-  const exo = catalog.get('leg_press_45');
-
-  it('null si aucune série cochée', () => {
-    expect(computeLiveE1rmFromEntries(exo, 75, [])).toBeNull();
+  it('au départ, charge et reps vides', () => {
+    expect(loads(start)).toEqual([null, null, null, null]);
+    expect(reps(start)).toEqual([null, null, null, null]);
   });
 
-  it('null si la série cochée a rpe = null', () => {
-    const entries = [{ reps: 8, load_kg: 80, rpe: null, done: true }];
-    expect(computeLiveE1rmFromEntries(exo, 75, entries)).toBeNull();
+  it('charge trouvée : toutes les séries suivantes la prennent, sans reps', () => {
+    const e = edit(start, 0, { load_kg: 60, reps: 10, rpe: 9, done: true });
+    expect(loads(e)).toEqual([60, 60, 60, 60]);
+    expect(reps(e)).toEqual([10, null, null, null]);
   });
 
-  it('informativeOnly : null si la série est trop facile (4+)', () => {
-    // 15 reps RPE 5 (réserve 5+) → trop facile → exclu du plafond « appris ».
-    const entries = [{ reps: 15, load_kg: 50, rpe: 5, done: true }];
-    expect(
-      computeLiveE1rmFromEntries(exo, 75, entries, { informativeOnly: true }),
-    ).toBeNull();
+  it('« 4+ » : une suggestion pour la série suivante seulement', () => {
+    const e = edit(start, 0, { load_kg: 60, reps: 13, rpe: 6, done: true });
+    expect(e[0]![1]!.load_kg).toBeGreaterThan(60);
+    expect(e[0]![1]!.loadAuto).toBe(true);
+    expect(loads(e).slice(2)).toEqual([null, null]);
   });
 
-  it('Bloc R — par défaut, une série haute-rep/facile compte (Epley étendu)', () => {
-    // Même série : sans le filtre informatif, elle produit un e1RM (sert au
-    // recalibrage intra-séance, y compris depuis une série lourde en 4+).
-    const entries = [{ reps: 15, load_kg: 50, rpe: 5, done: true }];
-    expect(computeLiveE1rmFromEntries(exo, 75, entries)).not.toBeNull();
+  it('une valeur saisie à la main ne bouge pas ; décocher rejoue la règle', () => {
+    let e = updateSetEntry(start, 0, 2, { load_kg: 75, reps: 9 });
+    e = edit(e, 0, { load_kg: 60, reps: 10, rpe: 9, done: true });
+    expect(loads(e)).toEqual([60, 60, 75, 60]);
+    e = edit(e, 0, { done: false });
+    expect(loads(e)).toEqual([60, null, 75, null]);
+    expect(reps(e)).toEqual([10, null, 9, null]);
   });
 
-  it('moyenne pondérée de 2 séries fiables — pas un simple max', () => {
-    const entries = [
-      { reps: 12, load_kg: 80, rpe: 7, done: true }, // e1rm ≈ 120
-      { reps: 10, load_kg: 80, rpe: 7.5, done: true }, // e1rm ≈ 113.3
-      { reps: 8, load_kg: 50, rpe: 7, done: false }, // pas done → ignoré
-    ];
-    const r = computeLiveE1rmFromEntries(exo, 75, entries);
-    expect(r).not.toBeNull();
-    // Moyenne pondérée → entre les deux observés, pas le max.
-    expect(r!).toBeGreaterThan(113);
-    expect(r!).toBeLessThan(120);
+  it('« + série » suit la même règle', () => {
+    const e = edit(start, 0, { load_kg: 60, reps: 10, rpe: 9, done: true });
+    const found = appendSetToItem({ plan, entries: e, itemIdx: 0, state, exercise: press })!;
+    expect(found.entries[0]![4]).toMatchObject({ load_kg: 60, reps: null, rpe: null, done: false });
+    expect(found.plan.items[0]!.sets).toHaveLength(5);
+    const empty = appendSetToItem({ plan, entries: start, itemIdx: 0, state, exercise: press })!;
+    expect(empty.entries[0]![4]).toMatchObject({ load_kg: null, reps: null });
+  });
+
+  it('poids du corps : charge 0, reps jamais préremplies', () => {
+    const pushup = catalog.get('pushup');
+    const bw: SessionPlan = {
+      ...plan,
+      items: [{ exercise_id: 'pushup', sets: buildPrescriptions(state, pushup, 2) }],
+    };
+    const e = applyFirstDayToUpcomingSets({
+      entries: updateSetEntry(initEntries(bw), 0, 0, { reps: 15, rpe: 8, done: true }),
+      itemIdx: 0,
+      state,
+      exercise: pushup,
+    });
+    expect(e[0]![1]).toMatchObject({ load_kg: 0, reps: null });
   });
 });
-
-describe('lastCheckedSetTooEasy', () => {
-  it('null si la dernière cochée a un vrai effort (RPE > 4+)', () => {
-    const entries = [{ reps: 8, load_kg: 80, rpe: 8, done: true }];
-    expect(lastCheckedSetTooEasy(entries)).toBeNull();
-  });
-
-  it('retourne la série si la dernière cochée est en 4+ (RPE ≤ plancher)', () => {
-    const entries = [{ reps: 15, load_kg: 50, rpe: 5, done: true }];
-    expect(lastCheckedSetTooEasy(entries)).toEqual({
-      reps: 15,
-      load_kg: 50,
-      rpe: 5,
-    });
-  });
-
-  it('ignore les séries non cochées avant', () => {
-    const entries = [
-      { reps: 8, load_kg: 80, rpe: 8, done: false },
-      { reps: 15, load_kg: 50, rpe: 5, done: true },
-    ];
-    expect(lastCheckedSetTooEasy(entries)).not.toBeNull();
-  });
-});
-
-describe('suggestNextLoadAfterTooEasy', () => {
-  it('propose une charge plus haute quand la série a été trop facile', () => {
-    const exo = catalog.get('leg_press_45');
-    const r = suggestNextLoadAfterTooEasy({
-      exercise: exo,
-      bodyweightKg: 75,
-      reps: 15,
-      rpe: 5,
-      load_kg: 50,
-    });
-    expect(r).not.toBeNull();
-    expect(r!).toBeGreaterThan(50);
-  });
-});
-
-describe('recalibrateUpcomingSets (chantier E — dérivation directe du e1RM live)', () => {
-  it('série lourde en calibration → re-dérive les charges suivantes vers le HAUT', () => {
-    const plan = makeCalibPlan();
-    // Bootstrap prescrit 50 kg. L'user fait série 1 à 80 kg × 10 RPE 7 → e1RM
-    // live ≈ 115 → charge cible (8 reps RPE 7) nettement > 50.
-    const entries: SessionEntries = [
-      [
-        { reps: 10, load_kg: 80, rpe: 7, done: true },
-        { reps: null, load_kg: 50, rpe: null, done: false },
-        { reps: null, load_kg: 50, rpe: null, done: false },
-      ],
-    ];
-    const next = recalibrateUpcomingSets({
-      entries,
-      plan,
-      catalog,
-      bodyweightKg: 75,
-      itemIdx: 0,
-    });
-    expect(next[0]![1]!.load_kg).toBeGreaterThan(50);
-    expect(next[0]![2]!.load_kg).toBeGreaterThan(50);
-    // reps pré-remplies avec la cible programme (8) + charge posée par l'algo.
-    expect(next[0]![1]!.reps).toBe(8);
-    expect(next[0]![2]!.reps).toBe(8);
-    expect(next[0]![1]!.loadAuto).toBe(true);
-  });
-
-  it('série plus légère que le bootstrap → re-dérive vers le BAS (fix #6, plus de gel)', () => {
-    const plan = makeCalibPlan();
-    // Bootstrap prescrit 50 kg, trop optimiste. L'user peine à 30 kg × 8 RPE 8
-    // → e1RM live ≈ 40 → charge cible (8 reps RPE 7) < 50. L'ancien ratio
-    // pouvait rester ≈ 1 et ne rien bouger ; ici ça descend systématiquement.
-    const entries: SessionEntries = [
-      [
-        { reps: 8, load_kg: 30, rpe: 8, done: true },
-        { reps: null, load_kg: 50, rpe: null, done: false },
-      ],
-    ];
-    const next = recalibrateUpcomingSets({
-      entries,
-      plan,
-      catalog,
-      bodyweightKg: 75,
-      itemIdx: 0,
-    });
-    expect(next[0]![1]!.load_kg).toBeLessThan(50);
-    expect(next[0]![1]!.load_kg).toBeGreaterThan(0);
-    expect(next[0]![1]!.loadAuto).toBe(true);
-  });
-
-  it("ne touche pas aux séries où l'user a déjà modifié la charge", () => {
-    const plan = makeCalibPlan();
-    const entries: SessionEntries = [
-      [
-        { reps: 10, load_kg: 80, rpe: 7, done: true },
-        { reps: null, load_kg: 100, rpe: null, done: false }, // user déjà touché
-        { reps: null, load_kg: 50, rpe: null, done: false },
-      ],
-    ];
-    const next = recalibrateUpcomingSets({
-      entries,
-      plan,
-      catalog,
-      bodyweightKg: 75,
-      itemIdx: 0,
-    });
-    expect(next[0]![1]!.load_kg).toBe(100); // respecté
-    expect(next[0]![2]!.load_kg).toBeGreaterThan(50); // ajusté
-  });
-
-  it('série pile sur la cible (8 reps RPE 7 à 50 kg) → redonne la même charge', () => {
-    const plan = makeCalibPlan();
-    const entries: SessionEntries = [
-      [
-        // e1RM live d'une série pile à la cible → charge re-dérivée = prescription.
-        { reps: 8, load_kg: 50, rpe: 7, done: true },
-        { reps: null, load_kg: 50, rpe: null, done: false },
-      ],
-    ];
-    const next = recalibrateUpcomingSets({
-      entries,
-      plan,
-      catalog,
-      bodyweightKg: 75,
-      itemIdx: 0,
-    });
-    expect(next[0]![1]!.load_kg).toBe(50);
-    // Pré-remplissage des reps reste actif même si la charge est inchangée.
-    expect(next[0]![1]!.reps).toBe(8);
-  });
-
-  it('re-pilote une série déjà posée par l’algo (loadAuto) depuis le e1RM live', () => {
-    const plan = makeCalibPlan();
-    // Série 2 déjà posée par un précédent recalibrage : charge 60 ≠ prescription
-    // (50) mais `loadAuto: true`. Une nouvelle mesure fiable la RE-dérive (pas
-    // figée comme « touchée user »).
-    const entries: SessionEntries = [
-      [
-        { reps: 10, load_kg: 80, rpe: 7, done: true },
-        { reps: 8, load_kg: 60, rpe: null, done: false, loadAuto: true },
-      ],
-    ];
-    const next = recalibrateUpcomingSets({
-      entries,
-      plan,
-      catalog,
-      bodyweightKg: 75,
-      itemIdx: 0,
-    });
-    expect(next[0]![1]!.load_kg).toBeGreaterThan(60);
-    expect(next[0]![1]!.loadAuto).toBe(true);
-  });
-});
-
-// =============================================================================
-// Report de charge hors calibration (Bloc S, Conv #45)
-// =============================================================================
 
 // =============================================================================
 // La règle de progression, série après série
@@ -519,18 +356,25 @@ describe('applyProgressionToUpcomingSets', () => {
     expect(next[0]![1]).toMatchObject({ load_kg: 59, reps: 11, loadAuto: true, repsAuto: true });
   });
 
-  it('dans la fourchette, charge prescrite : rien ne bouge', () => {
+  it('à la charge prévue : jamais plus de reps que la série qu’on vient de faire', () => {
     const plan = planOf('pec_deck', 59, 13);
     const entries: SessionEntries = [
       [
-        { reps: 12, load_kg: 59, rpe: 9, done: true },
+        { reps: 11, load_kg: 59, rpe: 9, done: true },
         { reps: 13, load_kg: 59, rpe: 6, done: false },
+        { reps: 15, load_kg: 59, rpe: 6, done: false, repsAuto: false },
       ],
     ];
-    const next = applyProgressionToUpcomingSets({
-      entries, plan, itemIdx: 0, fromSetIdx: 0, state: stateWithPecDeck(), exercise: pecDeck,
-    });
-    expect(next).toBe(entries);
+    const after = (e: SessionEntries, fromSetIdx: number) =>
+      applyProgressionToUpcomingSets({
+        entries: e, plan, itemIdx: 0, fromSetIdx, state: stateWithPecDeck(), exercise: pecDeck,
+      });
+    let next = after(entries, 0);
+    // Des reps saisies à la main restent.
+    expect(next[0]!.map((s) => [s.load_kg, s.reps])).toEqual([[59, 11], [59, 11], [59, 15]]);
+    // Une meilleure série ensuite : on remonte, sans dépasser ce qui était prévu.
+    next = after([[entries[0]![0]!, { ...next[0]![1]!, reps: 14, done: true }, next[0]![1]!]], 1);
+    expect(next[0]![2]!.reps).toBe(13);
   });
 
   it('charge changée à la main : reportée sur les suivantes, avec les reps qui viennent d’être faites', () => {
@@ -608,7 +452,7 @@ describe('applyProgressionToUpcomingSets', () => {
         ],
       ];
       const r = appendSetToItem({
-        plan, entries, itemIdx: 0, measured: true, state: stateWithPecDeck(), exercise: pecDeck,
+        plan, entries, itemIdx: 0, state: stateWithPecDeck(), exercise: pecDeck,
       })!;
       expect(r.plan.items[0]!.sets).toHaveLength(3);
       expect(r.entries[0]).toHaveLength(3);
@@ -618,7 +462,7 @@ describe('applyProgressionToUpcomingSets', () => {
       expect(entries[0]).toHaveLength(2);
     });
 
-    it('dernière série faite, dans la fourchette : charge de cette série et reps prévues par le plan', () => {
+    it('dernière série faite, dans la fourchette : charge de cette série, et pas plus de reps qu’elle', () => {
       const plan = planOf('pec_deck', 59, 13, 2);
       const entries: SessionEntries = [
         [
@@ -627,9 +471,9 @@ describe('applyProgressionToUpcomingSets', () => {
         ],
       ];
       const r = appendSetToItem({
-        plan, entries, itemIdx: 0, measured: true, state: stateWithPecDeck(), exercise: pecDeck,
+        plan, entries, itemIdx: 0, state: stateWithPecDeck(), exercise: pecDeck,
       })!;
-      expect(r.entries[0]![2]).toMatchObject({ reps: 13, load_kg: 59, done: false });
+      expect(r.entries[0]![2]).toMatchObject({ reps: 11, load_kg: 59, done: false });
     });
 
     it('dernière série faite au haut de la fourchette : la série ajoutée ne monte pas', () => {
@@ -641,7 +485,7 @@ describe('applyProgressionToUpcomingSets', () => {
         ],
       ];
       const r = appendSetToItem({
-        plan, entries, itemIdx: 0, measured: true, state: stateWithPecDeck(), exercise: pecDeck,
+        plan, entries, itemIdx: 0, state: stateWithPecDeck(), exercise: pecDeck,
       })!;
       expect(r.entries[0]![2]).toMatchObject({ reps: 14, load_kg: 59, done: false });
     });
@@ -650,24 +494,15 @@ describe('applyProgressionToUpcomingSets', () => {
       const plan = planOf('pec_deck', 59, 14, 1);
       const entries: SessionEntries = [[{ reps: 12, load_kg: 66, rpe: 9, done: true }]];
       const r = appendSetToItem({
-        plan, entries, itemIdx: 0, measured: true, state: stateWithPecDeck(), exercise: pecDeck,
+        plan, entries, itemIdx: 0, state: stateWithPecDeck(), exercise: pecDeck,
       })!;
       expect(r.entries[0]![1]).toMatchObject({ reps: 12, load_kg: 66, done: false });
-    });
-
-    it('exercice en calibration : reprend les reps et la charge de la dernière série faite', () => {
-      const plan = planOf('pec_deck', 40, 12, 1);
-      const entries: SessionEntries = [[{ reps: 9, load_kg: 45, rpe: 9, done: true }]];
-      const r = appendSetToItem({
-        plan, entries, itemIdx: 0, measured: false, state: null, exercise: null,
-      })!;
-      expect(r.entries[0]![1]).toMatchObject({ reps: 9, load_kg: 45, done: false });
     });
 
     it('exercice inconnu : null', () => {
       const plan = planOf('pec_deck', 59, 13, 2);
       expect(
-        appendSetToItem({ plan, entries: [], itemIdx: 3, measured: true, state: null, exercise: null }),
+        appendSetToItem({ plan, entries: [], itemIdx: 3, state: stateWithPecDeck(), exercise: null }),
       ).toBeNull();
     });
   });

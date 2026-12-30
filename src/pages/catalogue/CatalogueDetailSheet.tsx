@@ -13,7 +13,6 @@ import { cn } from '@/lib/cn';
 import { formatDecimal } from '@/lib/format';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand } from '@/store/selectors';
-import { ManualE1rmSheet } from '@/pages/seance/ManualE1rmSheet';
 import { ChargeBadge } from './ChargeBadge';
 import { ExerciseVisual } from './ExerciseVisual';
 import { EquipmentOverrideSheet } from './EquipmentOverrideSheet';
@@ -42,10 +41,6 @@ export function CatalogueDetailSheet({
   e1rm = null,
   onClose,
 }: CatalogueDetailSheetProps) {
-  // Édition plafond hors séance : bouton qui ouvre `ManualE1rmSheet`
-  // par-dessus le détail. On lit bodyweight systématiquement (hooks ne peuvent
-  // pas être conditionnels) ; le `exercise === null` early-return est traité ensuite.
-  const [manualOpen, setManualOpen] = useState(false);
   const [overrideOpen, setOverrideOpen] = useState(false);
   // Suppression d'un exo custom. Le bouton n'apparaît que
   // si l'exo est dans `customExerciseIds` (= ajouté par l'user, pas
@@ -55,9 +50,6 @@ export function CatalogueDetailSheet({
   // Réinitialisation du plafond (efface mesure + historique e1RM).
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const bodyweightKg = useCoachOsStore(
-    (s) => s.userState?.profile.bodyweight_kg ?? 75,
-  );
   const hasOverride = useCoachOsStore(
     (s) => exercise !== null && s.userState?.equipment_overrides[exercise.id] !== undefined,
   );
@@ -141,29 +133,8 @@ export function CatalogueDetailSheet({
         {/* Fourchette de reps de l'exercice. */}
         <RepRangePicker exercise={exercise} />
 
-        {/* Édition manuelle hors séance. Disponible que l'exo soit
-            déjà calibré ou non (label adapte le verbe). */}
-        <Button
-          variant="secondary"
-          size="sm"
-          fullWidth
-          data-testid={`btn-edit-plafond-${exercise.id}`}
-          onClick={() => setManualOpen(true)}
-        >
-          {e1rm !== null && e1rm > 0
-            ? 'Modifier mon Plafond'
-            : 'Je connais mon Plafond'}
-        </Button>
-
-        <ManualE1rmSheet
-          open={manualOpen}
-          exercise={exercise}
-          bodyweightKg={bodyweightKg}
-          onClose={() => setManualOpen(false)}
-        />
-
         {/* Réinitialiser le plafond : efface la mesure + l'historique
-            e1RM → l'exo repart en calibration. Affiché seulement s'il est calibré. */}
+            e1RM. Affiché seulement s'il est mesuré. */}
         {e1rm !== null && e1rm > 0 && (
           <Button
             variant="ghost"
@@ -253,9 +224,9 @@ export function CatalogueDetailSheet({
           <>
             Kotsh efface le{' '}
             <Concept topic="plafond">Plafond</Concept> de{' '}
-            <strong>{displayName}</strong> et toutes ses mesures passées.
-            À ta prochaine séance, l'app re-mesurera ta charge de départ,
-            comme si tu n'avais jamais fait cet exercice.
+            <strong>{displayName}</strong> et toutes ses mesures passées. Il sera
+            mesuré de nouveau à ta prochaine séance. Tes séances et tes charges ne
+            changent pas.
           </>
         }
         confirmLabel="Réinitialiser"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -12,15 +12,17 @@ import type { Catalog } from '@/engine/catalog';
 import { ChargeType, type Exercise, type SessionPlan, type UserState } from '@/engine/models';
 import {
   BODYWEIGHT_REPS_CAP,
+  isNewExercise,
   progressesByReps,
   repRangeKeyOf,
   repRangeLabel,
+  repRangeOf,
 } from '@/engine/progression';
 import { useEngine } from '@/hooks/useEngine';
 import { useReducedMotion } from '@/hooks/useMotion';
 import { MOTION } from '@/lib/motion';
 import { useCoachOsStore } from '@/store';
-import { useGymBrand, useToday } from '@/store/selectors';
+import { useGymBrand } from '@/store/selectors';
 import { compareByCharge, displayExerciseName } from '@/lib/catalog-filter';
 import { muscleListInSentence } from '@/lib/progress';
 import { proposeToday, type DayProposal } from '@/lib/session-proposal';
@@ -30,28 +32,20 @@ import {
   countPlannedSets,
   formatRest,
   isExerciseCollapsed,
+  applyFirstDayToUpcomingSets,
   applyProgressionToUpcomingSets,
-  recalibrateUpcomingSets,
+  firstDayResult,
   type SessionEntries,
-  type SetEntry,
   updateSetEntry,
 } from '@/lib/session-runner';
-import { e1rmConfidenceFor } from '@/lib/calibration-status';
 import { ChargeBadge } from '@/pages/catalogue/ChargeBadge';
 import { AddExerciseSheet } from './AddExerciseSheet';
-import { CalibrationBanner } from './CalibrationBanner';
 import { ExerciseDetailSheet } from './ExerciseDetailSheet';
+import { FirstDayBanner } from './FirstDayBanner';
 import { SessionGuide } from './SessionGuide';
 import { SetInput } from './SetInput';
 import { useReorder } from './useReorder';
 
-/**
- * Une série est "comptable pour live e1rm" si elle peut être incluse dans le
- * calcul `computeLiveE1rmFromEntries` (= recalibrage intra-séance). Bloc R —
- * plus de filtre de fiabilité : toute série cochée valide (done + reps>0 +
- * load_kg + rpe) compte, y compris une série lourde faite en réserve (4+),
- * pour que le recalibrage propage la charge (fix du gel de calibration).
- */
 /** Ensemble vide partagé : évite de recréer un `Set` à chaque purge de flash. */
 const NO_KEYS: ReadonlySet<string> = new Set<string>();
 
@@ -59,8 +53,7 @@ const NO_KEYS: ReadonlySet<string> = new Set<string>();
  * Clés `${itemIdx}-${setIdx}-${champ}` des cases (reps ou charge) changées par
  * l'ALGO. Se calcule en comparant les entries avant / après son passage :
  * `before` contient déjà la saisie de l'utilisateur, donc tout écart restant est
- * l'œuvre du moteur. C'est ce qui permet de ne PAS flasher sa propre saisie. Une
- * case de reps vide qui se remplit (calibration) n'est pas un changement.
+ * l'œuvre du moteur. C'est ce qui permet de ne PAS flasher sa propre saisie.
  */
 function diffChangedFields(before: SessionEntries, after: SessionEntries): Set<string> {
   const out = new Set<string>();
@@ -72,7 +65,7 @@ function diffChangedFields(before: SessionEntries, after: SessionEntries): Set<s
       const b = rowBefore[j];
       if (!a || !b) continue;
       if (a.load_kg !== b.load_kg) out.add(`${i}-${j}-load`);
-      if (b.reps !== null && a.reps !== b.reps) out.add(`${i}-${j}-reps`);
+      if (a.reps !== b.reps) out.add(`${i}-${j}-reps`);
     }
   }
   return out;
@@ -91,15 +84,6 @@ function nextUnfinishedIdx(entries: SessionEntries, from: number): number {
     if (row.length > 0 && !row.every((s) => s.done)) return i;
   }
   return -1;
-}
-
-function isCountableForLiveE1rm(s: SetEntry | undefined): boolean {
-  if (!s) return false;
-  if (!s.done) return false;
-  if (s.reps === null || s.reps <= 0) return false;
-  if (s.load_kg === null) return false;
-  if (s.rpe === null) return false;
-  return true;
 }
 
 /** Exercice lestable ou assisté que l'utilisateur fait au poids du corps seul. */
@@ -136,7 +120,6 @@ export function SessionRunner({
   const navigate = useNavigate();
   const userState = useCoachOsStore((s) => s.userState);
   const brand = useGymBrand();
-  const snapshots = useCoachOsStore((s) => s.history.e1rmSnapshots);
   const sessionsDone = useCoachOsStore((s) => s.history.feedbacks.length);
   /** Fourchette à viser (« 8–13 ») ; aucune pour un exercice qui progresse par les reps. */
   const repsRangeOf = (ex: Exercise | null): string | undefined =>
@@ -164,7 +147,6 @@ export function SessionRunner({
   const total = countPlannedSets(entries);
   const incomplete = done < total;
   const reducedMotion = useReducedMotion();
-  const today = useToday();
   const empty = plan.items.length === 0;
 
   // Séance proposée pour ce jour et ce temps : sert à « Remettre les exercices
@@ -277,91 +259,48 @@ export function SessionRunner({
     }
   }
 
-  // Confidence dérivée pour chaque exo, calculée 1× par cycle de
-  // render à partir des snapshots datés. Le banner s'affiche au-dessus du
-  // bloc des séries pour les exos `not_calibrated` ou `stale`.
-  const confidenceByExo = useMemo(() => {
-    const e1rm = userState?.e1rm ?? {};
-    const out: Record<string, ReturnType<typeof e1rmConfidenceFor>> = {};
-    for (const item of plan.items) {
-      // Modèle unifié : confidence pilotée par les snapshots datés pour
-      // TOUS les exos (plus de cas spécial `e1RM_app`).
-      out[item.exercise_id] = e1rmConfidenceFor(item.exercise_id, e1rm, snapshots, today);
-    }
-    return out;
-  }, [plan.items, userState?.e1rm, snapshots, today]);
-  const bodyweight = userState?.profile.bodyweight_kg ?? 75;
+  // Exercices jamais faits : la charge est à trouver aujourd'hui. L'historique ne
+  // bouge pas pendant la séance.
+  const newExercises = useMemo<ReadonlySet<string>>(
+    () =>
+      new Set(
+        userState === null
+          ? []
+          : plan.items.map((it) => it.exercise_id).filter((id) => isNewExercise(userState, id)),
+      ),
+    [plan.items, userState],
+  );
 
-  // Wrap onEntriesChange : à chaque fois qu'une série devient "fiable pour
-  // calibration" (cf. `isCountableForLiveE1rm`), on déclenche le recalibrage
-  // **uniquement pour les exos en mode calibration** (`confidence !==
-  // 'measured'`, Conv #16). Les exos déjà mesurés suivent
-  // `applyProgressionToUpcomingSets`.
-  // Le trigger ne dépend plus de la seule transition `done`. Le
-  // workflow réel est : reps+kg → cocher (done=true) → RPE après coche. Si
-  // on déclenchait sur done false→true uniquement, on rateait la mesure car
-  // `liveE1rm` est null sans rpe. Désormais on déclenche dès qu'une série
-  // passe à "comptable pour e1rm" (done + reps + load + rpe ; cf.
-  // `isCountableForLiveE1rm`, plus de filtre n_equiv depuis Bloc R).
+  // Une série cochée change les suivantes : sa propre règle le premier jour d'un
+  // exercice (décocher la rejoue aussi), la progression normale ensuite.
   const handleEntriesChange = useCallback(
     (next: SessionEntries) => {
-      if (catalog === null) {
-        onEntriesChange(next);
-        return;
-      }
-      let triggeredIdx = -1;
-      let triggeredSetIdx = -1;
-      for (let i = 0; i < next.length && triggeredIdx < 0; i++) {
-        const newRow = next[i] ?? [];
-        const oldRow = entries[i] ?? [];
-        for (let j = 0; j < newRow.length; j++) {
-          const ne = newRow[j];
-          const oe = oldRow[j];
-          if (!ne || !oe) continue;
-          // Cas 1 : transition done=false→true avec reps valides — déclenche
-          // le pré-remplissage des reps sur les séries non-cochées (UX).
-          const newDone = ne.done && !oe.done && ne.reps !== null && ne.reps > 0;
-          // Cas 2 : la série vient de devenir fiable pour le live e1rm
-          // (typiquement : l'user a coché puis renseigné le rpe). Déclenche
-          // le recalibrage des charges. Sans ce 2e cas, le rpe
-          // saisi après la coche ne propageait jamais aux sets suivants.
-          const newReliable = isCountableForLiveE1rm(ne) && !isCountableForLiveE1rm(oe);
-          if (newDone || newReliable) {
-            triggeredIdx = i;
-            triggeredSetIdx = j;
-            break;
-          }
-        }
-      }
-      if (triggeredIdx >= 0) {
-        const exId = plan.items[triggeredIdx]?.exercise_id;
-        const isCalibrating =
-          exId !== undefined && (confidenceByExo[exId] ?? 'measured') !== 'measured';
-        // État AVANT les réécritures automatiques : sert de référence pour
-        // savoir ce que l'algo a touché (cf. `diffChangedFields`).
-        const beforeAuto = next;
-        if (isCalibrating) {
-          next = recalibrateUpcomingSets({
-            entries: next,
-            plan,
-            catalog,
-            bodyweightKg: bodyweight,
-            itemIdx: triggeredIdx,
-          });
-        } else if (userState !== null && exId !== undefined && catalog.has(exId)) {
-          // Exo déjà mesuré : cran inférieur après une série sous le bas,
-          // sinon la charge faite est reportée avec ses reps. Jamais de hausse.
+      let item = -1;
+      let set = -1;
+      next.forEach((row, i) =>
+        row.forEach((s, j) => {
+          if (item < 0 && s.done !== (entries[i]?.[j]?.done ?? s.done)) [item, set] = [i, j];
+        }),
+      );
+      const exercise = safeGet(catalog, plan.items[item]?.exercise_id ?? '');
+      if (exercise !== null && userState !== null) {
+        if (newExercises.has(exercise.id)) {
+          // Pas de flash orange : le bandeau et les cases battent en bleu.
+          next = applyFirstDayToUpcomingSets({ entries: next, itemIdx: item, state: userState, exercise });
+        } else if (next[item]![set]!.done) {
+          // État avant les réécritures : sert à savoir ce que l'app a touché.
+          const before = next;
           next = applyProgressionToUpcomingSets({
             entries: next,
             plan,
-            itemIdx: triggeredIdx,
-            fromSetIdx: triggeredSetIdx,
+            itemIdx: item,
+            fromSetIdx: set,
             state: userState,
-            exercise: catalog.get(exId),
+            exercise,
           });
+          const touched = diffChangedFields(before, next);
+          if (touched.size > 0) setRecalibratedKeys(touched);
         }
-        const touched = diffChangedFields(beforeAuto, next);
-        if (touched.size > 0) setRecalibratedKeys(touched);
       }
       // Compléter toutes les séries d'un exo force le repli, MÊME si
       // l'user l'avait déplié manuellement avant la fin (override `false`).
@@ -402,10 +341,9 @@ export function SessionRunner({
       catalog,
       entries,
       plan,
-      bodyweight,
       userState,
+      newExercises,
       onEntriesChange,
-      confidenceByExo,
       setCurrentSessionCollapsed,
     ],
   );
@@ -517,6 +455,13 @@ export function SessionRunner({
             // adapte alors le rendu de la charge (badge "Poids du corps"
             // figé) et la prescription elle-même arrive avec load_kg=0.
             const pdcOnly = isPdcOnly(userState, ex);
+            // Le premier jour, le bandeau se tient au-dessus de la série à faire.
+            const firstDay = newExercises.has(item.exercise_id);
+            const lastDone = entrySets.reduce((last, s, j) => (s.done ? j : last), -1);
+            const nextLoad =
+              firstDay && ex !== null && userState !== null
+                ? firstDayResult(entrySets, userState, ex)
+                : null;
             // Poids du corps arrivé au plafond de reps : on invite (sans obliger)
             // au lest ou à une variante plus dure.
             const atRepsCap =
@@ -712,7 +657,7 @@ export function SessionRunner({
                     )}
                     aria-hidden={collapsed}
                   >
-                    <div className="flex min-h-0 flex-col gap-1.5 overflow-hidden">
+                    <div className="-mx-1.5 flex min-h-0 flex-col gap-1.5 overflow-hidden px-1.5">
                       {/* Note de l'utilisateur, en lecture seule
                           (elle se modifie par le bouton « i »). */}
                       {note !== undefined && (
@@ -723,16 +668,6 @@ export function SessionRunner({
                           {note}
                         </p>
                       )}
-                      {ex !== null ? (
-                        <CalibrationBanner
-                          exercise={ex}
-                          bodyweightKg={bodyweight}
-                          confidence={confidenceByExo[item.exercise_id] ?? 'measured'}
-                          entries={entrySets}
-                          bodyweightOnly={ex.charge === ChargeType.BODYWEIGHT || pdcOnly}
-                        />
-                      ) : null}
-
                       {/* Clarifie les charges contre-intuitives
                           (assisté = poids retiré, lesté = poids ajouté) là où on
                           règle la charge. Rien pour les charges normales. */}
@@ -753,34 +688,53 @@ export function SessionRunner({
                       )}
 
                       <div className="flex flex-col gap-1.5">
-                        {entrySets.map((entry, j) => (
-                          <SetInput
-                            key={j}
-                            index={j}
-                            entry={entry}
-                            chargeType={chargeType}
-                            pdcOnly={pdcOnly}
-                            unilateral={ex?.uni ?? false}
-                            loadRecalibrated={recalibratedKeys.has(`${i}-${j}-load`)}
-                            repsRecalibrated={recalibratedKeys.has(`${i}-${j}-reps`)}
-                            repsRange={repsRange}
-                            onChange={(patch) =>
-                              handleEntriesChange(updateSetEntry(entries, i, j, patch))
-                            }
-                          />
-                        ))}
+                        {entrySets.map((entry, j) => {
+                          const current = j === lastDone + 1;
+                          const calling = firstDay && current && !collapsed;
+                          return (
+                            <Fragment key={j}>
+                              {firstDay && current && ex !== null && (
+                                <FirstDayBanner
+                                  exercise={ex}
+                                  range={repRangeOf(userState, ex)}
+                                  bodyweightOnly={userState !== null && progressesByReps(userState, ex)}
+                                  last={entrySets[lastDone] ?? null}
+                                  next={nextLoad}
+                                  calling={calling}
+                                />
+                              )}
+                              <SetInput
+                                index={j}
+                                entry={entry}
+                                chargeType={chargeType}
+                                pdcOnly={pdcOnly}
+                                unilateral={ex?.uni ?? false}
+                                loadRecalibrated={recalibratedKeys.has(`${i}-${j}-load`)}
+                                repsRecalibrated={recalibratedKeys.has(`${i}-${j}-reps`)}
+                                repsRange={repsRange}
+                                current={current}
+                                firstDay={firstDay}
+                                askLoad={
+                                  firstDay &&
+                                  current &&
+                                  (entry.load_kg === null ||
+                                    (nextLoad?.suggestion === true && entry.loadAuto === true))
+                                }
+                                calling={calling}
+                                onChange={(patch) =>
+                                  handleEntriesChange(updateSetEntry(entries, i, j, patch))
+                                }
+                              />
+                            </Fragment>
+                          );
+                        })}
                         {/* Une série de plus, pour cette séance.
                             Pas de retrait : non cochée, elle ne compte pas. */}
                         <button
                           type="button"
                           data-testid={`btn-add-set-${i}`}
                           disabled={finishing}
-                          onClick={() =>
-                            void engine.addSetToCurrentSessionItem(
-                              i,
-                              (confidenceByExo[item.exercise_id] ?? 'measured') === 'measured',
-                            )
-                          }
+                          onClick={() => void engine.addSetToCurrentSessionItem(i)}
                           className="flex h-11 items-center justify-center rounded-lg border border-dashed border-anthracite-600 text-sm text-anthracite-300 transition hover:border-anthracite-400 hover:text-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           + série
@@ -800,11 +754,23 @@ export function SessionRunner({
           collapsed={plan.items.map((item, i) =>
             isExerciseCollapsed(collapsedOverrides[item.exercise_id], entries[i] ?? []),
           )}
-          bodyweight={plan.items.map((item) => {
+          exercises={plan.items.map((item, i) => {
             const ex = safeGet(catalog, item.exercise_id);
-            return ex !== null && (ex.charge === ChargeType.BODYWEIGHT || isPdcOnly(userState, ex));
+            return {
+              bodyweight: ex !== null && userState !== null && progressesByReps(userState, ex),
+              isNew: newExercises.has(item.exercise_id),
+              range: repsRangeOf(ex) === undefined || ex === null ? null : repRangeOf(userState, ex),
+              assisted: ex?.charge === ChargeType.BODYWEIGHT_ASSISTED,
+              suggestion:
+                ex !== null &&
+                userState !== null &&
+                firstDayResult(entries[i] ?? [], userState, ex)?.suggestion === true,
+            };
           })}
-          repsRanges={plan.items.map((item) => repsRangeOf(safeGet(catalog, item.exercise_id)))}
+          onOpenChange={(i, open) => {
+            const id = plan.items[i]?.exercise_id;
+            if (id !== undefined) setCurrentSessionCollapsed({ ...collapsedOverrides, [id]: !open });
+          }}
           sessionsDone={sessionsDone}
         />
       </div>

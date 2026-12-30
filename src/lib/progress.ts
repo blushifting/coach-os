@@ -344,7 +344,7 @@ export interface ExerciseE1rmSeries {
  * définitive, la même que le bilan de séance.
  *
  * Mises à jour provisoires (séance trop facile) : pas d'instantané, donc pas de
- * point. Une saisie manuelle de Plafond en crée un.
+ * point. Un Plafond saisi à la main avant la 3.2 en a créé un.
  *
  * Ne renvoie que les exos avec ≥ 2 points. Tri par date de la dernière mesure
  * décroissante (B-1/B-2 du dump 2.2.0) ; aucune troncature, l'UI pagine.

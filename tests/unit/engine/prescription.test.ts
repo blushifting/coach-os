@@ -4,8 +4,7 @@
  *   - Epley pur, Epley étendu (RIR > 0).
  *   - Inversion (target_load round-trip).
  *   - Domaine de validité des mesures (n_équiv ≤ 15).
- *   - Arrondi (incrément, plancher, bascule 5kg ≥ 150 kg).
- *   - effective_increment (la prescription elle-même : progression.test.ts).
+ * La prescription elle-même : progression.test.ts.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -13,18 +12,11 @@ import { describe, expect, it } from 'vitest';
 import {
   EPLEY_K,
   e1rmObserved,
-  effectiveIncrement,
   nEquiv,
-  roundToIncrement,
   targetLoad,
 } from '@/engine/prescription';
-import { Catalog } from '@/engine/catalog';
-import { makeEquipmentOverride, makeUserState } from '@/engine/models';
-
-import { profile } from './_helpers';
 
 void EPLEY_K;
-const catalog = new Catalog();
 
 // =============================================================================
 // 1. Epley pur (RPE 10 = échec)
@@ -84,32 +76,6 @@ describe('targetLoad — inverse de e1rmObserved', () => {
 // =============================================================================
 
 // =============================================================================
-// 5. Arrondi
-// =============================================================================
-
-describe('roundToIncrement', () => {
-  it.each([
-    [82.7, 2.5, 82.5],
-    [83.8, 2.5, 85.0],
-    [60.4, 1.25, 60.0],
-    [60.7, 1.25, 61.25],
-    [12.0, 5.0, 10.0],
-    [13.0, 5.0, 15.0],
-  ])('round(%f, %f) = %f', (load, inc, expected) => {
-    expect(roundToIncrement(load, inc)).toBeCloseTo(expected, 5);
-  });
-
-  it('au-dessus de 150 kg, on bascule sur 5 kg même si l’incrément est plus petit', () => {
-    expect(roundToIncrement(152.3, 2.5)).toBe(150);
-    expect(roundToIncrement(157.0, 2.5)).toBe(155);
-  });
-
-  it('plancher à 0', () => {
-    expect(roundToIncrement(-5, 2.5)).toBe(0);
-  });
-});
-
-// =============================================================================
 // 7. Plage RPE valide
 // =============================================================================
 
@@ -121,48 +87,3 @@ describe('e1rmObserved — plage RPE', () => {
     expect(() => e1rmObserved(100, 5, 0)).toThrow();
   });
 });
-
-// =============================================================================
-// 8. Reps visées — table unique (dump 2.4, D3)
-// =============================================================================
-
-// =============================================================================
-// 11. effectiveIncrement — override équipement par exo
-// =============================================================================
-
-describe('effectiveIncrement', () => {
-  it('pas d’override → catalogue', () => {
-    const state = makeUserState(profile());
-    const bench = catalog.get('bench_bb');
-    expect(effectiveIncrement(state, bench)).toBe(bench.inc_kg);
-  });
-
-  it('override avec inc_kg → utilisé', () => {
-    const state = makeUserState(profile());
-    state.equipment_overrides['bench_bb'] = makeEquipmentOverride({ inc_kg: 5 });
-    expect(effectiveIncrement(state, catalog.get('bench_bb'))).toBe(5);
-  });
-
-  it('override avec inc_kg=null → fallback catalogue', () => {
-    const state = makeUserState(profile());
-    state.equipment_overrides['bench_bb'] = makeEquipmentOverride({
-      inc_kg: null,
-      max_load_kg: 200,
-    });
-    const bench = catalog.get('bench_bb');
-    expect(effectiveIncrement(state, bench)).toBe(bench.inc_kg);
-  });
-});
-
-// =============================================================================
-// 12. buildPrescriptions — rétrocompat + extension muscle_goals
-// =============================================================================
-
-// =============================================================================
-// 13. Point 5 — muscle travaillé mais NON couvert → Maintien (pas l'objectif global)
-// =============================================================================
-
-// =============================================================================
-// 14. Point 4 — garde-fou : plancher jamais prescrit au-dessus du Plafond mesuré
-// =============================================================================
-

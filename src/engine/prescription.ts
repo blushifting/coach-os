@@ -1,5 +1,5 @@
 /**
- * Moteur de prescription : e1RM, charge cible, RPE→%1RM, arrondi.
+ * Moteur de prescription : e1RM, charge cible, RPE→%1RM.
  *
  * Référence :
  *   - recherche/03_modele_mathematique.md, §3, §4, §8 (formules e1RM legacy)
@@ -7,7 +7,7 @@
  *
  * La charge et les reps prescrites viennent de la règle de
  * progression (`progression.ts`) ; ce module ne garde que les calculs (Plafond,
- * charge cible, arrondi, poids du corps).
+ * charge cible, poids du corps).
  */
 
 import type { Exercise, UserState } from './models';
@@ -85,51 +85,8 @@ export function targetLoad(
 }
 
 // =============================================================================
-// 3. Arrondi pratique
+// 3. Poids du corps
 // =============================================================================
-
-/**
- * Arrondit au plus proche multiple de `incrementKg`. Plancher à 0.
- * Pour les charges très lourdes (≥150 kg sur barre olympique), bascule sur
- * un incrément de 5 kg si l'incrément demandé est plus petit.
- *
- * Arrondi « moitié au pair » (et non `Math.round`) : c'est l'arrondi avec
- * lequel toutes les charges ont été prescrites jusqu'ici ; en changer
- * décalerait d'un cran certaines prescriptions.
- */
-export function roundToIncrement(loadKg: number, incrementKg: number): number {
-  if (incrementKg <= 0) {
-    return Math.max(0.0, loadKg);
-  }
-  let effIncrement = incrementKg;
-  if (loadKg >= 150 && incrementKg < 5) {
-    effIncrement = 5.0;
-  }
-  return Math.max(0.0, roundHalfEven(loadKg / effIncrement) * effIncrement);
-}
-
-/** Arrondi à l'entier le plus proche, une moitié exacte allant au pair. */
-export function roundHalfEven(x: number): number {
-  const floor = Math.floor(x);
-  const diff = x - floor;
-  if (diff < 0.5) return floor;
-  if (diff > 0.5) return floor + 1;
-  // Pile 0.5 → on arrondit vers le pair le plus proche
-  return floor % 2 === 0 ? floor : floor + 1;
-}
-
-/**
- * Incrément effectif pour cet exo, en tenant compte de l'override user.
- * Si l'utilisateur a posé un EquipmentOverride avec inc_kg défini, on l'utilise.
- * Sinon, fallback sur exercise.inc_kg du catalogue.
- */
-export function effectiveIncrement(state: UserState, exercise: Exercise): number {
-  const override = state.equipment_overrides[exercise.id];
-  if (override !== undefined && override.inc_kg !== null) {
-    return override.inc_kg;
-  }
-  return exercise.inc_kg;
-}
 
 /**
  * L'exo doit-il être prescrit en mode "poids du corps seulement" (charge

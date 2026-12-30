@@ -64,8 +64,8 @@ describe('e2e — persistance complète (critère de fin Conv #3)', () => {
       sets: plan.items.flatMap((it) =>
         it.sets.map((s) => ({
           exercise_id: it.exercise_id,
-          reps_done: s.reps,
-          load_kg: s.load_kg,
+          reps_done: s.reps ?? 10,
+          load_kg: s.load_kg ?? 40,
           rpe_perceived: s.rpe_target,
         })),
       ),

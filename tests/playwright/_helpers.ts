@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Onboarding minimal, mode Kotsh : poids par défaut, préset full-body, aucun
@@ -26,12 +26,21 @@ export async function startSession(page: Page): Promise<void> {
   await expect(page.getByTestId('session-runner')).toBeVisible();
 }
 
+/**
+ * Fait une série d'un exercice ouvert. Le premier jour, la personne choisit sa charge
+ * et touche au curseur : sans l'un ou l'autre, la coche ne valide pas.
+ */
+export async function doSet(card: Locator, set = 0, { load = '20', reps = '8', rpe = '8' } = {}) {
+  await card.getByTestId(`input-load-${set}`).fill(load);
+  await card.getByTestId(`input-reps-${set}`).fill(reps);
+  await card.getByTestId(`rpe-slider-${set}`).fill(rpe);
+  await card.getByTestId(`toggle-done-${set}`).click();
+}
+
 /** Coche la première série du premier exercice, puis termine la séance. */
 export async function doOneSetAndFinish(page: Page): Promise<void> {
   await page.getByTestId('btn-name-0').click();
-  await page.getByTestId('input-reps-0').first().fill('8');
-  await page.getByTestId('rpe-slider-0').first().fill('8');
-  await page.getByTestId('toggle-done-0').first().click();
+  await doSet(page.getByTestId('exo-card-0'));
   await page.getByTestId('btn-finish-session').click();
   await page.getByTestId('dialog-confirm').click();
   await expect(page.getByTestId('session-summary')).toBeVisible();

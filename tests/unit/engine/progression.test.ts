@@ -17,8 +17,7 @@ import {
   convertReps,
   knownLoads,
   lastSessionSets,
-  nextLoadDown,
-  nextLoadUp,
+  neighbourLoads,
   nextSetTarget,
   progressesByReps,
   rangeAttemptIn,
@@ -71,7 +70,7 @@ function at(exercise_id: string, load_kg: number, reps: number[]): SetFeedback[]
 
 /** Cibles de la prochaine séance, en clair : « 16/14/12 × 73 ». */
 function targets(st: UserState, exercise: Exercise, nSets: number): string {
-  const t = sessionTargets({ state: st, exercise, e1rmTotal: 90, nSets });
+  const t = sessionTargets({ state: st, exercise, nSets });
   const loads = [...new Set(t.map((x) => x.load_kg))];
   return `${t.map((x) => x.reps).join('/')} × ${loads.join(' et ')}`;
 }
@@ -148,30 +147,59 @@ describe('historique : dernière séance et charges connues', () => {
 });
 
 describe('crans', () => {
-  it('cran suivant = charge connue juste au-dessus (la pile réelle)', () => {
-    expect(nextLoadUp([52, 59, 66], 59, 1)).toBe(66);
-    expect(nextLoadDown([52, 59, 66], 59, 1)).toBe(52);
+  const st = stateWith([]);
+  const near = (exercise: Exercise, known: number[], load: number, state = st) => {
+    const { down, up } = neighbourLoads(state, exercise, known, load);
+    return [down, up];
+  };
+  const bench = catalog.get('bench_bb');
+  const curl = catalog.get('bb_curl');
+  const cable = catalog.get('cable_lateral_raise');
+  const dumbbell = catalog.get('bench_db');
+
+  it('charge connue juste au-dessus et au-dessous (la pile réelle)', () => {
+    expect(near(pecDeck, [52, 59, 66], 59)).toEqual([52, 66]);
   });
 
-  it('au-delà de la plus lourde : cran habituel de la machine', () => {
-    expect(nextLoadUp([52, 59, 66], 66, 1)).toBe(73);
+  it('au-delà de la plus lourde : écart appris sur l’appareil', () => {
+    expect(near(pecDeck, [52, 59, 66], 66)[1]).toBe(73);
   });
 
   it('une charge isolée ne fait pas inventer un cran intermédiaire (pas de 64 sur la pile)', () => {
-    expect(nextLoadUp([45, 52, 54, 59], 59, 1)).toBe(66);
+    expect(near(pecDeck, [45, 52, 54, 59], 59)[1]).toBe(66);
   });
 
-  it('les charges lointaines (calibration ratée) ne comptent pas', () => {
-    expect(nextLoadUp([20, 50, 52], 52, 1)).toBe(54);
+  it('une charge à plus d’un pas et demi n’est pas une voisine, et n’apprend rien', () => {
+    expect(near(pecDeck, [40, 60], 40)).toEqual([35, 45]);
+    expect(near(pecDeck, [20, 50, 52], 52)[1]).toBe(54);
   });
 
-  it('une seule charge connue : incrément du catalogue', () => {
-    expect(nextLoadUp([40], 40, 2.5)).toBe(42.5);
-    expect(nextLoadDown([40], 40, 2.5)).toBe(37.5);
+  it('rien de connu : machine et assistance 5, poulie et barre 2,5, haltères 2 ou 2,5', () => {
+    expect(near(pecDeck, [], 40)).toEqual([35, 45]);
+    expect(near(dips, [], 20)).toEqual([15, 25]);
+    expect(near(cable, [], 10)).toEqual([7.5, 12.5]);
+    expect(near(bench, [], 60)).toEqual([57.5, 62.5]);
+    expect(near(dumbbell, [], 12)).toEqual([10, 14]);
+    expect(near(dumbbell, [], 10)).toEqual([8, 12]); // multiple des deux : 2
+    expect(near(dumbbell, [], 12.5)).toEqual([10, 15]);
   });
 
-  it('jamais sous zéro', () => {
-    expect(nextLoadDown([2], 2, 5)).toBe(0);
+  it('le cran et le minimum réglés dans la fiche passent avant', () => {
+    const own = stateWith([]);
+    own.equipment_overrides['pec_deck'] = makeEquipmentOverride({ inc_kg: 7, min_load_kg: 12 });
+    expect(near(pecDeck, [], 40, own)).toEqual([33, 47]);
+    expect(near(pecDeck, [], 14, own)[0]).toBe(12);
+  });
+
+  it('minimum du matériel : barre 20 (10 en isolation), machine 5, poulie 2,5, haltères 2', () => {
+    expect(near(bench, [], 20)[0]).toBe(20);
+    expect(near(curl, [], 10)[0]).toBe(10);
+    expect(near(pecDeck, [], 5)[0]).toBe(5);
+    expect(near(cable, [], 2.5)[0]).toBe(2.5);
+    expect(near(dumbbell, [], 2)[0]).toBe(2);
+    expect(near(dips, [], 5)[0]).toBe(0); // sans assistance
+    // Parti sous le minimum : jamais plus lourd en descendant.
+    expect(near(bench, [], 15)[0]).toBe(15);
   });
 });
 
@@ -331,24 +359,25 @@ describe('cibles de la séance suivante, série par série', () => {
     expect(targets(st, pulldown, 2)).toBe('11/10 × 54');
   });
 
-  it('jamais fait : charge estimée depuis le Plafond, au milieu de la fourchette', () => {
-    const t = sessionTargets({
-      state: stateWith([]), exercise: pecDeck, e1rmTotal: 100, nSets: 2,
-    });
-    expect(t.map((x) => x.reps)).toEqual([13, 13]);
-    expect(t[0]!.load_kg).toBeGreaterThan(0);
-    expect(t[0]!.load_kg).toBeLessThan(100);
+  it('jamais fait : ni charge ni reps, même avec un Plafond', () => {
+    const st = stateWith([]);
+    st.e1rm['pec_deck'] = 100;
+    expect(sessionTargets({ state: st, exercise: pecDeck, nSets: 2 })).toEqual([
+      { load_kg: null, reps: null },
+      { load_kg: null, reps: null },
+    ]);
   });
 
   it('ne dépend ni du Plafond ni de la Réserve quand l’exercice a été fait', () => {
     const base = { exercise: pecDeck, nSets: 3 };
     const st = stateWith(PEC_HISTORY);
-    const a = sessionTargets({ ...base, state: st, e1rmTotal: 50 });
-    expect(sessionTargets({ ...base, state: st, e1rmTotal: 150 })).toEqual(a);
+    const a = sessionTargets({ ...base, state: st });
+    st.e1rm['pec_deck'] = 150;
+    expect(sessionTargets({ ...base, state: st })).toEqual(a);
     const easy = stateWith(
       PEC_HISTORY.map((s) => ({ ...s, sets: s.sets.map((x) => ({ ...x, rpe_perceived: 6 })) })),
     );
-    expect(sessionTargets({ ...base, state: easy, e1rmTotal: 50 })).toEqual(a);
+    expect(sessionTargets({ ...base, state: easy })).toEqual(a);
   });
 });
 
@@ -368,15 +397,17 @@ describe('poids du corps : seules les reps progressent, jamais de lest imposé',
     expect(targets(st, pushup, 2)).toBe(`${BODYWEIGHT_REPS_CAP}/21 × 0`);
   });
 
-  it('jamais fait : bas de la fourchette', () => {
-    expect(targets(stateWith([]), pushup, 2)).toBe('10/10 × 0');
+  it('jamais fait : charge 0, reps à noter soi-même', () => {
+    expect(sessionTargets({ state: stateWith([]), exercise: pushup, nSets: 1 })).toEqual([
+      { load_kg: 0, reps: null },
+    ]);
   });
 
   it('avec du lest choisi : règle des charges', () => {
     const st = stateWith([session('2026-10-01', [set('hanging_leg_raise', 15, 5)])]);
     st.equipment_overrides['hanging_leg_raise'] = makeEquipmentOverride({ pdc_only: false });
     const t = sessionTargets({
-      state: st, exercise: legRaise, e1rmTotal: 120, nSets: 1,
+      state: st, exercise: legRaise, nSets: 1,
     });
     expect(t[0]!.load_kg).toBeGreaterThan(5);
   });
@@ -389,7 +420,7 @@ describe('assisté : le cran plus dur est une assistance plus faible', () => {
       session('2026-10-01', at('dips_assisted', 25, [12, 10])),
     ]);
     const t = sessionTargets({
-      state: st, exercise: dips, e1rmTotal: 70, nSets: 2,
+      state: st, exercise: dips, nSets: 2,
     });
     expect(t[0]!.load_kg).toBeLessThan(25);
   });
@@ -443,7 +474,7 @@ describe('buildPrescriptions', () => {
       rpe_target: INTERNAL_RPE,
       load_kg: 66,
     };
-    expect(buildPrescriptions(stateWith(PEC_HISTORY), pecDeck, 90, 2)).toEqual([
+    expect(buildPrescriptions(stateWith(PEC_HISTORY), pecDeck, 2)).toEqual([
       { ...common, reps: 14 },
       { ...common, reps: 13 },
     ]);

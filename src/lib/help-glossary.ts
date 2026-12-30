@@ -28,7 +28,7 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
   reserve: {
     title: 'Réserve',
     body:
-      "Le nombre de reps que tu aurais encore pu faire avant l'échec. " +
+      "Les « reps encore possibles » : combien tu aurais pu en faire de plus avant l'échec. " +
       "2 en réserve : tu aurais pu en faire 2 de plus. " +
       "L'échelle : 4+ = facile, 3 = confortable, 2 = dur, 1 = très dur, " +
       "0 = échec, plus aucune rep possible. " +

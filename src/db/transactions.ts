@@ -156,9 +156,8 @@ export interface CommitSessionFeedbackArgs {
   sessionId: number | null;
   /**
    * Exos dont la MAJ e1RM de cette séance est DÉFINITIVE (≥ 1 série
-   * informative, RPE > 4+). Seuls ceux-là reçoivent un snapshot daté (→ passent
-   * en confidence 'measured'). Une séance tout-4+ ne snapshote pas : un exo jamais
-   * mesuré reste en calibration, un exo mesuré garde son Plafond. Absent →
+   * informative, RPE > 4+). Seuls ceux-là reçoivent un snapshot daté : une séance
+   * tout-4+ ne mesure rien, un exo mesuré garde son Plafond. Absent →
    * comportement legacy (snapshot de tous les exos touchés).
    */
   definitiveExoIds?: ReadonlySet<string>;
@@ -205,40 +204,9 @@ export async function txCommitSessionFeedback(args: CommitSessionFeedbackArgs): 
 }
 
 // =============================================================================
-// Saisie manuelle d'un plafond e1RM (Conv #12b — option "Je connais mon plafond").
-// Pose `state.e1rm[exo]` + insère un snapshot daté pour que la calibration
-// passe en `'measured'` sans avoir besoin de feedback de séance.
-// =============================================================================
-
-export interface CommitManualE1rmArgs {
-  state: UserState;
-  exerciseId: string;
-  e1rmTotal: number;
-  date: string;
-  cycleIndex: number;
-  weekInCycle: number;
-}
-
-export async function txCommitManualE1rm(args: CommitManualE1rmArgs): Promise<void> {
-  const { state, exerciseId, e1rmTotal, date, cycleIndex, weekInCycle } = args;
-  const db = getDb();
-  await db.transaction('rw', [db.userState, db.e1rmSnapshots], async () => {
-    await putUserStateInTx(state);
-    await db.e1rmSnapshots.add({
-      date,
-      exercise_id: exerciseId,
-      e1rm: e1rmTotal,
-      cycle_index: cycleIndex,
-      week_in_cycle: weekInCycle,
-    });
-  });
-}
-
-// =============================================================================
 // Reset d'un plafond e1RM (fiche catalogue). Le caller a déjà fait
 // `delete state.e1rm[exerciseId]` : on persiste l'état nettoyé + on efface tous
-// les snapshots de l'exo → il repart en calibration (bootstrap reseed), comme
-// jamais fait.
+// les snapshots de l'exo.
 // =============================================================================
 
 export interface ResetE1rmArgs {

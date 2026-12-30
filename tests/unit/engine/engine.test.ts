@@ -28,8 +28,9 @@ function faithfulFeedbackFromPlan(plan: SessionPlan): SessionFeedback {
     for (const sp of item.sets) {
       fbSets.push({
         exercise_id: sp.exercise_id,
-        reps_done: sp.reps,
-        load_kg: sp.load_kg,
+        // Exercice jamais fait : la personne choisit.
+        reps_done: sp.reps ?? 10,
+        load_kg: sp.load_kg ?? 40,
         rpe_perceived: sp.rpe_target,
       });
     }

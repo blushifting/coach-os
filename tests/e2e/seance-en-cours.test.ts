@@ -28,6 +28,7 @@ import { importPayload, parseExportPayload } from '@/io/import';
 import { addDaysToKey } from '@/engine/dates';
 import { dateKey } from '@/lib/dashboard';
 import {
+  applyFirstDayToUpcomingSets,
   applyProgressionToUpcomingSets,
   buildSessionFeedback,
   initEntries,
@@ -115,7 +116,7 @@ describe('séance en cours — reprise après une fermeture', () => {
   it('série ajoutée, exercice ajouté, remplacé ou retiré : tout revient', async () => {
     await openSession();
     await edit(1, 0, { reps: 12, load_kg: 45, done: true });
-    await addSetToCurrentSessionItem(1, true);
+    await addSetToCurrentSessionItem(1);
     await addExerciseToCurrentSession('bb_curl');
     await removeExerciseFromCurrentSession(0);
     const before = onScreen();
@@ -246,6 +247,59 @@ describe('séance en cours — retrouvée un autre jour', () => {
     const id = await openSession();
     await pretendStartedOn(id, daysAgo(1));
     expect(await findUnfinishedSession(today())).toBeNull();
+  });
+});
+
+describe('séance en cours — exercice jamais fait', () => {
+  it('sa charge vide survit à une fermeture, à l’export, et au « + série »', async () => {
+    await openSession();
+    expect(store().currentSessionPlan!.items[0]!.sets[0]).toMatchObject({ load_kg: null, reps: null });
+    await addSetToCurrentSessionItem(0);
+    const before = onScreen();
+    await relaunch();
+    expect(onScreen()).toEqual(before);
+    expect(store().currentSessionEntries![0]![3]).toMatchObject({ load_kg: null, reps: null, rpe: null });
+
+    const raw = JSON.parse(JSON.stringify(await buildExportPayload()));
+    await importPayload(parseExportPayload(raw));
+    const row = (await getDb().sessions.toArray())[0]!;
+    expect(row.plan.items[0]!.sets[0]!.load_kg).toBeNull();
+    expect(row.in_progress!.exercises[0]!.sets).toHaveLength(4);
+  });
+
+  it('une séance ouverte en 3.1.0 (charge devinée, « 4+ » d’avance) se reprend et s’enregistre', async () => {
+    const id = await openSession();
+    const row = (await getDb().sessions.get(id))!;
+    const old = { reps: null, load_kg: 32, rpe: 6, done: false };
+    await getDb().sessions.put({
+      ...row,
+      plan: {
+        ...row.plan,
+        items: row.plan.items.map((it) => ({
+          ...it,
+          sets: it.sets.map((s) => ({ ...s, reps: 11, load_kg: 32 })),
+        })),
+      },
+      in_progress: {
+        exercises: row.plan.items.map((it) => ({
+          exercise_id: it.exercise_id,
+          sets: it.sets.map(() => old),
+        })),
+        collapsed: {},
+      },
+    });
+    await relaunch();
+    expect(store().currentSessionEntries![1]![0]).toEqual(old);
+    await edit(1, 0, { reps: 12, rpe: 9, done: true });
+    const entries = applyFirstDayToUpcomingSets({
+      entries: store().currentSessionEntries!,
+      itemIdx: 1,
+      state: store().userState!,
+      exercise: store().catalog!.get('pec_deck'),
+    });
+    expect(entries[1]!.map((s) => [s.load_kg, s.reps])).toEqual([[32, 12], [32, null], [32, null]]);
+    await recordFeedbackAndCommit(buildSessionFeedback(store().currentSessionPlan!, entries)!);
+    expect(store().history.feedbacks[0]!.feedback.sets).toHaveLength(1);
   });
 });
 

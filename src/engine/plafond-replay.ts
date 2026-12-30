@@ -11,7 +11,7 @@
  * Choix du rejeu :
  *  - même règle que l'enregistrement d'une séance (`recordFeedback`) : première
  *    mesure sans lissage, séance trop facile qui ne fait que monter ;
- *  - un Plafond saisi à la main (« Je connais mon plafond ») reste un point
+ *  - un Plafond saisi à la main (possible avant la 3.2) reste un point
  *    d'ancrage à sa date ;
  *  - les anciennes remises à zéro (changement d'objectif, avant la 2.3.1) ne
  *    sont pas rejouées : elles effaçaient un historique qui existe (invariant

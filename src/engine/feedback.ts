@@ -12,8 +12,7 @@
  *   - ≥ 1 série « informative » (RPE > 6) → mise à jour DÉFINITIVE (snapshot).
  *   - toutes les séries « trop faciles » (RPE = 6 / 4+) → rien ne change pour un exo
  *     déjà mesuré (le Plafond reste le dernier point de sa courbe) ; pour un exo
- *     jamais mesuré, mise à jour PROVISOIRE (ratchet vers le haut, pas de snapshot :
- *     il reste en calibration).
+ *     jamais mesuré, mise à jour PROVISOIRE (ratchet vers le haut, pas de snapshot).
  */
 
 import type { Exercise, SessionFeedback, SetFeedback, UserState } from './models';
@@ -103,9 +102,9 @@ export function aggregateE1rmWeighted(
 export interface UpdateE1rmOptions {
   /**
    * Si `true`, on remplace l'ancien plafond par la nouvelle agrégation sans
-   * appliquer le filtre EMA. À utiliser quand l'ancien plafond stocké n'est
-   * qu'un bootstrap heuristique (1re séance d'un exo) : mélanger via EMA une
-   * valeur agrégée fiable avec une estimation grossière pourrirait la mesure.
+   * appliquer le filtre EMA. À utiliser quand l'exercice
+   * n'a jamais été mesuré (1re séance) : une valeur provisoire ne doit pas se
+   * mélanger à la première vraie mesure.
    * C'est aussi ce qui distingue un exo jamais mesuré quand tout est en 4+.
    *
    * Défaut : `false` (comportement EMA standard, séances ≥ 2 d'un exo).
@@ -116,7 +115,7 @@ export interface UpdateE1rmOptions {
 /**
  * Résultat d'une mise à jour d'e1RM pour un exo.
  *  - `definitive === true` : au moins une série « informative » (RPE > 4+) →
- *    mesure fiable, un snapshot daté sera créé (confidence → 'measured', l'exo
+ *    mesure fiable, un snapshot daté sera créé (l'exo
  *    compte au bilan).
  *  - `definitive === false` : toutes les séries à 4+. Exo jamais mesuré :
  *    `state.e1rm` est remonté (ratchet) SANS snapshot, pour ne pas redémarrer au

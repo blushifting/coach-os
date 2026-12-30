@@ -1,18 +1,16 @@
 import { hasFinishedOnboarding } from '@/lib/session-proposal';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useEngine } from '@/hooks/useEngine';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useCoachOsStore } from '@/store';
-import { useToday } from '@/store/selectors';
 import { type SessionPlan } from '@/engine/models';
 import {
   buildSessionFeedback,
-  DEFAULT_RPE,
+  entriesForItem,
   initEntries,
   type SessionEntries,
 } from '@/lib/session-runner';
-import { e1rmConfidenceFor } from '@/lib/calibration-status';
 import { ChevronLeft } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { useRecall } from '@/lib/first-steps';
@@ -48,8 +46,6 @@ export default function SeancePage() {
     (next: SessionEntries) => void engine.updateSessionEntries(next),
     [engine],
   );
-  const snapshots = useCoachOsStore((s) => s.history.e1rmSnapshots);
-  const today = useToday();
 
   const [finishing, setFinishing] = useState(false);
   const recall = useRecall();
@@ -60,43 +56,6 @@ export default function SeancePage() {
   // Source de vérité : store. Si le store n'a pas encore d'entries (1er render
   // après démarrage de séance), on init et on persiste immédiatement.
   const entries: SessionEntries = storedEntries ?? [];
-
-  // Exos en mode calibration pour cette séance : ceux qui n'ont
-  // pas encore de snapshot e1RM "récent" en BDD (`not_calibrated` ou `stale`).
-  // Stable par session : capturé en ref au 1er mount d'une séance donnée pour
-  // que le statut ne bascule pas pendant la séance (le snapshot ne se crée
-  // qu'à la fin via `recordFeedback`).
-  const calibrationSetRef = useRef<{
-    sessionId: number | null;
-    set: ReadonlySet<string>;
-  } | null>(null);
-  const computeCalibrationSet = useCallback(
-    (plan: SessionPlan): ReadonlySet<string> => {
-      const e1rm = userState?.e1rm ?? {};
-      const out = new Set<string>();
-      for (const item of plan.items) {
-        // Modèle unifié : confidence pilotée par les snapshots datés
-        // pour TOUS les exos (plus de cas spécial `e1RM_app`).
-        if (
-          e1rmConfidenceFor(item.exercise_id, e1rm, snapshots, today) !== 'measured'
-        ) {
-          out.add(item.exercise_id);
-        }
-      }
-      return out;
-    },
-    [snapshots, userState?.e1rm, today],
-  );
-  const calibrationExoIds = useMemo<ReadonlySet<string>>(() => {
-    if (currentSessionPlan === null) return new Set();
-    const cached = calibrationSetRef.current;
-    if (cached !== null && cached.sessionId === currentSessionId) {
-      return cached.set;
-    }
-    const next = computeCalibrationSet(currentSessionPlan);
-    calibrationSetRef.current = { sessionId: currentSessionId, set: next };
-    return next;
-  }, [currentSessionPlan, currentSessionId, computeCalibrationSet]);
 
   // (Re)initialise les entrées quand le plan en cours change.
   // Cas particuliers :
@@ -129,9 +88,7 @@ export default function SeancePage() {
           (row, i) => row.length === currentSessionPlan.items[i]!.sets.length,
         );
       if (!compatible) {
-        setStoredEntries(
-          initEntries(currentSessionPlan, { calibrationExoIds }),
-        );
+        setStoredEntries(initEntries(currentSessionPlan));
       }
       return;
     }
@@ -148,9 +105,7 @@ export default function SeancePage() {
           (row, i) => row.length === currentSessionPlan.items[i]!.sets.length,
         );
       if (!compatible) {
-        setStoredEntries(
-          initEntries(currentSessionPlan, { calibrationExoIds }),
-        );
+        setStoredEntries(initEntries(currentSessionPlan));
       }
       return;
     }
@@ -177,13 +132,9 @@ export default function SeancePage() {
     // exos situés après celui retiré (bug #8). On ne garde la fusion que pour le
     // remplacement d'exo (même nb d'items, un slot change d'`exercise_id`).
     // Contenu entièrement remplacé (`setCurrentSessionItems` remet les saisies à
-    // null) : on les reconstruit, calibration comprise pour les nouveaux exos.
+    // null) : on les reconstruit.
     if (prev.items.length !== currentSessionPlan.items.length) {
-      if (storedEntries === null) {
-        const calibration = computeCalibrationSet(currentSessionPlan);
-        calibrationSetRef.current = { sessionId: currentSessionId, set: calibration };
-        setStoredEntries(initEntries(currentSessionPlan, { calibrationExoIds: calibration }));
-      }
+      if (storedEntries === null) setStoredEntries(initEntries(currentSessionPlan));
       return;
     }
 
@@ -194,16 +145,7 @@ export default function SeancePage() {
       const expectedLen = item.sets.length;
       const exoChanged = prevItem?.exercise_id !== item.exercise_id;
       if (exoChanged || currentRow === undefined || currentRow.length !== expectedLen) {
-        const isCalibration = calibrationExoIds.has(item.exercise_id);
-        return item.sets.map((s) => ({
-          reps: isCalibration ? null : s.reps,
-          load_kg: s.load_kg,
-          // Réserve toujours à « 4+ » par défaut, même sur
-          // un exo fraîchement remplacé (cohérent avec `initEntries`). Plus de
-          // position initiale neutre `null` qui aurait verrouillé la validation.
-          rpe: DEFAULT_RPE,
-          done: false,
-        }));
+        return entriesForItem(item);
       }
       return currentRow;
     });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { runOnboardingMinimal, startSession } from './_helpers';
+import { doSet, runOnboardingMinimal, startSession } from './_helpers';
 
 /**
  * E2E runner séance — Conv #14b-1 (onglet "Séance" supprimé).
@@ -39,16 +39,10 @@ test('seance : depuis programme → runner → terminer → bilan → retour', a
   await page.getByTestId('btn-name-0').click();
   await expect(firstSet).toBeVisible();
 
-  // Conv #16 : pour un fresh user post-onboarding, tous les exos sont en
-  // mode calibration → les reps sont vides à l'init (la réserve, elle, démarre
-  // à « 4+ » depuis le Bloc I). On renseigne les reps avant de cocher.
-  await page.getByTestId('input-reps-0').first().fill('8');
-  // Bloc I — le RPE garde un <input type=range> caché (a11y + e2e) sous le
-  // curseur sur-mesure ; Playwright `fill` place la valeur directement.
-  await page.getByTestId('rpe-slider-0').first().fill('7');
-
-  // Valider la 1re série du 1er exo
-  await page.getByTestId('toggle-done-0').first().click();
+  // Exercice jamais fait : charge et reps vides, à remplir avant de cocher.
+  await expect(page.getByTestId('input-load-0').first()).toHaveValue('');
+  await expect(page.getByTestId('input-reps-0').first()).toHaveValue('');
+  await doSet(page.getByTestId('exo-card-0'));
   await expect(page.getByTestId('set-row-0').first()).toHaveAttribute('data-done', 'true');
 
   // Terminer la séance → dialog de confirmation (Conv #15 vague 2)
@@ -101,14 +95,14 @@ test('seance : /seance ne reste pas /seance (redirect compat)', async ({ page })
   await expect(page).not.toHaveURL(/\/seance$/);
 });
 
-test('seance : à l’échec le curseur affiche 0, et une case touchée se remplace', async ({ page }) => {
+test('seance : tout à droite, le curseur affiche 0, et une case touchée se remplace', async ({ page }) => {
   await runOnboardingMinimal(page);
   await startSession(page);
   await page.getByTestId('btn-name-0').click();
 
   await page.getByTestId('rpe-slider-0').first().fill('10');
   await expect(page.getByTestId('rpe-value-0').first()).toHaveText('0');
-  await expect(page.getByTestId('set-row-0').first()).toContainText('ÉCHEC');
+  await expect(page.getByTestId('set-row-0').first()).not.toContainText(/échec/i);
 
   // Le chiffre tapé remplace l'ancien ; un chiffre de trop est ignoré.
   const reps = page.getByTestId('input-reps-0').first();
@@ -121,6 +115,58 @@ test('seance : à l’échec le curseur affiche 0, et une case touchée se rempl
   await expect(reps).toHaveValue('12');
 });
 
+test('seance : exercice jamais fait, la personne cherche sa charge et Kotsh calcule la suivante', async ({
+  page,
+}) => {
+  await runOnboardingMinimal(page);
+  await startSession(page);
+  await page.getByTestId('btn-name-0').click();
+  const card = page.getByTestId('exo-card-0');
+  const banner = card.getByTestId('first-day-banner');
+  const load = (i: number) => card.getByTestId(`input-load-${i}`);
+  const row = (i: number) => card.getByTestId(`set-row-${i}`);
+  const asking = card.locator('[data-asking]');
+
+  await expect(banner).toContainText('Trouve ta charge');
+  await expect(asking).toHaveCount(1);
+  await expect(card.getByTestId('rpe-value-0')).toHaveText('?');
+  // Le bandeau est juste au-dessus de la série en cours.
+  const above = async (i: number) =>
+    (await banner.boundingBox())!.y < (await row(i).boundingBox())!.y &&
+    (i === 0 || (await banner.boundingBox())!.y > (await row(i - 1).boundingBox())!.y);
+  expect(await above(0)).toBe(true);
+
+  // Curseur jamais touché : la coche ne valide pas, elle fait battre le curseur.
+  await load(0).fill('20');
+  await expect(asking).toHaveCount(0);
+  await card.getByTestId('input-reps-0').fill('13');
+  await card.getByTestId('toggle-done-0').click();
+  await expect(row(0)).toHaveAttribute('data-done', 'false');
+  await expect(card.getByTestId('field-reserve-0')).toHaveClass(/animate-call-blue/);
+
+  // Un simple toucher du rond : « 4+ », donc une suggestion pour la suivante seulement.
+  await card.getByTestId('rpe-slider-0').locator('xpath=preceding-sibling::div[1]').click();
+  await expect(card.getByTestId('rpe-value-0')).toHaveText('4+');
+  await card.getByTestId('toggle-done-0').click();
+  await expect(banner).toContainText('Tu peux mettre plus lourd');
+  await expect(asking).toHaveCount(1);
+  expect(Number(await load(1).inputValue())).toBeGreaterThan(20);
+  await expect(card.getByTestId('input-reps-1')).toHaveValue('');
+  await expect(load(2)).toHaveValue('');
+  expect(await above(1)).toBe(true);
+
+  // Dans la fourchette : charge trouvée, les suivantes la prennent, sans reps.
+  await doSet(card, 1, { load: '30', reps: '9', rpe: '9' });
+  await expect(banner).toContainText('Garde cette charge');
+  await expect(load(2)).toHaveValue('30');
+  await expect(card.getByTestId('input-reps-2')).toHaveValue('');
+
+  // Trop dur : au moins un cran de moins.
+  await doSet(card, 2, { load: '60', reps: '2', rpe: '10' });
+  await expect(banner).toContainText('Série suivante');
+  expect(Number(await load(3).inputValue())).toBeLessThan(60);
+});
+
 test('seance : un exercice qui vient de se replier ne se rouvre pas au toucher suivant', async ({
   page,
 }) => {
@@ -130,8 +176,7 @@ test('seance : un exercice qui vient de se replier ne se rouvre pas au toucher s
   const name = page.getByTestId('btn-name-0');
   await name.click();
   const n = await card.locator('[data-testid^="set-row-"]').count();
-  await card.getByTestId('input-reps-0').fill('8');
-  for (let i = 0; i < n; i++) await card.getByTestId(`toggle-done-${i}`).click();
+  for (let i = 0; i < n; i++) await doSet(card, i);
   await name.click();
   await expect(name).toHaveAttribute('aria-expanded', 'false');
   // Passé le délai, il se rouvre normalement.
@@ -165,9 +210,7 @@ test('seance : un exercice glisse par sa poignée, avec ses séries cochées', a
   // Une série cochée sur le premier, puis tout est replié.
   const body = page.locator(`[data-exercise-id="${first}"]`).getByTestId('set-row-0');
   await page.getByTestId('btn-name-0').click();
-  await page.getByTestId('input-reps-0').first().fill('8');
-  await page.getByTestId('rpe-slider-0').first().fill('8');
-  await page.getByTestId('toggle-done-0').first().click();
+  await doSet(page.getByTestId('exo-card-0'));
   await page.getByTestId('btn-name-0').click();
   await expect(body).toBeHidden();
 

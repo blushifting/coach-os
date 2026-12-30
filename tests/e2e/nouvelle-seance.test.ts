@@ -73,8 +73,8 @@ describe('e2e — Nouvelle séance (mode Kotsh)', () => {
     const removed = plan.items[0]!.exercise_id;
     await removeExerciseFromCurrentSession(0);
     const left = useCoachOsStore.getState().currentSessionPlan!;
-    const entries = initEntries(left, { calibrationExoIds: new Set() }).map((row) =>
-      row.map((s) => ({ ...s, reps: 8, done: true })),
+    const entries = initEntries(left).map((row) =>
+      row.map((s) => ({ ...s, reps: 8, load_kg: 20, done: true })),
     );
     await recordFeedbackAndCommit(buildSessionFeedback(left, entries)!);
     const { feedback } = useCoachOsStore.getState().history.feedbacks[0]!;
@@ -105,7 +105,7 @@ describe('e2e — Nouvelle séance (mode Kotsh)', () => {
     const first = await openTodaySession(today());
     await setCurrentSessionItems([{ exerciseId: first.plan.items[0]!.exercise_id, nSets: 4 }]);
     const plan = useCoachOsStore.getState().currentSessionPlan!;
-    await updateSessionEntries(initEntries(plan, { calibrationExoIds: new Set() }));
+    await updateSessionEntries(initEntries(plan));
     forgetOpenSession();
     await refreshHistory();
     const again = await openTodaySession(today());

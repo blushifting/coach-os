@@ -357,8 +357,10 @@ export function makeProfile(input: ProfileInput): Profile {
 
 export interface SetPrescription {
   exercise_id: string;
-  reps: number;
-  load_kg: number;
+  /** `null` : exercice jamais fait, rien à annoncer. */
+  reps: number | null;
+  /** `null` : exercice jamais fait, à la personne de choisir. */
+  load_kg: number | null;
   rpe_target: number;
   rest_s: number;
 }

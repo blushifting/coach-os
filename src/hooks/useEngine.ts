@@ -32,11 +32,13 @@ import {
   appendSetToItem,
   buildSessionFeedback,
   countDoneSets,
+  entriesForItem,
   entriesFromDraft,
+  initEntries,
   toSessionDraft,
   type SessionEntries,
 } from '@/lib/session-runner';
-import { latestPlafonds } from '@/lib/calibration-status';
+import { latestPlafonds } from '@/lib/latest-plafonds';
 import { moveItem } from '@/lib/reorder';
 import { dateKey } from '@/lib/dashboard';
 import {
@@ -62,7 +64,6 @@ import { loadUserState } from '@/db/repositories/userState.repo';
 import {
   txCancelSession,
   txSkipSession,
-  txCommitManualE1rm,
   txResetE1rm,
   txCommitSessionFeedback,
   txReplacePlafonds,
@@ -73,7 +74,6 @@ import {
   txSaveUserStateOnly,
   txUpdateSessionPlan,
 } from '@/db/transactions';
-import { effectiveLoadForE1rm } from '@/engine/prescription';
 import { buildPrescriptions } from '@/engine/progression';
 import { replayPlafonds } from '@/engine/plafond-replay';
 import { clearLocalBackupFlags, requestBackup } from '@/lib/backup';
@@ -589,8 +589,7 @@ export async function skipCurrentSession(): Promise<void> {
 
 /**
  * Ajoute un exo à la séance en cours. `nSets` par défaut = 3 séries, valeurs
- * pré-remplies par `buildPrescriptions` à partir du plafond connu (ou bootstrap
- * heuristique si pas encore mesuré).
+ * pré-remplies par `buildPrescriptions` (vides pour un exercice jamais fait).
  *
  * Effets : étend `currentSessionPlan.items` ET `currentSessionEntries` de la
  * même longueur (sinon les indices se désynchronisent dans le runner).
@@ -612,23 +611,13 @@ export async function addExerciseToCurrentSession(
   }
   const next = requireUserState();
   const exercise = catalog.get(exerciseId);
-  // bootstrap transitoire (pas de persistance), juste pour
-  // poser une prescription cohérente sur le nouvel exo.
-  const e1rmTotal = engine.bootstrapE1rmIfMissing(next, exercise);
   const safeSets = Math.max(1, Math.min(10, nSets));
   const newItem = {
     exercise_id: exerciseId,
-    sets: buildPrescriptions(next, exercise, e1rmTotal, safeSets),
+    sets: buildPrescriptions(next, exercise, safeSets),
   };
   const newPlan: SessionPlan = { ...plan, items: [...plan.items, newItem] };
-  const newRow = newItem.sets.map((s) => ({
-    reps: s.reps,
-    load_kg: s.load_kg,
-    rpe: null,
-    done: false,
-  }));
-  const newEntries =
-    entries === null ? null : [...entries, newRow];
+  const newEntries = entries === null ? null : [...entries, entriesForItem(newItem)];
   await txUpdateSessionPlan(sessionId, newPlan, next, draftFor(newPlan, newEntries));
   useCoachOsStore.setState({
     userState: next,
@@ -688,12 +677,9 @@ export async function moveSessionExercise(from: number, to: number): Promise<voi
 /**
  * Ajoute une série à un exercice de la séance en cours, pour
  * cette séance seulement (le programme ne change pas). Prescription : voir
- * `appendSetToItem`. `measured` = l'exercice n'est pas en calibration.
+ * `appendSetToItem`.
  */
-export async function addSetToCurrentSessionItem(
-  itemIndex: number,
-  measured: boolean,
-): Promise<void> {
+export async function addSetToCurrentSessionItem(itemIndex: number): Promise<void> {
   const catalog = requireCatalog();
   const store = useCoachOsStore.getState();
   const plan = store.currentSessionPlan;
@@ -705,9 +691,8 @@ export async function addSetToCurrentSessionItem(
   const exId = plan.items[itemIndex]?.exercise_id;
   const result = appendSetToItem({
     plan,
-    entries: store.currentSessionEntries ?? entriesFromPlan(plan),
+    entries: store.currentSessionEntries ?? initEntries(plan),
     itemIdx: itemIndex,
-    measured,
     state: next,
     exercise: exId !== undefined && catalog.has(exId) ? catalog.get(exId) : null,
   });
@@ -719,18 +704,11 @@ export async function addSetToCurrentSessionItem(
   });
 }
 
-/** Construit les `currentSessionEntries` (coches) à la bonne forme depuis un plan. */
-function entriesFromPlan(plan: SessionPlan) {
-  return plan.items.map((it) =>
-    it.sets.map((s) => ({ reps: s.reps, load_kg: s.load_kg, rpe: null, done: false })),
-  );
-}
-
 /**
  * Remplace tous les exercices de la séance en cours : « Tout retirer » (liste
  * vide), « Remettre les exercices suggérés », favoris cochés dans une séance
- * vide. Les saisies sont remises à zéro : `SeancePage` les reconstruit (avec la
- * calibration) dès que leur forme ne correspond plus au plan.
+ * vide. Les saisies sont remises à zéro : `SeancePage` les reconstruit dès que
+ * leur forme ne correspond plus au plan.
  */
 export async function setCurrentSessionItems(
   slots: readonly { readonly exerciseId: string; readonly nSets: number }[],
@@ -867,105 +845,12 @@ export async function setCurrentCyclePlan(template: WeeklyTemplate): Promise<Use
 }
 
 // =============================================================================
-// Saisie manuelle d'un plafond
+// Remise à zéro d'un Plafond
 // =============================================================================
-
-export interface SetManualE1rmArgs {
-  /** id de l'exo */
-  readonly exerciseId: string;
-  /** Exercice du catalog (pour effectiveLoadForE1rm — BW loaded/assisted). */
-  readonly exercise: Exercise;
-  /** Charge à 1 rep telle que saisie par l'user (interface externe : kg ajoutés). */
-  readonly loadKg: number;
-}
-
-/**
- * Pose un plafond `e1rm[exoId]` à partir d'une charge à 1 rep saisie par
- * l'utilisateur (path "Je connais mon plafond" depuis le banner de calibration).
- *
- * Insère un snapshot daté pour que `e1rmConfidenceFor` bascule en `'measured'`
- * et que le banner disparaisse. Le 1RM = charge totale soulevée selon
- * `effectiveLoadForE1rm` (inclut le bodyweight pour BW loaded/assisted).
- */
-export async function setManualE1rm(args: SetManualE1rmArgs): Promise<UserState> {
-  const next = requireUserState();
-  const e1rmTotal = effectiveLoadForE1rm(
-    args.loadKg,
-    args.exercise,
-    next.profile.bodyweight_kg,
-  );
-  if (!Number.isFinite(e1rmTotal) || e1rmTotal <= 0) {
-    throw new Error(`e1RM invalide : ${e1rmTotal}`);
-  }
-  next.e1rm[args.exerciseId] = e1rmTotal;
-  const today = new Date();
-  const dateStr =
-    today.getFullYear() +
-    '-' +
-    String(today.getMonth() + 1).padStart(2, '0') +
-    '-' +
-    String(today.getDate()).padStart(2, '0');
-  await txCommitManualE1rm({
-    state: next,
-    exerciseId: args.exerciseId,
-    e1rmTotal,
-    date: dateStr,
-    cycleIndex: next.cycle_index,
-    weekInCycle: next.current_week_in_cycle,
-  });
-
-  // Si une séance est en cours et contient cet exo, recale les
-  // charges des sets non-cochés à partir du nouveau plafond. Sinon l'exo
-  // reste "coincé" sur les charges issues du bootstrap heuristique alors
-  // que la confidence est passée à 'measured' (banner disparu mais charges
-  // pas mises à jour → impression d'état intermédiaire).
-  const store = useCoachOsStore.getState();
-  const plan = store.currentSessionPlan;
-  const sessionId = store.currentSessionId;
-  const touched =
-    plan !== null && plan.items.some((it) => it.exercise_id === args.exerciseId);
-  if (plan !== null && sessionId !== null && touched) {
-    const newItems = plan.items.map((it) =>
-      it.exercise_id === args.exerciseId
-        ? {
-            exercise_id: it.exercise_id,
-            sets: buildPrescriptions(next, args.exercise, e1rmTotal, it.sets.length),
-          }
-        : it,
-    );
-    const newPlan: SessionPlan = { ...plan, items: newItems };
-    const entries = store.currentSessionEntries;
-    const newEntries =
-      entries === null
-        ? entries
-        : entries.map((row, i) => {
-            const item = newItems[i];
-            if (!item || item.exercise_id !== args.exerciseId) return row;
-            return row.map((s, j) => {
-              if (s.done) return s;
-              const planSet = item.sets[j];
-              if (!planSet) return s;
-              const nextReps = s.reps === null ? planSet.reps : s.reps;
-              return { ...s, load_kg: planSet.load_kg, reps: nextReps };
-            });
-          });
-    await txUpdateSessionPlan(sessionId, newPlan, next, draftFor(newPlan, newEntries));
-    useCoachOsStore.setState({
-      userState: next,
-      currentSessionPlan: newPlan,
-      currentSessionEntries: newEntries,
-    });
-  } else {
-    useCoachOsStore.setState({ userState: next });
-  }
-  await refreshHistory();
-  return next;
-}
 
 /**
  * Réinitialise le plafond d'un exo : efface `state.e1rm[exo]` + tous
- * ses snapshots → l'exo repart en calibration (bootstrap reseed à la prochaine
- * séance), comme jamais fait. Déclenché depuis la fiche catalogue.
+ * ses snapshots. Les séances faites restent. Déclenché depuis la fiche catalogue.
  */
 export async function resetE1rm(exerciseId: string): Promise<UserState> {
   const next = requireUserState();
@@ -991,9 +876,8 @@ export async function recordFeedbackAndCommit(
   const snapshots = useCoachOsStore.getState().history.e1rmSnapshots;
   const calibratedExoIds = new Set(snapshots.map((s) => s.exercise_id));
   const summary = engine.recordFeedback(next, catalog, feedback, { calibratedExoIds });
-  // Ne snapshote (→ confidence 'measured') que les MAJ DÉFINITIVES :
-  // une séance tout-4+ ne marque pas l'exo
-  // comme calibré (sinon le bandeau de calibration disparaîtrait à tort).
+  // Un instantané seulement pour les mesures définitives : une séance toute en
+  // « 4+ » n'en est pas une.
   const definitiveExoIds = new Set(
     Object.entries(summary)
       .filter(([, u]) => u !== null && u.definitive)
@@ -1226,7 +1110,6 @@ export interface EngineApi {
   setRepRange: typeof setRepRange;
   /** Note libre par exercice. */
   setExerciseNote: typeof setExerciseNote;
-  setManualE1rm: typeof setManualE1rm;
   resetE1rm: typeof resetE1rm;
   /** La séance du jour, composée ou reprise. */
   openTodaySession: typeof openTodaySession;
@@ -1283,7 +1166,6 @@ export function useEngine(): EngineApi {
       toggleFavorite,
       setRepRange,
       setExerciseNote,
-      setManualE1rm,
       resetE1rm,
       openTodaySession,
       resumeStartedSession,

@@ -34,11 +34,13 @@ async function expectBubbleOn(page: Page, title: string, target: string): Promis
     .toBe('ok');
 }
 
+const LOAD = '[data-testid="field-load-0"] > div';
 const REPS = '[data-testid="field-reps-0"] > div';
 const next = (page: Page) => page.getByTestId('guide-next').click();
 const back = (page: Page) => page.getByTestId('guide-back').click();
 
 test('première séance, retour à l’accueil, puis Progrès', async ({ page }) => {
+  test.setTimeout(60_000); // le parcours le plus long : quatre écrans, et les bulles attendent
   await runOnboardingMinimal(page, { guide: true });
   await expect(bubble(page)).toHaveCount(0);
   await startSession(page);
@@ -47,18 +49,40 @@ test('première séance, retour à l’accueil, puis Progrès', async ({ page })
   const card = page.getByTestId('exo-card-0');
   await expectBubbleOn(page, 'Ouvre un exercice', '[data-testid="exo-card-0"]');
   await page.getByTestId('btn-name-0').click();
-  await expectBubbleOn(page, 'note tes reps', REPS);
-  await card.getByTestId('input-reps-0').fill('12');
-  await card.getByTestId('input-reps-0').blur();
-  await expectBubbleOn(page, 'encore pu faire', '[data-testid="field-reserve-0"]');
-  // La flèche revient à la bulle d'avant, « Suivant » au geste en cours.
+  // La bulle attend que le bandeau et la case aient fini de battre.
+  await expect(bubble(page)).toHaveCount(0);
+  await expectBubbleOn(page, 'Choisis ta charge', LOAD);
+  await expect(bubble(page)).toContainText('2 / 5');
+  // Flèche éteinte tant que le geste n'est pas fait ; en arrière, l'exercice se referme.
+  await expect(page.getByTestId('guide-next')).toBeDisabled();
   await back(page);
-  await expectBubbleOn(page, 'Vise 8–13 reps', REPS);
+  await expectBubbleOn(page, 'Ouvre un exercice', '[data-testid="exo-card-0"]');
+  await expect(page.getByTestId('btn-name-0')).toHaveAttribute('aria-expanded', 'false');
+  await next(page);
+  await expect(page.getByTestId('btn-name-0')).toHaveAttribute('aria-expanded', 'true');
+  await expectBubbleOn(page, 'Choisis ta charge', LOAD);
+
+  await card.getByTestId('input-load-0').fill('20');
+  await card.getByTestId('input-load-0').blur();
+  await expectBubbleOn(page, 'note tes reps', REPS);
+  await expect(bubble(page)).toContainText(/même si tu as dépassé\s13/);
+  await card.getByTestId('input-reps-0').fill('12');
+  await next(page); // la flèche va plus vite que l'attente
+  await expectBubbleOn(page, 'encore pu faire', '[data-testid="field-reserve-0"]');
+  // La flèche revient à la bulle d'avant, puis au geste en cours.
+  await back(page);
+  await expectBubbleOn(page, 'note tes reps', REPS);
   await next(page);
   await expectBubbleOn(page, 'encore pu faire', '[data-testid="field-reserve-0"]');
+  await expect(page.getByTestId('guide-next')).toBeDisabled();
   await card.getByTestId('rpe-slider-0').fill('8');
   await card.getByTestId('toggle-done-0').click();
-  await expectBubbleOn(page, 'La charge vient de changer', '[data-testid="field-load-1"] > div');
+  await expectBubbleOn(
+    page,
+    'Kotsh a estimé la charge suivante',
+    '[data-testid="field-values-1"]',
+  );
+  await expect(page.getByTestId('guide-skip')).toHaveCount(0);
   await next(page);
   await expect(bubble(page)).toHaveCount(0);
 
@@ -74,7 +98,7 @@ test('première séance, retour à l’accueil, puis Progrès', async ({ page })
     .poll(async () => (await bubble(page).boundingBox())!.y, { intervals: [20] })
     .not.toBe(start.y);
   const midway = (await bubble(page).boundingBox())!;
-  await expectBubbleOn(page, 'note tes reps', REPS);
+  await expectBubbleOn(page, 'Choisis ta charge', LOAD);
   await page.waitForTimeout(400);
   const end = (await bubble(page).boundingBox())!;
   expect(midway.y).toBeGreaterThan(start.y);
@@ -129,7 +153,24 @@ test('première séance, retour à l’accueil, puis Progrès', async ({ page })
   await expect(bubble(page)).toHaveCount(0);
 });
 
-test('« Passer » ferme toute l’étape ; le logo la reprend où elle en était', async ({ page }) => {
+test('après « 4+ », la dernière bulle parle d’une proposition', async ({ page }) => {
+  await runOnboardingMinimal(page, { guide: true });
+  await startSession(page);
+  await page.getByTestId('btn-name-0').click();
+  const card = page.getByTestId('exo-card-0');
+  await card.getByTestId('input-load-0').fill('10');
+  await card.getByTestId('input-reps-0').fill('12');
+  await card.getByTestId('rpe-slider-0').locator('xpath=preceding-sibling::div[1]').click();
+  await card.getByTestId('toggle-done-0').click();
+  await expectBubbleOn(
+    page,
+    'Kotsh propose une charge plus lourde',
+    '[data-testid="field-values-1"]',
+  );
+  await expect(bubble(page)).toContainText('5 / 5');
+});
+
+test('« Fermer l’aide » ferme toute l’étape ; le logo la reprend où elle en était', async ({ page }) => {
   await runOnboardingMinimal(page, { guide: true });
   await startSession(page);
   await page.getByTestId('guide-skip').click();
@@ -138,5 +179,5 @@ test('« Passer » ferme toute l’étape ; le logo la reprend où elle en étai
   await page.waitForTimeout(800);
   await expect(bubble(page)).toHaveCount(0);
   await page.getByTestId('guide-recall').click();
-  await expect(bubble(page)).toContainText('note tes reps');
+  await expect(bubble(page)).toContainText('Choisis ta charge');
 });

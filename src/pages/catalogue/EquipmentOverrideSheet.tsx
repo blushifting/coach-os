@@ -6,8 +6,8 @@
  * au lieu de 2.5, cable stack capé à 80 kg…).
  *
  * Trois champs nullable :
- *  - `inc_kg`        : palier d'incrément (sinon `exercise.inc_kg` du catalog)
- *  - `min_load_kg`   : pile minimale (sinon pas de seuil bas hors `roundToIncrement`)
+ *  - `inc_kg`        : palier d'incrément (sinon `defaultStep`)
+ *  - `min_load_kg`   : pile minimale (sinon celle du matériel)
  *  - `max_load_kg`   : pile maximale (sinon pas de seuil haut)
  *
  * Bouton "Réinitialiser" pour supprimer l'override et retourner aux valeurs
@@ -19,6 +19,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Sheet } from '@/components/Sheet';
 import { useEngine } from '@/hooks/useEngine';
+import { defaultStep } from '@/engine/progression';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useCoachOsStore } from '@/store';
@@ -52,9 +53,10 @@ export function EquipmentOverrideSheet({
     (s) => s.userState?.equipment_overrides[exercise.id] ?? null,
   );
 
+  const step = defaultStep(null, exercise, 0);
   const [incField, setIncField] = useState<FieldState>(() => ({
     enabled: existing?.inc_kg != null,
-    raw: existing?.inc_kg != null ? String(existing.inc_kg) : String(exercise.inc_kg),
+    raw: existing?.inc_kg != null ? String(existing.inc_kg) : String(step),
   }));
   const [minField, setMinField] = useState<FieldState>(() => ({
     enabled: existing?.min_load_kg != null,
@@ -141,7 +143,7 @@ export function EquipmentOverrideSheet({
         <FieldRow
           label="Palier d'incrément"
           suffix=" kg"
-          hint={`Catalogue : ${formatNumber(exercise.inc_kg)} kg`}
+          hint={`Par défaut\u00a0: ${formatNumber(step)}\u00a0kg`}
           field={incField}
           onChange={setIncField}
           testId="override-inc"

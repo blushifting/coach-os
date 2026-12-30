@@ -20,10 +20,13 @@
  * une charge choisie par l'utilisateur est reportée (`nextSetTarget`).
  *
  * Les **crans** sont les charges déjà saisies sur l'exercice (ce que la machine
- * offre vraiment) ; au-delà de la plus lourde, on ajoute l'écart habituel entre
- * les charges connues proches, à défaut l'incrément du catalogue.
+ * offre vraiment) ; à défaut, l'écart appris entre les charges connues proches,
+ * puis le cran habituel du matériel.
  *
- * Le Plafond ne sert qu'à la charge d'un exercice jamais fait.
+ * **Exercice jamais fait** (`Kotsh/recherche/24_charges_a_coder.md`) : aucun
+ * nombre tant qu'on ne sait pas, un seul calcul dès qu'on sait (`firstDayNext`).
+ * La personne choisit sa charge, va jusqu'à 1 ou 2 reps de la fin, et ses reps
+ * disent la charge suivante.
  */
 
 import type {
@@ -34,14 +37,14 @@ import type {
   SetPrescription,
   UserState,
 } from './models';
-import { ChargeType } from './models';
+import { ChargeType, ExType } from './models';
+import { RPE_RESERVE_FLOOR } from './feedback';
 import {
+  e1rmObserved,
   slopeFor,
-  effectiveIncrement,
   effectiveLoadForE1rm,
   effectivePdcOnly,
   externalLoadFromE1rm,
-  roundToIncrement,
   targetLoad,
 } from './prescription';
 
@@ -49,10 +52,7 @@ import {
 // 1. Constantes
 // =============================================================================
 
-/**
- * Effort de référence des calculs internes (RPE 9, une rep en réserve). N'est
- * jamais affiché : il sert à estimer la charge d'un exercice jamais fait.
- */
+/** Effort écrit dans les séances (RPE 9, une rep en réserve). Jamais affiché. */
 export const INTERNAL_RPE = 9;
 
 /**
@@ -199,6 +199,11 @@ export function lastSessionSets(
   return last === undefined ? null : setsOf(last, exerciseId);
 }
 
+/** Exercice nouveau : aucune série dans l'historique. Rien d'autre n'entre en compte. */
+export function isNewExercise(state: UserState, exerciseId: string): boolean {
+  return lastSessionSets(state.history, exerciseId) === null;
+}
+
 /** Charges déjà saisies sur l'exercice, triées, sans doublon. */
 export function knownLoads(
   history: readonly SessionFeedback[],
@@ -217,47 +222,95 @@ export function knownLoads(
 // 5. Crans
 // =============================================================================
 
-/** Seules les charges proches comptent pour estimer le cran (± 25 %). */
-const NEARBY_RATIO = 0.25;
+/** Une charge saisie n'est une voisine que si elle est à moins d'un pas et demi. */
+const REACH_STEPS = 1.5;
+
+/** Cran quand on n'a encore rien appris : celui de la fiche, sinon celui du matériel. */
+export function defaultStep(state: UserState | null, exercise: Exercise, load: number): number {
+  const chosen = state?.equipment_overrides[exercise.id]?.inc_kg ?? null;
+  if (chosen !== null && chosen > 0) return chosen;
+  switch (exercise.charge) {
+    case ChargeType.MACHINE_STACK:
+    case ChargeType.BODYWEIGHT_ASSISTED:
+      return 5;
+    case ChargeType.DUMBBELL:
+      return load % 2 !== 0 && load % 2.5 === 0 ? 2.5 : 2;
+    default:
+      return 2.5;
+  }
+}
+
+/** Plus petite charge proposée : celle de la fiche, sinon celle du matériel. */
+function minimumLoad(state: UserState, exercise: Exercise): number {
+  const chosen = state.equipment_overrides[exercise.id]?.min_load_kg ?? null;
+  if (chosen !== null) return chosen;
+  switch (exercise.charge) {
+    case ChargeType.BARBELL:
+      return exercise.type === ExType.ISOLATION ? 10 : 20;
+    case ChargeType.MACHINE_STACK:
+      return 5;
+    case ChargeType.CABLE:
+      return 2.5;
+    case ChargeType.DUMBBELL:
+      return 2;
+    default:
+      return 0;
+  }
+}
 
 /**
- * Cran habituel de la machine autour de `load` : le plus grand écart entre deux
- * charges connues proches. Le plus grand, parce qu'un cran intermédiaire qui
- * existe aurait été utilisé avant de sauter au-dessus (raisonnement d'Azur,
- * conv #82) ; une charge isolée (54 kg sur une pile 52 / 59 / 66) ne doit pas
- * faire inventer un 64. À défaut : l'incrément du catalogue.
+ * Crans voisins de `load` : la charge déjà saisie à portée, sinon le cran appris
+ * sur l'appareil, le plus grand écart entre deux charges connues proches. Le plus
+ * grand, parce qu'un cran intermédiaire qui existe aurait été utilisé avant de
+ * sauter au-dessus ; une charge isolée (54 kg sur une pile 52 / 59 / 66) ne doit
+ * pas faire inventer un 64. À défaut, le cran de départ.
  */
-export function usualStep(known: readonly number[], load: number, inc: number): number {
-  const near = known.filter((v) => Math.abs(v - load) <= load * NEARBY_RATIO + EPS);
-  let gap = 0;
-  for (let i = 1; i < near.length; i++) gap = Math.max(gap, near[i]! - near[i - 1]!);
-  if (gap > EPS) return gap;
-  return inc > 0 ? inc : 1;
-}
-
-/** Charge connue juste au-dessus de `load`, sinon `load` + cran habituel. */
-export function nextLoadUp(known: readonly number[], load: number, inc: number): number {
-  const above = known.find((v) => v > load + EPS);
-  if (above !== undefined) return above;
-  return round2(load + usualStep(known, load, inc));
-}
-
-/** Charge connue juste en dessous de `load`, sinon `load` − cran habituel (≥ 0). */
-export function nextLoadDown(known: readonly number[], load: number, inc: number): number {
-  for (let i = known.length - 1; i >= 0; i--) {
-    if (known[i]! < load - EPS) return known[i]!;
-  }
-  return Math.max(0, round2(load - usualStep(known, load, inc)));
+export function neighbourLoads(
+  state: UserState,
+  exercise: Exercise,
+  known: readonly number[],
+  load: number,
+): { readonly down: number; readonly up: number } {
+  const base = defaultStep(state, exercise, load);
+  const reach = REACH_STEPS * base + EPS;
+  const near = known.filter((v) => Math.abs(v - load) <= 2 * reach);
+  const gaps = near.slice(1).map((v, i) => v - near[i]!).filter((gap) => gap <= reach);
+  const step = gaps.length > 0 ? Math.max(...gaps) : base;
+  const below = known.filter((v) => v < load - EPS && v >= load - reach);
+  const above = known.find((v) => v > load + EPS && v <= load + reach);
+  return {
+    // Jamais plus lourd que `load` : on peut être parti sous le minimum.
+    down: below.at(-1) ?? Math.min(load, Math.max(minimumLoad(state, exercise), round2(load - step))),
+    up: above ?? round2(load + step),
+  };
 }
 
 /** Cran plus dur (plus lourd ; moins d'assistance pour un exercice assisté). */
-function harder(exercise: Exercise, known: readonly number[], load: number, inc: number): number {
-  return isAssisted(exercise) ? nextLoadDown(known, load, inc) : nextLoadUp(known, load, inc);
+function harder(state: UserState, exercise: Exercise, known: readonly number[], load: number): number {
+  const { down, up } = neighbourLoads(state, exercise, known, load);
+  return isAssisted(exercise) ? down : up;
 }
 
 /** Cran plus facile. */
-function easier(exercise: Exercise, known: readonly number[], load: number, inc: number): number {
-  return isAssisted(exercise) ? nextLoadUp(known, load, inc) : nextLoadDown(known, load, inc);
+function easier(state: UserState, exercise: Exercise, known: readonly number[], load: number): number {
+  const { down, up } = neighbourLoads(state, exercise, known, load);
+  return isAssisted(exercise) ? up : down;
+}
+
+/** Cran le plus proche de `goal`, en partant de `load`. */
+function closestLoad(
+  state: UserState,
+  exercise: Exercise,
+  known: readonly number[],
+  load: number,
+  goal: number,
+): number {
+  for (;;) {
+    const { down, up } = neighbourLoads(state, exercise, known, load);
+    const next = goal > load ? up : down;
+    if (Math.abs(next - goal) >= Math.abs(load - goal)) return load;
+    load = next;
+  }
 }
 
 function round2(x: number): number {
@@ -295,9 +348,10 @@ export function convertReps(
 // 7. Prescription d'une séance
 // =============================================================================
 
-export interface ProgressionTarget {
-  readonly load_kg: number;
-  readonly reps: number;
+/** `null` : à choisir (charge) ou à noter (reps) soi-même, exercice jamais fait. */
+export interface ProgressionTarget<Value extends number | null = number> {
+  readonly load_kg: Value;
+  readonly reps: Value;
 }
 
 /** Charge tenue lors d'une séance et reps des séries faites à cette charge. */
@@ -378,8 +432,6 @@ export function stepsUp(
 export interface SessionTargetsArgs {
   readonly state: UserState;
   readonly exercise: Exercise;
-  /** Plafond (charge totale), utile seulement pour un exercice jamais fait. */
-  readonly e1rmTotal: number;
   /** Nombre de séries prévues. */
   readonly nSets: number;
 }
@@ -387,10 +439,10 @@ export interface SessionTargetsArgs {
 /**
  * Charge et reps de chaque série de la prochaine séance, de la plus haute à la
  * plus basse. Les séries ajoutées depuis la dernière fois reprennent la cible de
- * la dernière.
+ * la dernière. Exercice jamais fait : aucun nombre.
  */
-export function sessionTargets(args: SessionTargetsArgs): ProgressionTarget[] {
-  const { state, exercise, e1rmTotal, nSets } = args;
+export function sessionTargets(args: SessionTargetsArgs): ProgressionTarget<number | null>[] {
+  const { state, exercise, nSets } = args;
   const range = repRangeOf(state, exercise);
   const bw = state.profile.bodyweight_kg;
   const last = lastSessionSets(state.history, exercise.id);
@@ -406,52 +458,25 @@ export function sessionTargets(args: SessionTargetsArgs): ProgressionTarget[] {
       reps: next(done[Math.min(i, done.length - 1)]!),
     }));
 
+  const byReps = progressesByReps(state, exercise);
+  const ref = last === null ? null : referenceOf(exercise, last, range);
+  if (last === null || ref === null) {
+    return Array.from({ length: nSets }, () => ({ load_kg: byReps ? 0 : null, reps: null }));
+  }
+
   // Poids du corps : seules les reps progressent.
-  if (progressesByReps(state, exercise)) {
-    if (last === null) {
-      return perSet(0, [firstBodyweightReps(state, exercise, e1rmTotal, range)], (r) => r);
-    }
+  if (byReps) {
     const done = last.map((s) => s.reps_done).sort((a, b) => b - a);
     return perSet(0, done, (r) => Math.min(BODYWEIGHT_REPS_CAP, r + 1));
   }
 
-  const inc = effectiveIncrement(state, exercise);
-  const ref = last === null ? null : referenceOf(exercise, last, range);
-
-  if (last === null || ref === null) {
-    // Exercice jamais fait : charge estimée depuis le Plafond, au milieu de la fourchette.
-    const reps = rangeMiddle(range);
-    const total = targetLoad(e1rmTotal, reps, INTERNAL_RPE, slopeFor(exercise));
-    const load = Math.max(0, roundToIncrement(externalLoadFromE1rm(total, exercise, bw), inc));
-    return perSet(load, [reps], (r) => r);
-  }
-
   const known = knownLoads(state.history, exercise.id);
   let load = ref.load_kg;
-  if (stepsUp(exercise, last, range)) load = harder(exercise, known, load, inc);
-  else if (ref.reps[0]! < range.low) load = easier(exercise, known, load, inc);
+  if (stepsUp(exercise, last, range)) load = harder(state, exercise, known, load);
+  else if (ref.reps[0]! < range.low) load = easier(state, exercise, known, load);
   return sameLoad(load, ref.load_kg)
     ? perSet(load, ref.reps, (r) => clampToRange(r + 1, range))
     : perSet(load, ref.reps, (r) => convertReps(exercise, r, ref.load_kg, load, bw, range));
-}
-
-/**
- * Reps de départ d'un exercice au poids du corps jamais fait : depuis un Plafond
- * réellement mesuré si l'exercice a été fait lesté avant, sinon le bas de la
- * fourchette.
- */
-function firstBodyweightReps(
-  state: UserState,
-  exercise: Exercise,
-  e1rmTotal: number,
-  range: RepRange,
-): number {
-  const bw = state.profile.bodyweight_kg;
-  if (state.e1rm[exercise.id] === undefined || !(bw > 0)) return range.low;
-  const ratio = e1rmTotal / bw;
-  if (ratio <= 1) return range.low;
-  const reps = Math.round((ratio - 1) / slopeFor(exercise) - (10 - INTERNAL_RPE));
-  return Math.max(1, Math.min(BODYWEIGHT_REPS_CAP, reps));
 }
 
 // =============================================================================
@@ -549,14 +574,14 @@ export function repRangeSuggestion(state: UserState, exercise: Exercise): RepRan
 // =============================================================================
 
 /**
- * Charge des séries suivantes après une série faite à `load_kg` pour `reps` reps,
- * et reps à viser **si cette charge n'est pas celle qu'elles portaient déjà**
- * (sinon leurs reps ne bougent pas : la fatigue y est déjà comptée).
+ * Charge et reps des séries suivantes après une série faite à `load_kg` pour
+ * `reps` reps.
  *   - série sous le bas → cran inférieur, reps converties à la nouvelle charge ;
  *   - sinon → la charge de la série, pour autant de reps. Elle ne diffère de la
  *     charge prévue que si l'utilisateur l'a changée. Répéter les reps qu'il vient
  *     de faire est la prévision la plus juste (0,8 rep d'erreur sur l'export
- *     d'Azur du 30/11).
+ *     d'Azur du 30/11). À la charge prévue, c'est un maximum : le plan peut en
+ *     demander moins (`applyProgressionToUpcomingSets`).
  * `null` = ne rien changer (poids du corps).
  */
 export function nextSetTarget(args: {
@@ -571,28 +596,92 @@ export function nextSetTarget(args: {
   if (progressesByReps(state, exercise)) return null;
   const range = repRangeOf(state, exercise);
   if (reps >= range.low) return { load_kg, reps: clampToRange(reps, range) };
-  const inc = effectiveIncrement(state, exercise);
   const known = knownLoads(state.history, exercise.id, [...(args.sessionLoads ?? []), load_kg]);
-  const load = easier(exercise, known, load_kg, inc);
+  const load = easier(state, exercise, known, load_kg);
   const bw = state.profile.bodyweight_kg;
   return { load_kg: load, reps: convertReps(exercise, reps, load_kg, load, bw, range) };
+}
+
+// =============================================================================
+// 8 bis. Le premier jour d'un exercice
+// =============================================================================
+
+/** Au plus moitié plus dur d'une série à l'autre : après une très longue série, le calcul se trompe trop. */
+const MAX_RISE = 1.5;
+
+/** Une série faite pendant la séance. */
+export interface DoneSet {
+  readonly load_kg: number;
+  readonly reps: number;
+  readonly rpe: number;
+}
+
+export interface FirstDayNext {
+  readonly load_kg: number;
+  /** Après « 4+ », on ne sait pas de combien c'est trop léger : simple suggestion, pour la série suivante seulement. */
+  readonly suggestion: boolean;
+}
+
+/**
+ * Exercice jamais fait : la charge suivante, d'après les séries de la séance
+ * (jamais vide, de la première à la dernière). Le Plafond de la dernière série
+ * donne la charge du milieu de la fourchette avec 2 reps en réserve ; dans la
+ * fourchette, on garde la charge. Pas de reps à viser : un nombre écrit
+ * deviendrait la consigne, qui reste « jusqu'à 1 ou 2 reps de la fin ».
+ */
+export function firstDayNext(args: {
+  readonly state: UserState;
+  readonly exercise: Exercise;
+  readonly sets: readonly DoneSet[];
+}): FirstDayNext {
+  const { state, exercise, sets } = args;
+  const last = sets[sets.length - 1]!;
+  const range = repRangeOf(state, exercise);
+  const k = slopeFor(exercise);
+  const bw = state.profile.bodyweight_kg;
+  const known = knownLoads(state.history, exercise.id, sets.map((s) => s.load_kg));
+  // Ce que la personne soulève vraiment : avec une assistance, plus de kilos = plus facile.
+  const total = (load: number) => Math.max(1, effectiveLoadForE1rm(load, exercise, bw));
+
+  const tooEasy = last.rpe <= RPE_RESERVE_FLOOR;
+  const max = e1rmObserved(total(last.load_kg), last.reps, Math.max(last.rpe, RPE_RESERVE_FLOOR), k);
+  const goal = tooEasy ? targetLoad(max, 5, 7.5, k) : targetLoad(max, (range.low + range.high) / 2, 8, k);
+  const up = harder(state, exercise, known, last.load_kg);
+  const cap = Math.max(total(last.load_kg) * MAX_RISE, total(up));
+  const wanted = externalLoadFromE1rm(Math.min(goal, cap), exercise, bw);
+  let load = closestLoad(state, exercise, known, last.load_kg, wanted);
+
+  if (last.reps < range.low) {
+    const down = easier(state, exercise, known, last.load_kg);
+    if (tooEasy || isHarder(exercise, load, down)) load = down;
+  } else if (tooEasy) {
+    if (!isHarder(exercise, load, last.load_kg)) load = up;
+  } else if (last.reps <= range.high) {
+    load = last.load_kg;
+  }
+
+  // Jamais une charge où l'on vient d'échouer aujourd'hui.
+  for (const failed of sets) {
+    if (failed.reps >= range.low) continue;
+    while (!isHarder(exercise, failed.load_kg, load) && isHarder(exercise, load, last.load_kg)) {
+      const down = easier(state, exercise, known, load);
+      load = isHarder(exercise, load, down) ? down : last.load_kg;
+    }
+  }
+  return { load_kg: load, suggestion: tooEasy && last.reps >= range.low };
 }
 
 // =============================================================================
 // 9. Construction des SetPrescription
 // =============================================================================
 
-/**
- * Prescription de chaque série de cet exercice. `e1rmTotal` : Plafond en charge
- * totale (poids du corps inclus pour un exercice lesté), mesuré ou estimé.
- */
+/** Prescription de chaque série de cet exercice. */
 export function buildPrescriptions(
   state: UserState,
   exercise: Exercise,
-  e1rmTotal: number,
   nSets: number,
 ): SetPrescription[] {
-  return sessionTargets({ state, exercise, e1rmTotal, nSets }).map((target) => ({
+  return sessionTargets({ state, exercise, nSets }).map((target) => ({
     exercise_id: exercise.id,
     reps: target.reps,
     load_kg: target.load_kg,

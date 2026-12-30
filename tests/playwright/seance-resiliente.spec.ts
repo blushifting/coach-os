@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { runOnboardingMinimal, startSession } from './_helpers';
+import { doSet, runOnboardingMinimal, startSession } from './_helpers';
 
 /**
  * Séance résiliente : fermer l'app en pleine séance ne perd rien, l'écran reste
@@ -12,9 +12,7 @@ async function startAndCheckOneSet(page: Page): Promise<void> {
   await runOnboardingMinimal(page);
   await startSession(page);
   await page.getByTestId('btn-name-0').click();
-  await page.getByTestId('input-reps-0').first().fill('8');
-  await page.getByTestId('rpe-slider-0').first().fill('8');
-  await page.getByTestId('toggle-done-0').first().click();
+  await doSet(page.getByTestId('exo-card-0'));
   await expect(page.getByTestId('set-row-0').first()).toHaveAttribute('data-done', 'true');
 }
 

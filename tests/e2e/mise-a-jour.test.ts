@@ -102,7 +102,7 @@ const proposal = () =>
 
 async function finishToday() {
   const { plan } = await openTodaySession(today);
-  const entries = initEntries(plan, { calibrationExoIds: new Set() }).map((row) =>
+  const entries = initEntries(plan).map((row) =>
     row.map((s) => ({ ...s, reps: 8, load_kg: s.load_kg ?? 20, rpe: 9, done: true })),
   );
   await recordFeedbackAndCommit(buildSessionFeedback(plan, entries)!);
@@ -130,7 +130,7 @@ describe('mise à jour depuis la 3.0.6', () => {
     await legacyUser(12);
     await restart();
     const { plan, sessionId } = await openTodaySession(today, 30);
-    await updateSessionEntries(initEntries(plan, { calibrationExoIds: new Set() }));
+    await updateSessionEntries(initEntries(plan));
     await restart();
     expect(store().currentSessionId).toBe(sessionId);
     expect(store().currentSessionPlan!.items).toEqual(plan.items);

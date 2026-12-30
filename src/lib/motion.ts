@@ -37,6 +37,8 @@ export const MOTION = {
   action: 380,
   /** Flash de fond attirant l'œil sur un changement (validation, recalibrage). */
   flash: 600,
+  /** Double battement bleu du premier jour (`animate-call-blue`) : les bulles l'attendent. */
+  call: 1360,
   /** Remplissage d'un anneau de progression (`ProgressRing`). */
   ring: 360,
   /**
