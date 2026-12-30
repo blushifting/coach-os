@@ -43,7 +43,7 @@ export const router = createBrowserRouter(
             // redirige vers `/programme` pour compat des liens externes.
             { path: 'seance', element: <Navigate to="/programme" replace /> },
             { path: 'seance/runner', element: <SeancePage /> },
-            // Éditeur du cycle en cours (plein écran).
+            // Éditeur du programme (plein écran).
             { path: 'programme/modifier', element: <EditCyclePage /> },
             { path: '*', element: <Navigate to="/programme" replace /> },
           ],

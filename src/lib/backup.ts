@@ -282,7 +282,7 @@ export async function pushSnapshot(
 }
 
 /**
- * Point d'entrée des déclencheurs métier (fin de séance, fin de cycle, modif
+ * Point d'entrée des déclencheurs métier (fin de séance, objectifs, modif
  * de profil…). Marque l'état comme « à envoyer » puis lance l'envoi **sans
  * l'attendre**. Si l'envoi échoue ou est sauté, le drapeau reste posé et le
  * prochain lancement de l'app rattrape.

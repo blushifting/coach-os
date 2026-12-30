@@ -92,7 +92,11 @@ export function draftFromUserState(state: UserState): OnboardingDraft {
   }
   return {
     bodyweightKg: state.profile.bodyweight_kg,
-    sessionsPerWeek: state.profile.sessions_per_week,
+    // Mode programme : autant que de séances dans le programme.
+    sessionsPerWeek:
+      state.build_mode === 'manual' && state.current_cycle_plan !== null
+        ? state.current_cycle_plan.days.length
+        : state.profile.sessions_per_week,
     develop,
     maintenance,
     buildMode: state.build_mode ?? 'auto',

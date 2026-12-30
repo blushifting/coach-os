@@ -3,7 +3,7 @@
  *
  * Sections :
  *  1. Prise en main : revoir les bulles d'un écran, et mini-guides
- *     (première séance, après-séance).
+ *     (première séance, pendant et après, objectifs).
  *  2. Glossaire : entrées de `HELP_GLOSSARY` listées dans `GLOSSARY_ORDER`.
  *  3. Questions fréquentes : comportements contre-intuitifs du modèle.
  *  4. Sources scientifiques : références du moteur de prescription.
@@ -35,12 +35,24 @@ const TUTORIALS: readonly Tutorial[] = [
       "assez pour mesurer ton Plafond.",
   },
   {
+    id: 'order',
+    title: "Changer l'ordre des exercices",
+    body: "Pendant la séance, attrape un exercice par les points à gauche de son logo, puis fais-le glisser.",
+  },
+  {
     id: 'feedback',
     title: 'Après chaque séance',
     body:
       "En fin de séance, Kotsh récapitule tes séries et recalcule ton Plafond. " +
       "La prochaine fois, tes charges et tes reps partiront de ce que tu viens " +
       "de faire. Rien à régler à la main.",
+  },
+  {
+    id: 'goals',
+    title: 'Changer tes objectifs',
+    body:
+      "Tu peux les changer à tout moment dans le Profil. Ta prochaine séance en tient " +
+      "compte. Tes charges et tes Plafonds sont gardés.",
   },
 ];
 
@@ -58,16 +70,12 @@ interface FaqItem {
  */
 const FAQ: readonly FaqItem[] = [
   {
-    id: 'prio-2-sur-3',
-    question:
-      "Pourquoi un muscle à développer n'apparaît que 2 fois sur 3 séances ?",
+    id: 'muscle-absent',
+    question: "Pourquoi un muscle n'est pas proposé à chaque séance ?",
     answer:
-      "Schoenfeld 2019 (méta-analyse fréquence) montre que 2 séances/semaine " +
-      "est optimal pour faire grossir un muscle : passer à 3× même volume total ne donne " +
-      "pas plus de gain et coûte plus en récupération. Kotsh divise ton volume " +
-      "cible par les ~5 séries/séance optimales par muscle pour calculer la " +
-      "fréquence. Pour un muscle à 10 séries/sem, ça donne 2 séances. Tu peux " +
-      "dépasser en ajoutant un exercice en séance.",
+      "Kotsh compte les séries que chaque muscle a reçues en 7 jours, et remplit ta " +
+      "séance avec ceux qui en ont le plus besoin. Un muscle qui a eu 3 séries ou plus " +
+      "hier se repose aujourd'hui. Tu peux toujours ajouter un exercice pendant la séance.",
   },
   {
     id: 'pec-haut-bas',

@@ -152,3 +152,73 @@ test('seance : un exercice facultatif s’ajoute, ouvert, et quitte la liste', a
   await expect(extras).toHaveCount(before - 1);
   await expect(page.getByTestId(`btn-name-${n}`)).toHaveAttribute('aria-expanded', 'true');
 });
+
+test('seance : un exercice glisse par sa poignée, avec ses séries cochées', async ({ page }) => {
+  await runOnboardingMinimal(page);
+  await startSession(page);
+  const order = () =>
+    page
+      .locator('[data-testid^="exo-card-"]')
+      .evaluateAll((cards) => cards.map((c) => c.getAttribute('data-exercise-id')));
+  const [first, second, third, ...rest] = await order();
+
+  // Une série cochée sur le premier, puis tout est replié.
+  const body = page.locator(`[data-exercise-id="${first}"]`).getByTestId('set-row-0');
+  await page.getByTestId('btn-name-0').click();
+  await page.getByTestId('input-reps-0').first().fill('8');
+  await page.getByTestId('rpe-slider-0').first().fill('8');
+  await page.getByTestId('toggle-done-0').first().click();
+  await page.getByTestId('btn-name-0').click();
+  await expect(body).toBeHidden();
+
+  /** Attrape la poignée `from` et l'amène à la hauteur `y`, sans lâcher. */
+  async function drag(from: number, y: number) {
+    const handle = page.getByTestId(`btn-move-${from}`);
+    await handle.scrollIntoViewIfNeeded();
+    const box = (await handle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 10 });
+  }
+
+  // Le troisième passe en tête ; la série cochée suit son exercice.
+  await drag(2, (await page.getByTestId('exo-card-0').boundingBox())!.y + 10);
+  await page.mouse.up();
+  await expect.poll(order).toEqual([third, first, second, ...rest]);
+  await expect(page.getByTestId('exo-card-1')).toContainText('1/');
+  await expect(page.getByTestId('exo-card-0')).toContainText('0/');
+
+  // Au clavier, et la poignée reste sélectionnée.
+  await page.getByTestId('btn-move-0').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(order).toEqual([first, third, second, ...rest]);
+  await expect(page.getByTestId('btn-move-1')).toBeFocused();
+
+  // Un simple toucher du logo ne fait rien.
+  await page.getByTestId('btn-move-0').click();
+  await expect.poll(order).toEqual([first, third, second, ...rest]);
+
+  // Premier déplié, page défilée : le troisième monte jusqu'en haut.
+  await page.getByTestId('btn-name-0').click();
+  await expect(body).toBeVisible();
+  await page.waitForTimeout(400);
+  const main = page.locator('main');
+  await main.evaluate((m) => m.scrollTo(0, 500));
+  await drag(2, 70);
+  // Pendant le geste, tout est replié : on voit où l'on pose.
+  await expect(body).toBeHidden();
+  await expect.poll(() => main.evaluate((m) => m.scrollTop)).toBe(0);
+  await page.mouse.up();
+  // Lâché : l'exercice ouvert se rouvre, et aucune carte ne garde de hauteur figée.
+  await expect(body).toBeVisible();
+  await expect
+    .poll(() =>
+      page.locator('[data-testid="session-runner"] li').evaluateAll((cards) =>
+        cards.every((c) => !(c as HTMLElement).style.height && c.getAnimations().length === 0),
+      ),
+    )
+    .toBe(true);
+  await expect.poll(order).toEqual([second, first, third, ...rest]);
+  await expect(page.getByTestId('exo-card-1')).toContainText('1/');
+});

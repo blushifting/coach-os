@@ -113,12 +113,6 @@ export enum ProgressionRule {
   ISRAETEL_VOLUME = 'israetel_volume',
 }
 
-/** Choix de l'utilisateur en fin de cycle. */
-export enum SuggestedAction {
-  CONTINUER_PAREIL = 'continuer',
-  AJUSTER_OBJECTIFS = 'ajuster',
-}
-
 export enum Pattern {
   SQUAT = 'squat',
   HINGE = 'hinge',
@@ -612,28 +606,6 @@ export interface CycleReview {
    * portent dans l'ancien format : à lire via `migrateMuscleGoalList`.
    */
   muscle_goals_snapshot?: StoredMuscleGoal[];
-}
-
-export interface CycleReviewInput {
-  cycle_index: number;
-  muscles_undertrained: string[];
-  muscles_overshoot: string[];
-  adherence_pct: number;
-  volume_total_kg: number;
-  PRs: Array<[string, number]>;
-  warnings?: string[];
-  muscle_goals_snapshot?: StoredMuscleGoal[];
-}
-
-export function makeCycleReview(input: CycleReviewInput): CycleReview {
-  const out: CycleReview = {
-    ...input,
-    warnings: input.warnings ?? [],
-  };
-  if (input.muscle_goals_snapshot !== undefined) {
-    out.muscle_goals_snapshot = input.muscle_goals_snapshot;
-  }
-  return out;
 }
 
 // =============================================================================

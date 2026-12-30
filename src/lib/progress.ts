@@ -12,7 +12,7 @@ import type { Catalog } from '@/engine/catalog';
 import type { E1rmSnapshotRow, FeedbackRow } from '@/db/schema';
 import type { SessionFeedback, UserState } from '@/engine/models';
 import { displayMark, SETS_EPSILON, VOLUME_HIGH_MARK, volumeMark } from '@/engine/volume';
-import { addDaysToKey, daysBetween } from '@/engine/cycle-week';
+import { addDaysToKey, daysBetween } from '@/engine/dates';
 import { latestRepKg } from '@/engine/feedback';
 import { PERIOD_DAYS } from '@/engine/goals-check';
 import { dateKey, parseDateKey } from '@/lib/dashboard';
@@ -286,10 +286,27 @@ export function muscleLabel(muscle: string): string {
 
 /** Muscles cités dans une phrase : « pectoraux, triceps et épaules ». */
 export function muscleListInSentence(muscles: readonly string[]): string {
-  const names = muscles.map((m) => {
-    const label = muscleLabel(m);
-    return label.charAt(0).toLowerCase() + label.slice(1);
-  });
+  return listInSentence(muscles.map(muscleInSentence));
+}
+
+/** « tes pectoraux et ton grand dorsal ». */
+export function yourMusclesInSentence(muscles: readonly string[]): string {
+  return listInSentence(
+    muscles.map((m) => `${isSingularMuscle(m) ? 'ton' : 'tes'} ${muscleInSentence(m)}`),
+  );
+}
+
+/** Tous les muscles se disent au pluriel, sauf le grand dorsal. */
+export function isSingularMuscle(muscle: string): boolean {
+  return muscle === 'dos_largeur';
+}
+
+function muscleInSentence(muscle: string): string {
+  const label = muscleLabel(muscle);
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+function listInSentence(names: readonly string[]): string {
   if (names.length <= 1) return names.join('');
   return `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
 }

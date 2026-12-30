@@ -14,7 +14,11 @@ interface MonthCalendarProps {
 
 const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-/** Le mois en cours et les précédents, jusqu'à la première séance. Un jour fait ouvre son bilan. */
+/**
+ * Le mois en cours et les précédents, jusqu'à la première séance. Un jour fait ouvre
+ * son bilan. La carte prend le reste de l'écran, au moins la hauteur de six semaines :
+ * un mois court a des cases plus hautes, et changer de mois ne déplace rien.
+ */
 export function MonthCalendar({ doneDates, today }: MonthCalendarProps) {
   const current = monthOf(today);
   const oldest = useMemo(
@@ -24,7 +28,7 @@ export function MonthCalendar({ doneDates, today }: MonthCalendarProps) {
   const [month, setMonth] = useState(current);
   const { blanks, days } = buildMonth(month, doneDates, today);
   return (
-    <Card data-testid="month-calendar" className="flex flex-col gap-1">
+    <Card data-testid="month-calendar" className="flex flex-[2_0_22.25rem] flex-col gap-1">
       <header className="-mx-2 -mt-2 flex items-center justify-between">
         <MonthButton
           label="Mois précédent"
@@ -50,6 +54,8 @@ export function MonthCalendar({ doneDates, today }: MonthCalendarProps) {
             {d}
           </span>
         ))}
+      </div>
+      <div className="grid flex-1 auto-rows-fr grid-cols-7 gap-1 text-center">
         {Array.from({ length: blanks }, (_, i) => (
           <span key={`vide-${i}`} />
         ))}
@@ -87,7 +93,7 @@ function MonthButton({
 
 function Day({ day: { date, dayOfMonth, done, isToday, isFuture } }: { readonly day: MonthDay }) {
   const className = cn(
-    'flex h-10 items-center justify-center rounded-lg border text-sm tabular-nums',
+    'flex min-h-10 items-center justify-center rounded-lg border text-sm tabular-nums',
     done
       ? 'border-emerald-500 bg-emerald-700/70 font-semibold text-white transition active:scale-95'
       : cn('border-transparent', isFuture ? 'text-anthracite-500' : 'text-anthracite-300'),

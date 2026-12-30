@@ -18,7 +18,7 @@ import { GuideTour, type TourStop } from '@/components/GuideTour';
 import { ChevronLeft, ChevronRight } from '@/components/icons';
 import { MuscleVolumeRow } from '@/components/MuscleVolumeRow';
 import { formatSets } from '@/components/VolumeBar';
-import { addDaysToKey, daysBetween } from '@/engine/cycle-week';
+import { addDaysToKey, daysBetween } from '@/engine/dates';
 import { MUSCLES, type SessionFeedback, type UserState } from '@/engine/models';
 import { targetsOf, type Target } from '@/engine/session-order';
 import { cn } from '@/lib/cn';

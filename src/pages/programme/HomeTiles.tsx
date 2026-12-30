@@ -24,11 +24,16 @@ interface HomeTilesProps {
   readonly volume: VolumeSummary;
   /** Sans hausse à montrer : ce qu'il faut pour en avoir une. */
   readonly progress: ProgressTile | 'too-early' | 'none';
+  /** Recouvertes par la question sur les objectifs : elles gardent leur place. */
+  readonly hidden?: boolean;
 }
 
-export function HomeTiles({ volume, progress }: HomeTilesProps) {
+export function HomeTiles({ volume, progress, hidden = false }: HomeTilesProps) {
   return (
-    <div className="grid grid-cols-2 gap-2.5" data-testid="programme-widgets">
+    <div
+      className={cn('grid flex-1 grid-cols-2 gap-2.5', hidden && 'invisible')}
+      data-testid="programme-widgets"
+    >
       <VolumeTile volume={volume} />
       <BestProgressTile progress={progress} />
     </div>

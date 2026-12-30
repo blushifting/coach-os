@@ -20,7 +20,7 @@ import { hasFinishedOnboarding } from '@/lib/session-proposal';
 import { buildSessionFeedback, initEntries } from '@/lib/session-runner';
 import { getDb } from '@/db';
 import { txSaveSessionPlan } from '@/db/transactions';
-import { generateSession } from '@/engine/engine';
+import { buildSessionPlan } from '@/engine/engine';
 import { dateKey } from '@/lib/dashboard';
 import { useCoachOsStore } from '@/store';
 import { makeTestMuscleGoals, makeTestPlan, makeTestProfile } from '@/test-utils/fixtures';
@@ -87,7 +87,10 @@ describe('e2e — Nouvelle séance (mode Kotsh)', () => {
     await newUser();
     const state = useCoachOsStore.getState().userState!;
     const catalog = useCoachOsStore.getState().catalog!;
-    const legacy = generateSession(structuredClone(state), catalog, 0, today());
+    const legacy = buildSessionPlan(structuredClone(state), catalog, {
+      seanceDate: today(),
+      slots: [{ exerciseId: 'bb_curl', nSets: 3 }],
+    });
     const id = await txSaveSessionPlan({ ...legacy, label: 'Full A' }, state);
     await refreshHistory();
     const { plan, sessionId } = await openTodaySession(today());

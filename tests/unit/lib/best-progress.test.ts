@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Catalog } from '@/engine/catalog';
-import { addDaysToKey } from '@/engine/cycle-week';
+import { addDaysToKey } from '@/engine/dates';
 import { bestProgress } from '@/lib/best-progress';
 
 const catalog = new Catalog();

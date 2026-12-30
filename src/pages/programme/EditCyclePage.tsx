@@ -1,11 +1,6 @@
 /**
- * « Modifier le programme » : édition du cycle EN COURS.
- *
- * Reprend l'esprit du récap d'onboarding (jours + exos), mais persiste
- * **chirurgicalement** sur `current_cycle_plan` (ajout / retrait / renommage),
- * SANS régénérer le plan → la progression (charges, e1RM, historique) est
- * conservée. On avertit mais on ne contraint pas : aucune validation
- * d'équilibre bloquante.
+ * « Modifier le programme » (mode programme) : ajouter, retirer, renommer, sans
+ * toucher à la progression. Aucune contrainte d'équilibre.
  */
 
 import { useMemo, useState } from 'react';
@@ -15,6 +10,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import type { Exercise } from '@/engine/models';
 import { useEngine } from '@/hooks/useEngine';
+import { usePageAnimation } from '@/layout/usePageAnimation';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand } from '@/store/selectors';
 import { sessionDisplayName } from '@/lib/session-label';
@@ -22,6 +18,7 @@ import { PlannedExerciseRow } from '@/components/PlannedExerciseRow';
 
 export default function EditCyclePage() {
   const navigate = useNavigate();
+  const { enter } = usePageAnimation();
   const engine = useEngine();
   const catalog = useCoachOsStore((s) => s.catalog);
   const userState = useCoachOsStore((s) => s.userState);
@@ -89,7 +86,7 @@ export default function EditCyclePage() {
 
   return (
     <div
-      className="flex h-full flex-1 flex-col bg-anthracite-950"
+      className={`flex h-full flex-1 flex-col bg-anthracite-950 ${enter}`}
       data-testid="edit-cycle-page"
     >
       <header

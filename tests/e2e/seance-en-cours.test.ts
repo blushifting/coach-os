@@ -14,6 +14,7 @@ import {
   resumeStartedSession,
   openTodaySession,
   recordFeedbackAndCommit,
+  moveSessionExercise,
   removeExerciseFromCurrentSession,
   replaceSessionExercise,
   setCurrentSessionItems,
@@ -24,7 +25,7 @@ import {
 import { getDb, resetDbInstance } from '@/db';
 import { buildExportPayload } from '@/io/export';
 import { importPayload, parseExportPayload } from '@/io/import';
-import { addDaysToKey } from '@/engine/cycle-week';
+import { addDaysToKey } from '@/engine/dates';
 import { dateKey } from '@/lib/dashboard';
 import {
   applyProgressionToUpcomingSets,
@@ -97,6 +98,18 @@ describe('séance en cours — reprise après une fermeture', () => {
     await relaunch();
     expect(onScreen()).toEqual(before);
     expect(store().currentSessionEntries![0]![0]).toMatchObject({ reps: 10, load_kg: 60, done: true });
+  });
+
+  it('exercice déplacé : ses séries le suivent, et l’ordre revient', async () => {
+    await openSession();
+    await edit(0, 0, { reps: 8, load_kg: 60, rpe: 8, done: true });
+    await moveSessionExercise(0, 2);
+    const { plan, entries } = onScreen();
+    expect(plan!.items.map((it) => it.exercise_id)).toEqual(['pec_deck', 'leg_extension', 'bench_bb']);
+    expect(entries!.map((sets) => sets.filter((e) => e.done).length)).toEqual([0, 0, 1]);
+    const before = onScreen();
+    await relaunch();
+    expect(onScreen()).toEqual(before);
   });
 
   it('série ajoutée, exercice ajouté, remplacé ou retiré : tout revient', async () => {
@@ -211,7 +224,6 @@ describe('séance en cours — retrouvée un autre jour', () => {
       ['bench_bb', 8, 60],
       ['pec_deck', 12, 45],
     ]);
-    expect(store().history.cycles[0]!.start_date).toBe(daysAgo(2));
     expect(store().currentSessionPlan).toBeNull();
     expect(await findUnfinishedSession(today())).toBeNull();
   });

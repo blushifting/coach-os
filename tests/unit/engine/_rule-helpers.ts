@@ -1,6 +1,6 @@
 /** Outils des tests de la règle qui compose les séances. */
 
-import { addDaysToKey } from '@/engine/cycle-week';
+import { addDaysToKey } from '@/engine/dates';
 import { makeMuscleGoal, MuscleIntention, type Muscle } from '@/engine/models';
 import type { Catalog } from '@/engine/catalog';
 import {

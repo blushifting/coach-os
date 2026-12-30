@@ -15,7 +15,7 @@ import {
   startUser,
   openTodaySession,
   recordFeedbackAndCommit,
-  endOfWeek,
+  toggleFavorite,
 } from '@/hooks/useEngine';
 import { makeTestPlan } from '@/test-utils/fixtures';
 import { useCoachOsStore } from '@/store';
@@ -48,15 +48,9 @@ describe('e2e — persistance complète (critère de fin Conv #3)', () => {
     const stateAvecPlan = useCoachOsStore.getState().userState!;
     stateAvecPlan.current_cycle_plan = makeTestPlan();
     stateAvecPlan.muscle_goals = muscleGoals;
-    // Sauve via endOfWeek qui passe par la transaction (sans changer d'index
-    // car on ne déclenche aucun plateau ni hit Vmax).
     useCoachOsStore.setState({ userState: stateAvecPlan });
 
     // --- 3. Génère une séance et commit un feedback ---
-    // Conv #30 — la séance est datée du JOUR : le 1er feedback d'un cycle
-    // ré-ancre `cycle.start_date` sur cette date (calendrier glissant). Une date
-    // backdatée ferait avancer `current_week_in_cycle` au re-bootstrap (tick),
-    // ce qui est le comportement voulu mais casserait l'invariant de ce test.
     const { plan, sessionId } = await openTodaySession(dateKey(new Date()));
     expect(sessionId).toBeGreaterThan(0);
     expect(plan.items.length).toBeGreaterThan(0);
@@ -120,7 +114,6 @@ describe('e2e — persistance complète (critère de fin Conv #3)', () => {
     expect(restored.history.cycles).toHaveLength(1);
 
     // --- 6. Vérification : on peut continuer à utiliser le moteur ---
-    const result = await endOfWeek();
-    expect(result.cycle_index).toBeGreaterThanOrEqual(1);
+    expect((await toggleFavorite('bench_bb')).favorite_exercise_ids).toContain('bench_bb');
   });
 });

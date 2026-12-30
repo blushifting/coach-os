@@ -48,6 +48,23 @@ export function ChevronRight({ className, ...rest }: SVGProps<SVGSVGElement>) {
 }
 
 /** Coche (favori coché, objectifs atteints). */
+/** Six points : l'élément se déplace. */
+export function GripDots({ className, ...rest }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 8 14"
+      width="8"
+      height="14"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+      {...rest}
+    >
+      {[2, 7, 12].flatMap((y) => [2, 6].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.2} />))}
+    </svg>
+  );
+}
+
 export function Check({ className, ...rest }: SVGProps<SVGSVGElement>) {
   return (
     <svg

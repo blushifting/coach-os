@@ -3,7 +3,7 @@
  *
  * Trois usages, tous globaux — il n'y a PAS d'anneau par exo (le commentaire
  * d'origine le disait, c'était vrai en #11i seulement) : l'anneau de séance de
- * `SessionRunner`, et les widgets « Cette semaine » / « Cycle » de l'accueil.
+ * `SessionRunner`.
  *
  * Pure SVG : le remplissage passe par une transition CSS sur `stroke-dasharray`,
  * rejouée à chaque re-render.

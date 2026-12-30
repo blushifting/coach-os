@@ -20,7 +20,7 @@ reste consultable par `git show b44fcd1:CLAUDE.md`.
 
 ## Organisation de `src/`
 - `engine/` — moteur pur, sans dépendance à l'interface : prescription, feedback,
-  volume, génération de programme, cycle de vie.
+  volume, règle de la séance du jour.
 - `hooks/useEngine.ts` — **toute mutation de l'état passe par là** et est
   persistée dans la même opération.
 - `lib/` — calculs pour les écrans (progrès, tableau de bord, séance), sauvegarde,
@@ -48,9 +48,9 @@ reste consultable par `git show b44fcd1:CLAUDE.md`.
 ## Commandes
 | Commande | Effet | Durée mesurée (2026-11-14) |
 |---|---|---|
-| `npx vitest run --reporter=dot` | tous les tests unitaires et d'intégration (647) | ≈ 16 s (2026-12-30) |
+| `npx vitest run --reporter=dot` | tous les tests unitaires et d'intégration (638) | ≈ 16 s (2026-12-30) |
 | `npm run build` | vérification des types (`tsc -b`) puis bundle | ≈ 4 s |
-| `npx playwright test` | parcours de bout en bout (33), 4 en parallèle, 3D coupée (`--workers=8` : 40 s) | ≈ 1 min (2026-12-30) |
+| `npx playwright test` | parcours de bout en bout (38), 4 en parallèle, 3D coupée (`--workers=8` : 40 s) | ≈ 1 min (2026-12-30) |
 | `npm run dev` | serveur de développement (port 5173, chemin `/coach-os/`) | |
 | `npm run check:rls` | vérifie de l'extérieur la sécurité de la base en ligne | |
 

@@ -7,7 +7,8 @@
  * avec un blob mis à jour mais des dérivées désynchronisées (ou inverse).
  */
 
-import type { CycleReview, SessionFeedback, SessionPlan, UserState } from '@/engine/models';
+import type { SessionFeedback, SessionPlan, UserState } from '@/engine/models';
+import type { GoalsDecision } from '@/engine/session-rule';
 import { getDb, type E1rmSnapshotRow, type SessionDraft } from './schema';
 import { serializeUserState } from './serialize';
 
@@ -154,13 +155,6 @@ export interface CommitSessionFeedbackArgs {
   state: UserState;
   sessionId: number | null;
   /**
-   * Si `true`, (ré)ancre `cycle.start_date` sur la date de ce
-   * feedback : la grille du cycle démarre à la **1re séance réellement faite**,
-   * pas à la date d'onboarding/bilan (calendrier glissant). Passé uniquement
-   * pour le tout 1er feedback du cycle (cf. `recordFeedbackAndCommit`).
-   */
-  anchorStartDate?: boolean;
-  /**
    * Exos dont la MAJ e1RM de cette séance est DÉFINITIVE (≥ 1 série
    * informative, RPE > 4+). Seuls ceux-là reçoivent un snapshot daté (→ passent
    * en confidence 'measured'). Une séance tout-4+ ne snapshote pas : un exo jamais
@@ -171,11 +165,11 @@ export interface CommitSessionFeedbackArgs {
 }
 
 export async function txCommitSessionFeedback(args: CommitSessionFeedbackArgs): Promise<void> {
-  const { feedback, state, sessionId, anchorStartDate = false, definitiveExoIds } = args;
+  const { feedback, state, sessionId, definitiveExoIds } = args;
   const db = getDb();
   await db.transaction(
     'rw',
-    [db.userState, db.sessions, db.feedbacks, db.e1rmSnapshots, db.cycles],
+    [db.userState, db.sessions, db.feedbacks, db.e1rmSnapshots],
     async () => {
       await putUserStateInTx(state);
       await db.feedbacks.add({
@@ -186,14 +180,6 @@ export async function txCommitSessionFeedback(args: CommitSessionFeedbackArgs): 
         feedback,
         created_at: nowIso(),
       });
-      if (anchorStartDate) {
-        const cycle = await db.cycles.get(feedback.cycle_index);
-        if (cycle !== undefined) {
-          await db.cycles.update(feedback.cycle_index, {
-            start_date: feedback.seance_date,
-          });
-        }
-      }
       if (sessionId !== null) {
         await db.sessions.update(sessionId, { status: 'completed', in_progress: undefined });
       }
@@ -270,18 +256,7 @@ export async function txResetE1rm(args: ResetE1rmArgs): Promise<void> {
 }
 
 // =============================================================================
-// Fin de semaine (mute juste UserState)
-// =============================================================================
-
-export async function txEndOfWeek(state: UserState): Promise<void> {
-  const db = getDb();
-  await db.transaction('rw', [db.userState], async () => {
-    await putUserStateInTx(state);
-  });
-}
-
-// =============================================================================
-// Sauvegarde du seul UserState (post-onboarding : current_cycle_plan posé)
+// Sauvegarde du seul UserState
 // =============================================================================
 
 export async function txSaveUserStateOnly(state: UserState): Promise<void> {
@@ -292,55 +267,22 @@ export async function txSaveUserStateOnly(state: UserState): Promise<void> {
 }
 
 // =============================================================================
-// Fin de cycle (sauve review + ferme cycle courant + ouvre suivant si avancé)
+// Objectifs : l'état, et la date de la décision sur le cycle ouvert
 // =============================================================================
 
-export interface EndOfCycleArgs {
-  /** State *après* `endOfCycle()` du moteur (cycle_index peut avoir avancé). */
-  state: UserState;
-  review: CycleReview;
-  /** cycle_index de celui qui se termine (peut différer de state.cycle_index). */
-  closedCycleIndex: number;
-}
-
-export async function txEndOfCycle(args: EndOfCycleArgs): Promise<void> {
-  const { state, review, closedCycleIndex } = args;
+/** `decision` `null` : l'état change, pas les objectifs (changement de mode). */
+export async function txSaveGoals(state: UserState, decision: GoalsDecision | null): Promise<void> {
   const db = getDb();
-  const today = nowIso().slice(0, 10);
-  await db.transaction(
-    'rw',
-    [db.userState, db.cycles, db.sessions],
-    async () => {
+  await db.transaction('rw', [db.userState, db.cycles], async () => {
     await putUserStateInTx(state);
-    const closed = await db.cycles.get(closedCycleIndex);
-    await db.cycles.put({
-      cycle_index: closedCycleIndex,
-      start_date: closed?.start_date ?? today,
-      end_date: today,
-      review,
-    });
-    if (state.cycle_index !== closedCycleIndex) {
-      const existingNext = await db.cycles.get(state.cycle_index);
-      if (existingNext === undefined) {
-        await db.cycles.put({
-          cycle_index: state.cycle_index,
-          start_date: today,
-          end_date: null,
-          review: null,
-        });
-      }
-    }
-    // Nettoie les séances `planned` du cycle qui se ferme : leur
-    // plan est figé sur l'ancien WeeklyTemplate et ne correspond plus à
-    // rien après régénération. On les supprime (vs `cancelled` : la séance
-    // n'a jamais été jouée, pas de bilan à garder, et le calendrier reste
-    // propre). Les séances `completed` / `skipped` du cycle clos sont
-    // préservées (historique).
-    await db.sessions
-      .where('cycle_index')
-      .equals(closedCycleIndex)
-      .and((s) => s.status === 'planned')
-      .delete();
+    if (decision === null) return;
+    const open = (await db.cycles.get(state.cycle_index)) ?? {
+      cycle_index: state.cycle_index,
+      start_date: decision.date,
+      end_date: null,
+      review: null,
+    };
+    await db.cycles.put({ ...open, goals_decision: decision });
   });
 }
 

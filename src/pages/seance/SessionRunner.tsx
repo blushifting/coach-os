@@ -7,7 +7,7 @@ import { Dialog } from '@/components/Dialog';
 import { ProgressRing } from '@/components/ProgressRing';
 import { cn } from '@/lib/cn';
 import { triggerHaptic } from '@/lib/haptics';
-import { Check } from '@/components/icons';
+import { Check, GripDots } from '@/components/icons';
 import type { Catalog } from '@/engine/catalog';
 import { ChargeType, type Exercise, type SessionPlan, type UserState } from '@/engine/models';
 import {
@@ -22,7 +22,6 @@ import { MOTION } from '@/lib/motion';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand, useToday } from '@/store/selectors';
 import { compareByCharge, displayExerciseName } from '@/lib/catalog-filter';
-import { weekdayName } from '@/lib/session-label';
 import { muscleListInSentence } from '@/lib/progress';
 import { proposeToday, type DayProposal } from '@/lib/session-proposal';
 import { useProposalSources } from '@/hooks/useProposalSources';
@@ -44,6 +43,7 @@ import { CalibrationBanner } from './CalibrationBanner';
 import { ExerciseDetailSheet } from './ExerciseDetailSheet';
 import { SessionGuide } from './SessionGuide';
 import { SetInput } from './SetInput';
+import { useReorder } from './useReorder';
 
 /**
  * Une série est "comptable pour live e1rm" si elle peut être incluse dans le
@@ -254,6 +254,16 @@ export function SessionRunner({
     return () => window.clearTimeout(t);
   }, [scrollToIdx, reducedMotion]);
 
+  // Ordre des exercices : on attrape une carte par ses points ou son logo.
+  const [moves, setMoves] = useState(0);
+  const reorder = useReorder(itemRefs, (from, to) => {
+    // Ces repères sont des positions : elles viennent de changer.
+    setRecalibratedKeys(NO_KEYS);
+    setScrollToIdx(null);
+    setMoves((n) => n + 1);
+    void engine.moveSessionExercise(from, to);
+  });
+
   // Annulation : supprime la séance de la base.
   async function handleCancel() {
     setConfirmCancel(false);
@@ -403,28 +413,12 @@ export function SessionRunner({
   return (
     <div className="flex flex-col gap-3" data-testid="session-runner">
       <Card accent data-testid="session-progress" className="flex items-center justify-between">
-        <div className="flex min-w-0 flex-col gap-1">
-          {/* Le jour de la semaine, dans les deux modes : le nom d'un jour de
-              programme n'apporte rien ici. */}
-          <span
-            className="font-display text-2xl leading-none tracking-wide text-white"
-            data-testid="session-title"
-          >
-            {weekdayName(plan.seance_date)}
+        <span className="font-display text-3xl leading-none tracking-wide text-white">Séries</span>
+        <div className="flex shrink-0 items-center gap-3.5">
+          <span className="whitespace-nowrap font-display text-3xl leading-none tabular-nums text-white">
+            <span className="text-sang-400">{done}</span>
+            <span className="text-anthracite-400"> / {total}</span>
           </span>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          {/* `whitespace-nowrap` + shrink-0 sur le wrapper pour que
-              "Séries 12/12" reste sur une ligne quand X a 2 chiffres. */}
-          <div className="flex flex-col items-end gap-0.5">
-            <span className="text-[11px] uppercase tracking-[0.18em] text-anthracite-300">
-              Séries
-            </span>
-            <span className="whitespace-nowrap font-display text-3xl leading-none tabular-nums text-white">
-              <span className="text-sang-400">{done}</span>
-              <span className="text-anthracite-400"> / {total}</span>
-            </span>
-          </div>
           <ProgressRing
             value={done}
             total={total}
@@ -500,7 +494,10 @@ export function SessionRunner({
             const doneCount = entrySets.filter((s) => s.done).length;
             const chargeType = ex?.charge;
             const allDone = entrySets.length > 0 && doneCount === entrySets.length;
-            const collapsed = isExerciseCollapsed(collapsedOverrides[item.exercise_id], entrySets);
+            // Pendant un déplacement, toutes les cartes sont repliées.
+            const collapsed =
+              reorder.compact ||
+              isExerciseCollapsed(collapsedOverrides[item.exercise_id], entrySets);
             const toggleCollapsed = () => {
               const auto = autoCollapsed.current;
               if (
@@ -529,20 +526,45 @@ export function SessionRunner({
               (item.sets[0]?.reps ?? 0) >= BODYWEIGHT_REPS_CAP;
             const note = userState?.exercise_notes[item.exercise_id];
             const repsRange = repsRangeOf(ex);
+            const name = ex ? displayExerciseName(ex, brand ?? undefined) : item.exercise_id;
+            // La carte garde sa clé quand elle change de place.
+            const twin = plan.items
+              .slice(0, i)
+              .filter((it) => it.exercise_id === item.exercise_id).length;
             return (
               <li
-                key={`${item.exercise_id}-${i}`}
+                key={`${item.exercise_id}-${twin}`}
+                style={reorder.itemStyle(i)}
                 ref={(el) => {
                   itemRefs.current[i] = el;
                 }}
               >
                 <Card
-                  className="flex flex-col gap-2"
+                  className={cn(
+                    'flex flex-col gap-2',
+                    reorder.dragging === i && 'shadow-2xl ring-1 ring-anthracite-400',
+                  )}
                   data-testid={`exo-card-${i}`}
                   data-exercise-id={item.exercise_id}
                 >
                   <header className="flex items-center gap-3">
-                    {ex !== null && <ChargeBadge charge={ex.charge} size={24} />}
+                    {/* Les six points disent que la carte se déplace ; ils tiennent dans la
+                        marge. Avec le logo, une zone de 44 px. `touch-none` : le doigt
+                        déplace la carte au lieu de faire défiler la page. */}
+                    {ex !== null && (
+                      <button
+                        type="button"
+                        aria-label={`Déplacer ${name}`}
+                        aria-roledescription="poignée, flèches haut et bas"
+                        data-testid={`btn-move-${i}`}
+                        disabled={finishing || plan.items.length < 2}
+                        className="group -my-2 -ml-4 -mr-1 flex h-11 w-11 shrink-0 cursor-grab touch-none select-none items-center rounded-lg pl-1 active:cursor-grabbing disabled:cursor-default"
+                        {...reorder.handleProps(i, plan.items.length)}
+                      >
+                        <GripDots className="mr-1 text-anthracite-300 group-disabled:invisible" />
+                        <ChargeBadge charge={ex.charge} size={24} />
+                      </button>
+                    )}
                     {/* Toucher le nom fait la même chose que la flèche. */}
                     <button
                       type="button"
@@ -552,7 +574,7 @@ export function SessionRunner({
                       className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center text-left"
                     >
                       <span className="text-sm font-semibold text-white">
-                        {ex ? displayExerciseName(ex, brand ?? undefined) : item.exercise_id}
+                        {name}
                       </span>
                       <span className="flex items-center gap-1 text-xs text-anthracite-300">
                         {/* Exo terminé : coche verte + « fait » (la couleur
@@ -595,7 +617,7 @@ export function SessionRunner({
                         se collait en haut-gauche → rendu « bugué ». */}
                     <button
                       type="button"
-                      aria-label={`Détail ${ex ? displayExerciseName(ex, brand ?? undefined) : item.exercise_id}`}
+                      aria-label={`Détail ${name}`}
                       data-testid={`btn-detail-${i}`}
                       onClick={() => setDetail({ exerciseId: item.exercise_id, itemIndex: i })}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-anthracite-700 text-anthracite-300 transition hover:bg-anthracite-600 hover:text-white"
@@ -622,7 +644,7 @@ export function SessionRunner({
                         Conv #24 — croix SVG centrée (même correctif). */}
                     <button
                       type="button"
-                      aria-label={`Retirer ${ex ? displayExerciseName(ex, brand ?? undefined) : item.exercise_id} de la séance`}
+                      aria-label={`Retirer ${name} de la séance`}
                       data-testid={`btn-remove-${i}`}
                       disabled={finishing}
                       onClick={() => setConfirmRemove(i)}
@@ -679,8 +701,11 @@ export function SessionRunner({
                       transition passe par motion-safe (reduced-motion = instantané).
                       `invisible` sort les champs repliés du parcours au clavier. */}
                   <div
+                    data-reorder-body
                     className={cn(
-                      'grid motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out',
+                      'grid',
+                      !reorder.instant &&
+                        'motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out',
                       collapsed
                         ? 'invisible grid-rows-[0fr] opacity-0'
                         : 'grid-rows-[1fr] opacity-100',
@@ -769,6 +794,8 @@ export function SessionRunner({
           })}
         </ul>
         <SessionGuide
+          // Il suit des positions : une carte déplacée le fait repartir de l'écran.
+          key={moves}
           entries={entries}
           collapsed={plan.items.map((item, i) =>
             isExerciseCollapsed(collapsedOverrides[item.exercise_id], entries[i] ?? []),

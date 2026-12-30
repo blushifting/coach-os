@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { EXERCISE_CHOICES } from '@/data/exercise-choices';
 import { Catalog } from '@/engine/catalog';
-import { daysBetween } from '@/engine/cycle-week';
+import { daysBetween } from '@/engine/dates';
 import { ExType, exercisePrimaires, MUSCLES, type Muscle } from '@/engine/models';
 import { sessionMinutes } from '@/engine/session-duration';
 import { targetsOf } from '@/engine/session-order';

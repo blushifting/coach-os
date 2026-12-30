@@ -53,6 +53,15 @@ export function goalsDraftFromState(state: UserState): GoalsDraft {
   };
 }
 
+/** Mêmes muscles, avec la même intention. Le rang ne compte pas : il n'y a plus d'ordre. */
+export function sameGoals(
+  a: UserState['muscle_goals'],
+  b: UserState['muscle_goals'],
+): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((m) => a[m]?.intention === b[m]?.intention);
+}
+
 // =============================================================================
 // Drafts → entités moteur
 // =============================================================================

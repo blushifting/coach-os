@@ -8,7 +8,7 @@
 
 import type { E1rmSnapshotRow } from '@/db/schema';
 import type { Catalog } from '@/engine/catalog';
-import { addDaysToKey } from '@/engine/cycle-week';
+import { addDaysToKey } from '@/engine/dates';
 
 /** Séances mesurées à partir desquelles une progression est crédible. */
 const MIN_MEASURES = 4;

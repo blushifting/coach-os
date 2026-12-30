@@ -8,7 +8,6 @@
  */
 
 import {
-  makePlannedExercise,
   makeWeeklyTemplate,
   type DayTemplate,
   type WeeklyTemplate,
@@ -43,37 +42,9 @@ export function buildEmptyManualPlan(
   });
 }
 
-/**
- * Reconduit un plan « à la main » pour le cycle suivant : mêmes jours / exos /
- * séries, `cycle_index` mis à jour. Les charges ne sont pas stockées dans le plan. On ne régénère donc PAS la sélection d'exos — c'est le choix de
- * l'utilisateur, on le conserve.
- */
-export function carryOverManualPlan(
-  plan: WeeklyTemplate,
-  cycleIndex: number,
-): WeeklyTemplate {
-  const days: DayTemplate[] = plan.days.map((day) => {
-    const rebuilt: DayTemplate = {
-      day_index: day.day_index,
-      label: day.label,
-      target_muscles_focus: [...day.target_muscles_focus],
-      exercises: [],
-      ...(day.custom_name !== undefined ? { custom_name: day.custom_name } : {}),
-    };
-    rebuilt.exercises = day.exercises.map((ex) =>
-      makePlannedExercise({
-        exercise_id: ex.exercise_id,
-        base_sets: ex.base_sets,
-        role: ex.role,
-        intensity_scheme: ex.intensity_scheme,
-        progression_rule: ex.progression_rule,
-      }),
-    );
-    return rebuilt;
-  });
-  return makeWeeklyTemplate({
-    cycle_index: cycleIndex,
-    rationale: plan.rationale,
-    days,
-  });
+/** Le même programme avec `sessionsPerWeek` séances : les premières restent, les nouvelles sont vides. */
+export function resizeManualPlan(plan: WeeklyTemplate | null, sessionsPerWeek: number): WeeklyTemplate {
+  const empty = buildEmptyManualPlan(sessionsPerWeek);
+  if (plan === null) return empty;
+  return { ...plan, days: empty.days.map((day, i) => plan.days[i] ?? day) };
 }

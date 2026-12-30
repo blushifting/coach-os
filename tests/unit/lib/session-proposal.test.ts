@@ -13,7 +13,15 @@ import {
 import { estimateRhythms } from '@/engine/rhythm-estimate';
 import { sessionMinutes } from '@/engine/session-duration';
 import { muscleListInSentence } from '@/lib/progress';
-import { proposeToday, toPastSession, type ProposalSources } from '@/lib/session-proposal';
+import {
+  lastGoalsDecision,
+  proposeToday,
+  reviewGoals,
+  toPastSession,
+  type ProposalSources,
+} from '@/lib/session-proposal';
+import { goalsQuestionText } from '@/lib/goals-question';
+import { addDaysToKey } from '@/engine/dates';
 import { developGoals } from '@/test-utils/fixtures';
 import { profile } from '../engine/_helpers';
 
@@ -59,7 +67,7 @@ function done(date: string, label: string, exercise_id: string, cycle_index = 1)
 }
 
 function sources(state: UserState, extra: Partial<ProposalSources> = {}): ProposalSources {
-  return { state, catalog, feedbacks: [], ...extra };
+  return { state, catalog, feedbacks: [], decision: null, ...extra };
 }
 
 describe('mode Kotsh', () => {
@@ -148,5 +156,104 @@ describe('muscleListInSentence', () => {
     expect(muscleListInSentence(['pectoraux', 'triceps', 'dos_largeur'])).toBe(
       'pectoraux, triceps et grand dorsal',
     );
+  });
+});
+
+describe('lastGoalsDecision', () => {
+  const row = { cycle_index: 1, start_date: '2026-11-02', end_date: null, review: null };
+
+  it('la décision enregistrée d’abord', () => {
+    const decision = { date: '2026-12-01', kept: true };
+    expect(lastGoalsDecision([{ ...row, cycle_index: 3, goals_decision: decision }], 3)).toBe(decision);
+  });
+
+  it('avant la 3.1 : le début du dernier cycle, sauf le premier', () => {
+    expect(lastGoalsDecision([row, { ...row, cycle_index: 2, start_date: '2026-12-10' }], 2)).toEqual({
+      date: '2026-12-10',
+      kept: false,
+    });
+    expect(lastGoalsDecision([row], 1)).toBeNull();
+    expect(lastGoalsDecision([], 1)).toBeNull();
+  });
+});
+
+describe('reviewGoals : la question sur les objectifs', () => {
+  /** Trois séances où l'exercice proposé pour les biceps n'a pas été fait. */
+  const skipping = ['2026-11-30', '2026-12-02', '2026-12-04'].map((date) => ({
+    ...done(date, '', 'bench_bb'),
+    proposed: ['bench_bb', 'bb_curl'],
+    minutes: 60,
+  }));
+  function curlState(): UserState {
+    const state = kotshState();
+    state.favorite_exercise_ids = ['bb_curl'];
+    return state;
+  }
+
+  it('muscle toujours sauté : il est nommé, et « Garder » le remet dans la séance', () => {
+    const src = sources(curlState(), { feedbacks: skipping });
+    const review = reviewGoals(src, TODAY)!;
+    expect(review.question).toEqual({ reason: 'skipped', muscles: ['biceps'] });
+    expect(goalsQuestionText(review, 4)).toEqual({
+      title: 'Biceps\u00a0: toujours un objectif\u00a0?',
+      body: "Tes biceps ont été sautés 3\u00a0fois de suite. Kotsh ne les propose plus que s'il te reste du temps.",
+      keep: 'Oui, les reproposer',
+    });
+    const ids = (s: ProposalSources) => proposeToday(s, TODAY, 90).exercises.map((e) => e.exercise_id);
+    expect(ids(src)).not.toContain('bb_curl');
+    const kept = { ...src, decision: { date: TODAY, kept: true } };
+    expect(reviewGoals(kept, TODAY)).toBeNull();
+    expect(ids(kept)).toContain('bb_curl');
+  });
+
+  it('pas assez de temps : ce qu’il faudrait compter par semaine', () => {
+    const feedbacks = Array.from({ length: 6 }, (_, i) =>
+      done(addDaysToKey(TODAY, -35 + i * 6), '', 'bench_bb'),
+    );
+    const review = reviewGoals(sources(kotshState(), { feedbacks }), TODAY)!;
+    expect(review.question.reason).toBe('time');
+    const { title, body } = goalsQuestionText(review, 4);
+    expect(title).toBe('Garder les mêmes objectifs\u00a0?');
+    expect(body).toMatch(/^Depuis 4\u00a0semaines, .+ ont eu moins de la moitié de leurs séries\. /);
+    expect(body).toMatch(/compte environ \d\u00a0séances de \d\d\u00a0min/);
+  });
+
+  it('jamais en mode programme', () => {
+    const state = { ...programmeState(), favorite_exercise_ids: ['bb_curl'] };
+    expect(reviewGoals(sources(state, { feedbacks: skipping }), TODAY)).toBeNull();
+  });
+});
+
+describe('goalsQuestionText', () => {
+  const text = (reason: 'time' | 'skipped', muscles: string[], rhythms = [{ sessions: 3, minutes: 60 }, { sessions: 4, minutes: 45 }]) =>
+    goalsQuestionText({ question: { reason, muscles: muscles as never }, rhythms }, 5);
+
+  it('pas assez de temps : les muscles sont dans la phrase, comptés au-delà de trois', () => {
+    const start = (muscles: string[]) => text('time', muscles).body.split('. ')[0];
+    expect(start(['biceps', 'abdos'])).toBe(
+      'Depuis 4\u00a0semaines, tes biceps et tes abdominaux ont eu moins de la moitié de leurs séries',
+    );
+    expect(start(['dos_largeur'])).toBe(
+      'Depuis 4\u00a0semaines, ton grand dorsal a eu moins de la moitié de ses séries',
+    );
+    expect(start(['biceps', 'abdos', 'triceps', 'mollets'])).toContain('4\u00a0muscles sur 5 ont eu');
+    expect(start(['biceps', 'abdos', 'triceps', 'mollets', 'ischios'])).toContain('tous tes muscles ont eu');
+    expect(text('time', ['biceps']).body).toMatch(
+      / Pour tout remplir, compte environ 3\u00a0séances de 60\u00a0min ou 4\u00a0de 45\u00a0min par semaine\.$/,
+    );
+    expect(text('time', ['biceps'], []).body).toMatch(/leurs séries\.$/);
+  });
+
+  it('muscles sautés : accordés, et nommés', () => {
+    expect(text('skipped', ['biceps', 'abdos'])).toEqual({
+      title: 'Toujours des objectifs\u00a0?',
+      body: "Tes biceps et tes abdominaux ont été sautés 3\u00a0fois de suite. Kotsh ne les propose plus que s'il te reste du temps.",
+      keep: 'Oui, les reproposer',
+    });
+    expect(text('skipped', ['dos_largeur'])).toEqual({
+      title: 'Grand dorsal\u00a0: toujours un objectif\u00a0?',
+      body: "Ton grand dorsal a été sauté 3\u00a0fois de suite. Kotsh ne le propose plus que s'il te reste du temps.",
+      keep: 'Oui, le reproposer',
+    });
   });
 });

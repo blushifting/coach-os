@@ -6,33 +6,33 @@
  *     - « Choisir mes exercices » : un écran par muscle, fin ;
  *     - « Construire mon programme moi-même » : nombre de séances, construction.
  *
- * Nouveau passage (`?restart=1`, depuis le Profil ou le bilan de cycle) : même
- * parcours sans le poids, à partir des choix actuels ; il démarre un nouveau
- * cycle. `&etape=depart` l'ouvre directement sur la carte de départ (changer de
- * mode). Les écrans d'exercices ne concernent alors que les muscles sans aucun
- * favori (ceux qu'on vient d'ajouter, le plus souvent).
+ * Depuis le Profil ou la question de l'accueil, une partie du même parcours, à
+ * partir des choix actuels. Rien ne redémarre :
+ *   - `?restart=1` : les objectifs, puis les exercices des muscles sans aucun
+ *     favori (ceux qu'on vient d'ajouter, le plus souvent). Le mode ne change pas ;
+ *   - `?restart=1&etape=depart` : le mode, à partir de la carte de départ.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Dialog } from '@/components/Dialog';
 import { WeightDial, WeightNumber } from '@/components/WeightDial';
 import { EXERCISE_CHOICES } from '@/data/exercise-choices';
 import { startUser as engineStartUser } from '@/engine/engine';
-import { SuggestedAction, makePlannedExercise } from '@/engine/models';
+import { makePlannedExercise } from '@/engine/models';
 import type { Muscle, UserState, WeeklyTemplate } from '@/engine/models';
 import { estimateRhythms } from '@/engine/rhythm-estimate';
 import { initialGrowthThresholds } from '@/engine/volume';
 import {
   bootstrap,
-  endOfCycle,
+  changeGoals,
   setCurrentCyclePlan,
   setFavoriteExercises,
   startUser,
-  updateProfile,
 } from '@/hooks/useEngine';
 import { requestBackup } from '@/lib/backup';
-import { buildEmptyManualPlan } from '@/lib/manual-plan';
+import { dateKey } from '@/lib/dashboard';
+import { resizeManualPlan } from '@/lib/manual-plan';
 import {
   buildMuscleGoals,
   buildProfile,
@@ -49,6 +49,7 @@ import {
   type OnboardingDraft,
 } from '@/lib/onboarding-state';
 import { useCoachOsStore } from '@/store';
+import { useToday } from '@/store/selectors';
 import { EndCard } from './EndCard';
 import { ExerciseChoiceCard, StartCard } from './ExerciseCards';
 import { SessionsCard } from './ModeCards';
@@ -72,20 +73,24 @@ const DEFAULT_PICK_MS = 550;
 
 /** Part de la barre d'avancement pour les cartes communes à tous les parcours. */
 const COMMON_SHARE = 0.4;
+const COMMON_STEPS: readonly Step[] = ['weight', 'develop', 'maintain', 'preset', 'start'];
 
 /**
- * Avancement entre 0 et 1. Le nombre de cartes après celle de départ dépend des
- * muscles choisis : compté sur l'ensemble, il ferait reculer la barre pendant
- * qu'on avance. Les cartes communes ont donc une part fixe.
+ * Avancement entre 0 et 1. Le nombre de cartes qui suivent dépend des muscles
+ * choisis : compté sur l'ensemble, il ferait reculer la barre pendant qu'on avance.
+ * Les cartes communes ont donc une part fixe.
  */
 function progressOf(index: number, steps: readonly Step[]): number {
-  const common = steps.indexOf('start') + 1;
+  const common = steps.filter((s) => COMMON_STEPS.includes(s)).length;
+  if (common === steps.length) return (index + 1) / common;
   if (index < common) return (COMMON_SHARE * (index + 1)) / common;
   return COMMON_SHARE + ((1 - COMMON_SHARE) * (index + 1 - common)) / (steps.length - common);
 }
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const today = dateKey(useToday());
   const catalog = useCoachOsStore((s) => s.catalog);
   const userState = useCoachOsStore((s) => s.userState);
   const [search] = useSearchParams();
@@ -94,6 +99,9 @@ export default function OnboardingPage() {
     search.get('restart') === '1' ? userState : null,
   );
   const isRestart = start !== null;
+  const editsMode = isRestart && search.get('etape') === 'depart';
+  const editsGoals = isRestart && !editsMode;
+  const currentProgram = start?.build_mode === 'manual' ? start.current_cycle_plan : null;
 
   const [draft, setDraft] = useState<OnboardingDraft>(() =>
     start !== null ? draftFromUserState(start) : makeInitialDraft(),
@@ -107,10 +115,10 @@ export default function OnboardingPage() {
     useState<ReadonlySet<string> | null>(null);
   const presetApplied = maintenanceBeforePreset !== null;
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(previousFavorites));
-  const [plan, setPlan] = useState<WeeklyTemplate | null>(null);
+  const [plan, setPlan] = useState<WeeklyTemplate | null>(currentProgram);
 
   const [step, setStep] = useState<Step>(() =>
-    start === null ? 'weight' : search.get('etape') === 'depart' ? 'start' : 'develop',
+    !isRestart ? 'weight' : editsMode ? 'start' : 'develop',
   );
   const [direction, setDirection] = useState<'right' | 'left'>('right');
   const [submitting, setSubmitting] = useState(false);
@@ -138,12 +146,15 @@ export default function OnboardingPage() {
   const steps = useMemo<Step[]>(
     () => [
       ...(isRestart ? [] : (['weight'] as Step[])),
-      'develop',
-      presetApplied ? 'preset' : 'maintain',
-      'start',
-      ...(auto ? [...screenSteps, 'end' as Step] : (['sessions', 'builder'] as Step[])),
+      ...(editsMode ? [] : (['develop', presetApplied ? 'preset' : 'maintain'] as Step[])),
+      ...(editsGoals ? [] : (['start'] as Step[])),
+      ...(auto
+        ? [...screenSteps, 'end' as Step]
+        : editsGoals
+          ? []
+          : (['sessions', 'builder'] as Step[])),
     ],
-    [isRestart, presetApplied, auto, screenSteps],
+    [isRestart, editsMode, editsGoals, presetApplied, auto, screenSteps],
   );
   const index = Math.max(0, steps.indexOf(step));
   const isLast = index === steps.length - 1;
@@ -172,10 +183,10 @@ export default function OnboardingPage() {
     return engineStartUser(profile, catalog, { muscleGoals: buildMuscleGoals(draft) });
   }, [catalog, step, profile, draft]);
 
-  // Programme à construire : des séances vides, autant que demandé.
+  // Programme à construire : autant de séances que demandé, celles d'avant gardées.
   useEffect(() => {
     if (step === 'builder' && (plan === null || plan.days.length !== draft.sessionsPerWeek)) {
-      setPlan(buildEmptyManualPlan(draft.sessionsPerWeek));
+      setPlan(resizeManualPlan(plan, draft.sessionsPerWeek));
     }
   }, [step, plan, draft.sessionsPerWeek]);
 
@@ -268,14 +279,10 @@ export default function OnboardingPage() {
     setSubmitting(true);
     try {
       const muscleGoals = buildMuscleGoals(draft);
-      const manualPlan = auto ? null : (plan ?? buildEmptyManualPlan(draft.sessionsPerWeek));
+      // Le programme n'est réécrit que s'il vient d'être construit.
+      const manualPlan = step === 'builder' ? plan : null;
       if (isRestart) {
-        await updateProfile(profile);
-        await endOfCycle({
-          action: SuggestedAction.AJUSTER_OBJECTIFS,
-          nextBuildMode: draft.buildMode,
-          newMuscleGoals: muscleGoals,
-        });
+        await changeGoals({ profile, muscleGoals, buildMode: draft.buildMode, today });
       } else {
         await startUser({ profile, muscleGoals, buildMode: draft.buildMode });
       }
@@ -293,10 +300,10 @@ export default function OnboardingPage() {
 
   const finishLabel = submitting
     ? isRestart
-      ? 'Redémarrage…'
+      ? 'Validation…'
       : 'Création…'
     : isRestart
-      ? 'Démarrer le nouveau cycle'
+      ? 'Valider'
       : auto
         ? "Aller à l'accueil"
         : 'Démarrer mon programme';
@@ -452,13 +459,15 @@ export default function OnboardingPage() {
       <Dialog
         open={confirmCancel}
         title="Abandonner la modification ?"
-        description="Tes choix ne seront pas enregistrés. Ton cycle en cours reste actif tel quel."
+        description="Tes choix ne seront pas enregistrés. Tes objectifs et tes séances sont conservés."
         confirmLabel="Abandonner"
         cancelLabel="Continuer la modification"
         destructive
         onConfirm={() => {
           setConfirmCancel(false);
-          navigate('/profil', { replace: true });
+          // On revient d'où l'on vient : le Profil, ou la question de l'accueil.
+          if (location.key === 'default') navigate('/profil', { replace: true });
+          else navigate(-1);
         }}
         onCancel={() => setConfirmCancel(false)}
       />

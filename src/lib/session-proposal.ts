@@ -11,14 +11,18 @@
  * restent en base et sont ignorés.
  */
 
+import type { CycleRow, FeedbackRow } from '@/db/schema';
 import type { Catalog } from '@/engine/catalog';
+import { goalsQuestion, type GoalsQuestion } from '@/engine/goals-check';
 import type { DayTemplate, Muscle, SessionFeedback, UserState } from '@/engine/models';
-import { estimateRhythms } from '@/engine/rhythm-estimate';
+import { estimateRhythms, type Rhythm } from '@/engine/rhythm-estimate';
 import type { ExerciseSets } from '@/engine/session-duration';
 import {
   composeSession,
   usualMinutes,
+  type GoalsDecision,
   type PastSession,
+  type RuleInput,
   type RuleState,
 } from '@/engine/session-rule';
 import { suggestNextSession } from './session-suggestion';
@@ -41,6 +45,35 @@ export interface ProposalSources {
   readonly state: UserState;
   readonly catalog: Catalog;
   readonly feedbacks: readonly SessionFeedback[];
+  /** Dernière réponse ou dernier changement d'objectifs. */
+  readonly decision: GoalsDecision | null;
+}
+
+/**
+ * Avant la 3.1, changer d'objectifs ouvrait un cycle : le début du dernier date
+ * donc le dernier changement possible. Le premier cycle n'a rien changé.
+ */
+export function lastGoalsDecision(
+  cycles: readonly CycleRow[],
+  cycleIndex: number,
+): GoalsDecision | null {
+  const open = cycles.find((c) => c.cycle_index === cycleIndex);
+  if (open === undefined) return null;
+  if (open.goals_decision !== undefined) return open.goals_decision;
+  return open.cycle_index > 1 ? { date: open.start_date, kept: false } : null;
+}
+
+export function proposalSourcesOf(
+  state: UserState,
+  catalog: Catalog,
+  history: { readonly feedbacks: readonly FeedbackRow[]; readonly cycles: readonly CycleRow[] },
+): ProposalSources {
+  return {
+    state,
+    catalog,
+    feedbacks: history.feedbacks.map((r) => r.feedback),
+    decision: lastGoalsDecision(history.cycles, state.cycle_index),
+  };
 }
 
 /** Mode « Kotsh compose tes séances » : le défaut, et le sens de 'auto'. */
@@ -76,13 +109,13 @@ export function toPastSession(feedback: SessionFeedback): PastSession {
   };
 }
 
-let lastEstimate: { readonly key: string; readonly minutes: number | null } | null = null;
+let lastEstimate: { readonly key: string; readonly rhythms: readonly Rhythm[] } | null = null;
 
 /**
- * Temps de départ : la durée du premier rythme estimé. L'estimation simule des
- * dizaines de séances : on garde la dernière, tant que rien n'a changé.
+ * Rythmes estimés pour ces objectifs. L'estimation simule des dizaines de séances :
+ * on garde la dernière, tant que rien n'a changé.
  */
-function startingMinutes(state: RuleState, catalog: Catalog): number | null {
+function rhythmsFor(state: RuleState, catalog: Catalog): readonly Rhythm[] {
   const key = JSON.stringify([
     state.muscle_goals,
     state.volume_min,
@@ -90,16 +123,22 @@ function startingMinutes(state: RuleState, catalog: Catalog): number | null {
     catalog.length,
   ]);
   if (lastEstimate?.key !== key) {
-    lastEstimate = { key, minutes: estimateRhythms(state, catalog)[0]?.minutes ?? null };
+    lastEstimate = { key, rhythms: estimateRhythms(state, catalog) };
   }
-  return lastEstimate.minutes;
+  return lastEstimate.rhythms;
+}
+
+function ruleInput({ state, catalog, feedbacks, decision }: ProposalSources): RuleInput {
+  return { state, catalog, history: feedbacks.map(toPastSession), decision };
 }
 
 function composeToday(src: ProposalSources, date: string, asked: number | null): DayProposal {
-  const { state, catalog } = src;
-  const history = src.feedbacks.map(toPastSession);
-  const minutes = asked ?? usualMinutes(history, () => startingMinutes(state, catalog));
-  const session = composeSession({ state, catalog, history, decision: null }, date, minutes);
+  const input = ruleInput(src);
+  // Temps de départ : la durée du premier rythme estimé.
+  const minutes =
+    asked ??
+    usualMinutes(input.history, () => rhythmsFor(src.state, src.catalog)[0]?.minutes ?? null);
+  const session = composeSession(input, date, minutes);
   return {
     exercises: session.exercises.map(({ exercise_id, sets }) => ({ exercise_id, sets })),
     extras: session.extras,
@@ -107,6 +146,24 @@ function composeToday(src: ProposalSources, date: string, asked: number | null):
     minutes,
     day: null,
     restAfter: null,
+  };
+}
+
+export interface GoalsReview {
+  readonly question: GoalsQuestion;
+  /** Rythmes qui rempliraient les objectifs, quand c'est le temps qui manque. */
+  readonly rhythms: readonly Rhythm[];
+}
+
+/** La question à poser sur les objectifs avant la séance du jour `date`. Mode Kotsh seulement. */
+export function reviewGoals(src: ProposalSources, date: string): GoalsReview | null {
+  if (!isKotshMode(src.state)) return null;
+  const input = ruleInput(src);
+  const question = goalsQuestion(input, date);
+  if (question === null) return null;
+  return {
+    question,
+    rhythms: question.reason === 'time' ? rhythmsFor(src.state, src.catalog) : [],
   };
 }
 

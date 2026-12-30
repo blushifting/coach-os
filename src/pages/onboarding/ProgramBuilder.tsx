@@ -367,8 +367,8 @@ function PedagogyPanel({
             chacun&nbsp;: assez pour progresser, pas trop pour bien récupérer.
           </p>
           <p>
-            Tu avances par cycles de 5 semaines&nbsp;: les charges montent au fil
-            des séances, et Kotsh les ajuste selon tes résultats.
+            Les charges montent au fil des séances&nbsp;: Kotsh les ajuste selon tes
+            résultats.
           </p>
         </div>
       )}

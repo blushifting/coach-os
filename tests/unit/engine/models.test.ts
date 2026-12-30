@@ -22,7 +22,6 @@ import {
   makeMuscleGoal,
   makePlannedExercise,
   makeWeeklyTemplate,
-  makeCycleReview,
   makeEquipmentOverride,
   makeUserState,
   makeProfile,
@@ -105,24 +104,6 @@ describe('ProgressionRule', () => {
   it('expose la règle du moteur custom', () => {
     // Bloc O — seul ISRAETEL_VOLUME subsiste (règles d'auteur retirées).
     expect(ProgressionRule.ISRAETEL_VOLUME).toBe('israetel_volume');
-  });
-});
-
-// =============================================================================
-// 6. CycleReview
-// =============================================================================
-
-describe('CycleReview', () => {
-  it('warnings vide par défaut', () => {
-    const rev = makeCycleReview({
-      cycle_index: 1,
-      muscles_undertrained: [],
-      muscles_overshoot: [],
-      adherence_pct: 0.9,
-      volume_total_kg: 12345.0,
-      PRs: [['bench_bb', 100.0]],
-    });
-    expect(rev.warnings).toEqual([]);
   });
 });
 

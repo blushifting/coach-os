@@ -49,7 +49,8 @@ export function RepRangeSuggestionCard({
 
   return (
     <Card
-      className="flex flex-col gap-2 border border-blue-700/40 bg-blue-900/20 motion-safe:animate-reveal-up"
+      tone="info"
+      className="flex flex-col gap-2 motion-safe:animate-reveal-up"
       style={style}
       data-testid={`summary-rep-range-${suggestion.exercise_id}`}
     >

@@ -10,6 +10,8 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
    * accentuer la card de séance principale, le bilan, etc.
    */
   readonly accent?: boolean;
+  /** `info` : fond bleu, une information ou une question. */
+  readonly tone?: 'default' | 'info';
 }
 
 export function Card({
@@ -17,6 +19,7 @@ export function Card({
   children,
   padded = true,
   accent = false,
+  tone = 'default',
   ...rest
 }: CardProps) {
   return (
@@ -27,7 +30,10 @@ export function Card({
         //     simuler un éclairage par dessus (effet "plaque").
         //   - bordure légèrement plus claire et translucide (anthracite-600/55).
         //   - shadow-card-soft = ombre extérieure douce + inset clair.
-        'relative rounded-2xl border border-anthracite-600/55 bg-gradient-to-b from-anthracite-800 to-anthracite-900 shadow-card-soft',
+        'relative rounded-2xl border shadow-card-soft',
+        tone === 'info'
+          ? 'border-blue-700/50 bg-[#16203a]'
+          : 'border-anthracite-600/55 bg-gradient-to-b from-anthracite-800 to-anthracite-900',
         padded && 'p-4',
         accent && 'pl-5', // marge gauche pour ne pas écraser le texte
         className,

@@ -4,9 +4,8 @@ import { startUser } from '@/engine/engine';
 import { getDb } from '@/db';
 import {
   txCommitSessionFeedback,
-  txEndOfCycle,
-  txEndOfWeek,
   txInitUser,
+  txSaveGoals,
   txSaveSessionPlan,
 } from '@/db/transactions';
 import { loadUserState } from '@/db/repositories/userState.repo';
@@ -102,81 +101,29 @@ describe('transactions.ts — atomicité blob ↔ tables dérivées', () => {
     expect(snaps[0]?.e1rm).toBe(100);
   });
 
-  it('txCommitSessionFeedback ré-ancre start_date sur la date du feedback si anchorStartDate', async () => {
+  it('txSaveGoals date la décision sur le cycle ouvert, sans toucher aux autres', async () => {
     const state = startUser(makeTestProfile(), new Catalog());
     await txInitUser(state);
-    // start_date placeholder (onboarding) distinct de la 1re séance.
-    await getDb().cycles.update(1, { start_date: '2026-05-01' });
-
-    const feedback: SessionFeedback = {
-      seance_date: '2026-05-06',
-      week_in_cycle: 1,
-      cycle_index: 1,
-      rpe_target: 7,
-      label: 'A',
-      sets: [],
-    };
-    await txCommitSessionFeedback({ feedback, state, sessionId: null, anchorStartDate: true });
-
-    const cycles = await listAllCycles();
-    expect(cycles[0]?.start_date).toBe('2026-05-06');
-  });
-
-  it('txCommitSessionFeedback ne touche pas start_date sans anchorStartDate', async () => {
-    const state = startUser(makeTestProfile(), new Catalog());
-    await txInitUser(state);
-    await getDb().cycles.update(1, { start_date: '2026-05-01' });
-
-    const feedback: SessionFeedback = {
-      seance_date: '2026-05-06',
-      week_in_cycle: 1,
-      cycle_index: 1,
-      rpe_target: 7,
-      label: 'A',
-      sets: [],
-    };
-    await txCommitSessionFeedback({ feedback, state, sessionId: null });
-
-    const cycles = await listAllCycles();
-    expect(cycles[0]?.start_date).toBe('2026-05-01');
-  });
-
-  it('txEndOfWeek met à jour uniquement userState', async () => {
-    const state = startUser(makeTestProfile(), new Catalog());
-    await txInitUser(state);
-    state.current_week_in_cycle = 2;
-    await txEndOfWeek(state);
-    expect((await loadUserState())?.current_week_in_cycle).toBe(2);
-  });
-
-  it('txEndOfCycle ferme le cycle courant et ouvre le suivant si avancé', async () => {
-    const state = startUser(makeTestProfile(), new Catalog());
-    await txInitUser(state);
-
-    // Simule l'avancement post-endOfCycle (cycle_index passe à 2)
+    const closed = (await getDb().cycles.get(1))!;
     state.cycle_index = 2;
-    state.current_week_in_cycle = 1;
-    const review = {
-      cycle_index: 1,
-      muscles_undertrained: [],
-      muscles_overshoot: [],
-      adherence_pct: 100,
-      volume_total_kg: 0,
-      PRs: [] as Array<[string, number]>,
-      warnings: [],
-    };
-    await txEndOfCycle({
-      state,
-      review,
-      closedCycleIndex: 1,
+    await getDb().cycles.put({ cycle_index: 2, start_date: '2026-11-01', end_date: null, review: null });
+
+    await txSaveGoals(state, { date: '2026-12-30', kept: true });
+    const [first, open] = await listAllCycles();
+    expect(first).toEqual(closed);
+    expect(open).toEqual({
+      cycle_index: 2,
+      start_date: '2026-11-01',
+      end_date: null,
+      review: null,
+      goals_decision: { date: '2026-12-30', kept: true },
     });
 
-    const cycles = await listAllCycles();
-    expect(cycles).toHaveLength(2);
-    expect(cycles[0]?.end_date).not.toBeNull();
-    expect(cycles[0]?.review).not.toBeNull();
-    expect(cycles[1]?.cycle_index).toBe(2);
-    expect((await loadUserState())?.cycle_index).toBe(2);
+    // Mêmes objectifs (changement de mode) : la date ne bouge pas.
+    state.build_mode = 'manual';
+    await txSaveGoals(state, null);
+    expect((await loadUserState())?.build_mode).toBe('manual');
+    expect((await listAllCycles())[1]?.goals_decision?.date).toBe('2026-12-30');
   });
 
   it('rollback : si une étape échoue dans la transaction, rien n\'est commit', async () => {

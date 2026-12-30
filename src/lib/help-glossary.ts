@@ -56,20 +56,20 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
     body: 'Variante où le muscle est travaillé en position allongée — meilleure stimulation pour la prise de muscle. Ex : curl incliné pour le biceps, extension triceps au-dessus de la tête.',
   },
   volumeHebdo: {
-    title: 'Volume hebdo',
+    title: 'Volume',
     body:
-      "Le nombre de séries faites pour un muscle dans la semaine. C'est ce qui compte le plus pour le faire grossir. " +
+      "Le nombre de séries faites pour un muscle en 7 jours. C'est ce qui compte le plus pour le faire grossir. " +
       "Une série compte en entier pour le muscle principal de l'exercice, et pour une demie pour les muscles synergistes, ceux qui aident. " +
       "Exemple : une série de développé couché compte 1 pour les pectoraux et 0,5 pour les triceps.",
   },
   vminmax: {
     title: 'Objectif de séries',
     body:
-      "Le trait sur une barre de volume : le nombre de séries à atteindre dans la semaine pour ce muscle. " +
+      "Le trait sur une barre de volume : le nombre de séries à atteindre en 7 jours pour ce muscle. " +
       "À développer : autour de 10 selon le muscle. En dessous, il progresse peu. " +
       "À entretenir : un peu moins de la moitié, assez pour le garder à son niveau. " +
       "Sans objectif : pas de trait. " +
-      "Au-delà de 20 séries par semaine, le volume est élevé : rien d'interdit, mais le gain en plus est incertain.",
+      "Au-delà de 20 séries en 7 jours, le volume est élevé : rien d'interdit, mais le gain en plus est incertain.",
   },
   intention: {
     title: 'Développer, entretenir ou sans objectif',

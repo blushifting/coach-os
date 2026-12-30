@@ -1,18 +1,9 @@
-/**
- * Modèle de volume Israetel simplifié.
- *
- * Référence :
- *   - recherche/03_modele_mathematique.md, §5, §7, §8.1 (legacy)
- *   - recherche/09_programmation.md, §3.3, §4.5, §5.1 (extension par MuscleGoal)
- */
+/** Volume par muscle : repères d'un muscle à développer ou à entretenir, zone haute. */
 
 import type {
   UserState,
-  SessionFeedback,
-  Muscle,
 } from './models';
 import { MuscleIntention } from './models';
-import { CYCLE_WEEKS } from './cycle-week';
 
 // =============================================================================
 // 1. V_min par muscle (cf. 03_§8.1)
@@ -62,7 +53,6 @@ export const V_MIN_BASE: Readonly<Record<string, number>> = {
  * Remplace l'ancien repère haut par muscle (`V_min × 1,8`, sans source propre).
  */
 export const VOLUME_HIGH_MARK = 20;
-
 
 export const MAX_SETS_PER_EXERCISE_PER_SESSION = 5;
 
@@ -128,122 +118,3 @@ export function displayMark(mark: number | null): number | null {
 export function maintenanceFloor(growthThreshold: number): number {
   return Math.max(MAINTENANCE_MIN_SETS, growthThreshold * MAINTENANCE_FACTOR);
 }
-
-/**
- * Refonte remplissage (recherche/09b, 2026-07) — le générateur vise un peu
- * au-dessus du seuil de croissance pour un muscle à développer : viser le seuil
- * sec est trop conservateur depuis que le volume est fixe sur le cycle.
- *
- * Étape 3 du dump 2.4 : la cible s'exprimait comme « seuil + 20 % de la bande
- * jusqu'au repère haut (seuil × 1,8) », soit seuil × 1,16. Le repère haut par
- * muscle a disparu (zone haute commune, `VOLUME_HIGH_MARK`) ; la cible est
- * gardée telle quelle, écrite directement. L'entretien n'est pas relevé.
- */
-export const DEVELOP_TARGET_FACTOR = 1.16;
-
-/**
- * Volume cible du cycle pour ce muscle (séries pondérées).
- *
- * Nb de séries par exo identique chaque semaine : la progression passe par la
- * charge et les reps (`progression.ts`), pas par le volume.
- *
- *   - sans objectif → 0 (suivi, mais aucune cible : D1)
- *   - Entretenir    → le plancher d'entretien
- *   - Développer    → seuil de croissance × `DEVELOP_TARGET_FACTOR`
- */
-export function effectiveCycleTargetVolume(
-  state: UserState,
-  muscle: string,
-): number {
-  const goal = state.muscle_goals[muscle];
-  const mark = volumeMark(state, muscle);
-  if (goal === undefined || mark === null) return 0;
-  if (goal.intention === MuscleIntention.DEVELOPPER) {
-    return mark * DEVELOP_TARGET_FACTOR;
-  }
-  return mark;
-}
-
-// =============================================================================
-// 6. Décompte des séries effectivement réalisées
-// =============================================================================
-
-/**
- * Compte le volume hebdo réalisé pour chaque muscle, agrégé sur les N
- * dernières (cycle_index, week_in_cycle) distincts.
- */
-export function countWeeklyVolume(
-  history: readonly SessionFeedback[],
-  musclesOf: Readonly<Record<string, Readonly<Record<string, number>>>>,
-  weeks = 1,
-): Record<string, number> {
-  if (history.length === 0) {
-    return {};
-  }
-  const keysSeen: Array<readonly [number, number]> = [];
-  for (let i = history.length - 1; i >= 0; i--) {
-    const s = history[i]!;
-    const k: readonly [number, number] = [s.cycle_index, s.week_in_cycle];
-    if (!keysSeen.some((x) => x[0] === k[0] && x[1] === k[1])) {
-      keysSeen.push(k);
-    }
-    if (keysSeen.length >= weeks) {
-      break;
-    }
-  }
-  const inSet = (k0: number, k1: number) =>
-    keysSeen.some((x) => x[0] === k0 && x[1] === k1);
-
-  const volumes: Record<string, number> = {};
-  for (const s of history) {
-    if (!inSet(s.cycle_index, s.week_in_cycle)) continue;
-    for (const f of s.sets) {
-      const mus = musclesOf[f.exercise_id] ?? {};
-      for (const [m, coef] of Object.entries(mus)) {
-        volumes[m] = (volumes[m] ?? 0) + coef;
-      }
-    }
-  }
-  return volumes;
-}
-
-// =============================================================================
-// 7. Avancement hebdomadaire
-//    (Chantier B — plus de détection de plateau ici : le plateau est désormais
-//     purement indicatif, calculé au bilan de cycle via le Δe1RM moyen, cf.
-//     lifecycle.classifyMusclesOutcome. Pas de saut de semaine.)
-// =============================================================================
-
-/**
- * Décide la semaine suivante. Renvoie un libellé d'événement.
- *
- * Avance d'une semaine jusqu'à la dernière du cycle. Ensuite, rien : la bascule
- * de cycle est faite exclusivement par `endOfCycle` (bilan validé par
- * l'utilisateur, bump `cycle_index`).
- */
-export function advanceWeek(state: UserState): string {
-  const w = state.current_week_in_cycle;
-  if (w >= CYCLE_WEEKS) return `semaine_${CYCLE_WEEKS}_stable`;
-  state.current_week_in_cycle = w + 1;
-  return `semaine_suivante_${state.current_week_in_cycle}`;
-}
-
-/**
- * Assiduité du cycle courant (Conv A, plan 11) — métrique UNIFIÉE pour toute
- * l'app : séances faites (TOUTES, séances libres comprises) / séances prévues sur
- * les `CYCLE_WEEKS` semaines du cycle.
- *
- * La valeur brute peut dépasser 1 (séances libres qui gonflent le numérateur) ;
- * c'est voulu au niveau du calcul, l'affichage plafonne à 100 %.
- */
-export function cycleAdherence(state: UserState): number {
-  const plan = state.current_cycle_plan;
-  if (plan === null || plan.days.length === 0) return 0;
-  const done = state.history.filter(
-    (s) => s.cycle_index === state.cycle_index && s.week_in_cycle <= CYCLE_WEEKS,
-  ).length;
-  return done / (plan.days.length * CYCLE_WEEKS);
-}
-
-// Re-export (Muscle est défini dans models).
-export type { Muscle };

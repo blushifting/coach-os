@@ -190,6 +190,8 @@ const cycleRowSchema = z.object({
   // accepter les exports antérieurs, mais ignoré à l'import.
   programme_id: z.string().nullable().optional(),
   review: z.union([z.null(), z.object({}).passthrough()]),
+  // Absent avant la 3.1.
+  goals_decision: z.object({ date: z.string(), kept: z.boolean() }).optional(),
 });
 
 const equipmentOverrideRowSchema = z.object({

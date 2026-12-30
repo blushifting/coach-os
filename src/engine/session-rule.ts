@@ -15,7 +15,7 @@
 
 import { EXERCISE_CHOICES } from '@/data/exercise-choices';
 import type { Catalog } from './catalog';
-import { daysBetween } from './cycle-week';
+import { daysBetween } from './dates';
 import { exercisePrimaires, type Muscle, type UserState } from './models';
 import { minutesPerSet, setupMinutes, type ExerciseSets } from './session-duration';
 import { orderSession, targetsOf, type Target } from './session-order';

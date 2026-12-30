@@ -16,6 +16,7 @@ import { e1rmConfidenceFor } from '@/lib/calibration-status';
 import { ChevronLeft } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { useRecall } from '@/lib/first-steps';
+import { usePageAnimation } from '@/layout/usePageAnimation';
 import { SessionRunner } from './SessionRunner';
 
 /**
@@ -52,6 +53,7 @@ export default function SeancePage() {
 
   const [finishing, setFinishing] = useState(false);
   const recall = useRecall();
+  const { enter } = usePageAnimation();
 
   useWakeLock(currentSessionPlan !== null);
 
@@ -158,6 +160,15 @@ export default function SeancePage() {
       prev.items.every((it, i) => it.exercise_id === currentSessionPlan.items[i]!.exercise_id);
     if (sameShape) return; // rien à faire — le store garde les entries.
 
+    // Même contenu dans un autre ordre (`moveSessionExercise`) : les saisies ont déjà
+    // suivi. La fusion ci-dessous, position par position, les effacerait.
+    const contentOf = (plan: SessionPlan) =>
+      plan.items
+        .map((it) => it.exercise_id)
+        .sort()
+        .join();
+    if (contentOf(prev) === contentOf(currentSessionPlan)) return;
+
     // Ajout/retrait d'exo en cours de séance (le nb d'items change) :
     // `addExerciseToCurrentSession` / `removeExerciseFromCurrentSession` ont
     // DÉJÀ mis à jour `currentSessionEntries` en lockstep avec le plan. On ne
@@ -220,7 +231,7 @@ export default function SeancePage() {
 
   return (
     <div
-      className="flex h-full flex-1 flex-col bg-anthracite-950"
+      className={cn('flex h-full flex-1 flex-col bg-anthracite-950', enter)}
       data-testid="seance-page"
     >
       <header

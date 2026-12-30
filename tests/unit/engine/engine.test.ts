@@ -1,25 +1,23 @@
-/**
- * Tests bout-en-bout du moteur (port de prototype/tests/test_engine_v2_e2e.py).
- */
+/** Démarrer, composer une séance, enregistrer ce qui a été fait. */
 
 import { describe, expect, it } from 'vitest';
 import { developGoals } from '@/test-utils/fixtures';
 import { Catalog } from '@/engine/catalog';
 import {
   buildSessionPlan,
-  endOfCycle,
-  endOfWeek,
-  generateSession,
   recordFeedback,
   replaceSessionItem,
   startUser,
 } from '@/engine/engine';
 import { makeTestPlan } from '@/test-utils/fixtures';
+import { MuscleIntention } from '@/engine/models';
 import type {
   SessionFeedback,
   SessionPlan,
   SetFeedback,
+  UserState,
 } from '@/engine/models';
+import { addDaysToKey } from '@/engine/dates';
 import { profile } from './_helpers';
 
 const catalog = new Catalog();
@@ -46,149 +44,55 @@ function faithfulFeedbackFromPlan(plan: SessionPlan): SessionFeedback {
   };
 }
 
-function addDays(iso: string, days: number): string {
-  const d = new Date(iso + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+/** La séance d'un jour du programme. */
+function sessionOfDay(state: UserState, dayIndex: number, seanceDate: string): SessionPlan {
+  const day = state.current_cycle_plan!.days[dayIndex]!;
+  return buildSessionPlan(state, catalog, {
+    seanceDate,
+    label: day.label,
+    slots: day.exercises.map((e) => ({ exerciseId: e.exercise_id, nSets: e.base_sets })),
+  });
 }
 
-describe('Engine e2e', () => {
-  it('1 cycle complet (5 semaines × 4 séances) sans crash', () => {
-    const p = profile();
-    const goals = developGoals([
-      'pectoraux', 'dos_largeur', 'quadriceps', 'ischios',
-    ]);
-    const state = startUser(p, catalog, { muscleGoals: goals });
-    state.current_cycle_plan = makeTestPlan();
+function withPlan(): UserState {
+  const state = startUser(profile(), catalog, {
+    muscleGoals: developGoals(['pectoraux', 'dos_largeur', 'quadriceps', 'ischios']),
+  });
+  state.current_cycle_plan = makeTestPlan();
+  return state;
+}
 
-    let curDate = '2026-01-05';
-    for (let week = 0; week < 5; week++) {
-      for (let dayIdx = 0; dayIdx < p.sessions_per_week; dayIdx++) {
-        const plan = generateSession(state, catalog, dayIdx, curDate);
-        const sf = faithfulFeedbackFromPlan(plan);
-        recordFeedback(state, catalog, sf);
-        curDate = addDays(curDate, 1);
-      }
-      endOfWeek(state);
-    }
-
-    expect([1, 5]).toContain(state.current_week_in_cycle);
-    expect(state.history).toHaveLength(20);
+describe('startUser', () => {
+  it('garde les intentions choisies, sans en ajouter', () => {
+    const state = startUser(profile(), catalog, { muscleGoals: developGoals(['pectoraux']) });
+    expect(Object.keys(state.muscle_goals)).toEqual(['pectoraux']);
+    expect(state.muscle_goals['pectoraux']!.intention).toBe(MuscleIntention.DEVELOPPER);
   });
 
-  it('endOfCycle → le bilan du cycle, sans toucher au programme', () => {
-    const p = profile();
-    const goals = developGoals([
-      'pectoraux', 'dos_largeur', 'quadriceps', 'ischios',
-    ]);
-    const state = startUser(p, catalog, { muscleGoals: goals });
-    state.current_cycle_plan = makeTestPlan();
-
-    let curDate = '2026-01-05';
-    for (let week = 0; week < 5; week++) {
-      for (let dayIdx = 0; dayIdx < p.sessions_per_week; dayIdx++) {
-        const plan = generateSession(state, catalog, dayIdx, curDate);
-        const sf = faithfulFeedbackFromPlan(plan);
-        recordFeedback(state, catalog, sf);
-        curDate = addDays(curDate, 1);
-      }
-      endOfWeek(state);
-    }
-
-    const planAvant = structuredClone(state.current_cycle_plan);
-    const review = endOfCycle(state, catalog);
-    expect(review.cycle_index).toBe(state.cycle_index);
-    expect(state.current_cycle_plan).toEqual(planAvant);
+  it('sans objectif : aucun', () => {
+    expect(startUser(profile(), catalog).muscle_goals).toEqual({});
   });
 });
 
-describe('toutes les semaines et toutes les séances suivent la même règle', () => {
-  function withPlan() {
-    const state = startUser(profile(), catalog, {
-      muscleGoals: developGoals(['pectoraux', 'dos_largeur', 'quadriceps']),
-    });
-    state.current_cycle_plan = makeTestPlan();
-    return state;
-  }
-
-  it('mêmes exercices, séries, charges et reps de la semaine 1 à la semaine 6', () => {
+describe('buildSessionPlan et recordFeedback', () => {
+  it('huit semaines de séances suivies à la lettre : rien ne s’arrête, les numéros de cycle restent figés', () => {
     const state = withPlan();
-    const items = [1, 2, 3, 4, 5, 6].map(
-      (week) => generateSession(state, catalog, 0, '2026-02-02', week).items,
-    );
-    for (const other of items) expect(other).toEqual(items[0]);
-  });
-
-  it('un ancien programme garde son nombre de séries : sa semaine 5 réduite est ignorée', () => {
-    const state = withPlan();
-    const expected = generateSession(state, catalog, 0, '2026-02-02', 5).items;
-    for (const day of state.current_cycle_plan!.days) {
-      // Champ des programmes enregistrés avant la 2.5.5.
-      for (const ex of day.exercises) Object.assign(ex, { progression: [3, 3, 3, 3, 1] });
+    let date = '2026-01-05';
+    for (let i = 0; i < 32; i++) {
+      const plan = sessionOfDay(state, i % 4, date);
+      expect([plan.cycle_index, plan.week_in_cycle]).toEqual([1, 1]);
+      recordFeedback(state, catalog, faithfulFeedbackFromPlan(plan));
+      date = addDaysToKey(date, i % 4 === 3 ? 4 : 1);
     }
-    expect(generateSession(state, catalog, 0, '2026-02-02', 5).items).toEqual(expected);
-  });
-
-  it('semaine 5 : le Plafond se mesure comme les autres semaines, à la hausse et à la baisse', () => {
-    const measure = (week: number, load: number) => {
-      const state = withPlan();
-      state.e1rm['bench_bb'] = 100;
-      recordFeedback(state, catalog, {
-        seance_date: '2026-02-02',
-        week_in_cycle: week,
-        cycle_index: 1,
-        rpe_target: 9,
-        label: 'A',
-        sets: [{ exercise_id: 'bench_bb', reps_done: 8, load_kg: load, rpe_perceived: 9 }],
-      });
-      return state.e1rm['bench_bb']!;
-    };
-    expect(measure(5, 100)).toBe(measure(2, 100));
-    expect(measure(5, 100)).toBeGreaterThan(100);
-    expect(measure(5, 50)).toBe(measure(2, 50));
-    expect(measure(5, 50)).toBeLessThan(100);
-  });
-
-  it('séance libre et séance du programme se suivent sans différence', () => {
-    const state = withPlan();
-    const { exercise_id, sets } = generateSession(state, catalog, 0, '2026-02-02').items[0]!;
-    recordFeedback(state, catalog, {
-      seance_date: '2026-02-02',
-      week_in_cycle: 1,
-      cycle_index: 1,
-      rpe_target: 9,
-      label: 'Séance libre',
-      sets: sets.map((_, i) => ({
-        exercise_id,
-        reps_done: 9 - i,
-        load_kg: 40,
-        rpe_perceived: 9,
-      })),
-    });
-    const program = generateSession(state, catalog, 0, '2026-02-04').items[0]!;
-    const custom = buildSessionPlan(state, catalog, {
-      seanceDate: '2026-02-04',
-      slots: [{ exerciseId: exercise_id, nSets: sets.length }],
-    }).items[0]!;
-    expect(custom).toEqual(program);
-    expect(program.sets[0]!.load_kg).toBe(40);
+    expect(state.history).toHaveLength(32);
+    expect([state.cycle_index, state.current_week_in_cycle]).toEqual([1, 1]);
   });
 });
-
-// =============================================================================
-// Conv #10d — replaceSessionItem
-// =============================================================================
 
 describe('replaceSessionItem', () => {
   it('remplace l\'exo à l\'index donné en conservant le nombre de séries', () => {
-    const p = profile();
-    const goals = developGoals([
-      'pectoraux', 'dos_largeur', 'quadriceps', 'ischios',
-    ]);
-    const state = startUser(p, catalog, { muscleGoals: goals });
-    state.current_cycle_plan = makeTestPlan();
-
-    const plan = generateSession(state, catalog, 0, '2026-01-05');
+    const state = withPlan();
+    const plan = sessionOfDay(state, 0, '2026-01-05');
     const oldItem = plan.items[0]!;
     const nSets = oldItem.sets.length;
     const replacementId = oldItem.exercise_id === 'bench_bb' ? 'bench_db' : 'bench_bb';
@@ -205,15 +109,8 @@ describe('replaceSessionItem', () => {
   });
 
   it('lève si itemIndex hors plage', () => {
-    const p = profile();
-    const goals = developGoals(['pectoraux']);
-    const state = startUser(p, catalog, { muscleGoals: goals });
-    state.current_cycle_plan = makeTestPlan();
-    const plan = generateSession(state, catalog, 0, '2026-01-05');
+    const state = withPlan();
+    const plan = sessionOfDay(state, 0, '2026-01-05');
     expect(() => replaceSessionItem(plan, 999, 'bench_bb', state, catalog)).toThrow();
   });
 });
-
-// =============================================================================
-// Bloc L — recordFeedback transmet la charge préconisée (anti-rétrogradation)
-// =============================================================================

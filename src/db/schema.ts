@@ -23,6 +23,7 @@ import type {
   SessionFeedback,
   SessionPlan,
 } from '@/engine/models';
+import type { GoalsDecision } from '@/engine/session-rule';
 import type { SetEntry } from '@/lib/session-runner';
 
 // =============================================================================
@@ -150,11 +151,21 @@ export interface E1rmSnapshotRow {
   week_in_cycle: number;
 }
 
+/**
+ * Il n'y a plus de cycles : le dernier reste ouvert pour toujours. Les anciens et
+ * leurs bilans sont gardés pour les Statistiques.
+ */
 export interface CycleRow {
   cycle_index: number;
   start_date: string;
   end_date: string | null;
   review: CycleReview | null;
+  /**
+   * Dernière décision sur les objectifs, portée par le cycle ouvert. Ici et pas dans
+   * `userState` : la 3.0.6 refuse une sauvegarde dont l'état a un champ inconnu,
+   * alors qu'elle ignore celui-ci.
+   */
+  goals_decision?: GoalsDecision;
 }
 
 export interface EquipmentOverrideRow {

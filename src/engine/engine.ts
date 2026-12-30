@@ -1,14 +1,7 @@
-/**
- * Orchestrateur Coach OS — API stable.
- *
- * `generateSession(state, catalog, day_index, date)` lit
- * `state.current_cycle_plan.days[day_index]` et calcule les charges live via
- * `buildPrescriptions` (state).
- */
+/** Point d'entrée du moteur : démarrer, composer une séance, enregistrer ce qui a été fait. */
 
 import type { Catalog } from './catalog';
 import type {
-  DayTemplate,
   Exercise,
   MuscleGoal,
   Profile,
@@ -26,11 +19,7 @@ import {
 } from './models';
 import { buildPrescriptions, INTERNAL_RPE } from './progression';
 import { updateE1rmForExercise, type E1rmUpdate } from './feedback';
-import {
-  advanceWeek,
-  initialGrowthThresholds,
-} from './volume';
-import { generateCycleReview } from './lifecycle';
+import { initialGrowthThresholds } from './volume';
 
 // =============================================================================
 // 1. Initialisation utilisateur
@@ -119,67 +108,8 @@ export function bootstrapE1rmIfMissing(state: UserState, exercise: Exercise): nu
 }
 
 // =============================================================================
-// 4. Génération d'une séance — voie nouvelle (lit current_cycle_plan)
+// 3. Séance à partir d'exercices choisis
 // =============================================================================
-
-export function generateSession(
-  state: UserState,
-  catalog: Catalog,
-  dayIndex: number,
-  seanceDate: string,
-  /**
-   * Semaine du cycle **de la date de la séance**
-   * (`weekOfCycle`), pas celle du jour où on la programme. Par défaut, la
-   * semaine courante (appelants qui génèrent pour aujourd'hui).
-   */
-  weekInCycle: number = state.current_week_in_cycle,
-): SessionPlan {
-  if (state.current_cycle_plan === null) {
-    throw new Error(
-      'state.current_cycle_plan est null : pas de programme pour generateSession.',
-    );
-  }
-  const days = state.current_cycle_plan.days;
-  if (dayIndex < 0 || dayIndex >= days.length) {
-    throw new Error(`day_index=${dayIndex} hors plage [0, ${days.length})`);
-  }
-
-  const day: DayTemplate = days[dayIndex]!;
-  const items: SessionItem[] = [];
-
-  for (const planned of day.exercises) {
-    const ex = catalog.get(planned.exercise_id);
-    // Bootstrap purement transitoire. Avant : on persistait le
-    // résultat dans state.e1rm[ex.id], ce qui faisait apparaître un "plafond
-    // enregistré" dans le Catalogue pour des exos jamais réellement faits.
-    // Décision : state.e1rm ne contient QUE des valeurs mesurées
-    // (issues de `updateE1rmForExercise` après feedback réel). Le bootstrap
-    // n'est utilisé que pour la prescription en cours et recalculé à chaque
-    // génération.
-    const e1rmTotal = bootstrapE1rmIfMissing(state, ex);
-
-    const sets = buildPrescriptions(state, ex, e1rmTotal, Math.max(1, planned.base_sets));
-    items.push({ exercise_id: ex.id, sets });
-
-    for (const m of exercisePrimaires(ex)) {
-      state.last_used_for_muscle[m] = ex.id;
-    }
-  }
-
-  const planOut: SessionPlan = {
-    seance_date: seanceDate,
-    week_in_cycle: weekInCycle,
-    cycle_index: state.cycle_index,
-    rpe_target: INTERNAL_RPE,
-    items,
-    label: day.label,
-    // La séance générée hérite du nom custom du jour de cycle (la
-    // rotation reste portée par `label`).
-    custom_name: day.custom_name ?? null,
-  };
-
-  return planOut;
-}
 
 export interface BuildSessionArgs {
   readonly seanceDate: string;
@@ -191,22 +121,19 @@ export interface BuildSessionArgs {
    */
   readonly label?: string;
   readonly customName?: string | null;
-  /** Semaine du cycle de `seanceDate` (cf. `generateSession`). Défaut : semaine courante. */
-  readonly weekInCycle?: number;
 }
 
 /**
  * Construit le `SessionPlan` d'une séance à partir d'exercices déjà choisis
  * (séance proposée, favoris cochés). Pose une prescription par série via
- * `buildPrescriptions` (+ bootstrap e1RM transitoire NON persisté, comme
- * `generateSession`/`replaceSessionItem`).
+ * `buildPrescriptions` (+ bootstrap e1RM transitoire, non persisté :
+ * `state.e1rm` ne contient que des valeurs mesurées).
  */
 export function buildSessionPlan(
   state: UserState,
   catalog: Catalog,
   args: BuildSessionArgs,
 ): SessionPlan {
-  const week = args.weekInCycle ?? state.current_week_in_cycle;
   const items: SessionItem[] = [];
   for (const slot of args.slots) {
     const ex = catalog.get(slot.exerciseId);
@@ -217,7 +144,8 @@ export function buildSessionPlan(
   }
   return {
     seance_date: args.seanceDate,
-    week_in_cycle: week,
+    // Plus de cycles : ces deux numéros restent écrits, figés, pour la 3.0.6.
+    week_in_cycle: state.current_week_in_cycle,
     cycle_index: state.cycle_index,
     rpe_target: INTERNAL_RPE,
     items,
@@ -231,8 +159,7 @@ export function buildSessionPlan(
  * en recalculant la prescription (charges / reps / RPE) avec `buildPrescriptions`
  * pour le nouvel exo et en conservant le nombre de séries.
  *
- * Mute `state` pour bootstrapper `state.e1rm[newExerciseId]` si absent (même
- * logique que `generateSession`). Retourne un NOUVEAU `SessionPlan` — l'appelant
+ * Mute `state` pour bootstrapper `state.e1rm[newExerciseId]` si absent. Retourne un NOUVEAU `SessionPlan` — l'appelant
  * persiste l'ancien `sessionId` avec ce nouveau plan.
  *
  * Origine Conv #10d : Azur veut pouvoir remplacer un exo pendant la séance
@@ -254,7 +181,7 @@ export function replaceSessionItem(
   const oldItem = plan.items[itemIndex]!;
   const nSets = Math.max(1, oldItem.sets.length);
 
-  // Bootstrap transitoire, pas de persistance (cf. generateSession).
+  // Bootstrap transitoire, pas de persistance.
   const e1rmTotal = bootstrapE1rmIfMissing(state, newEx);
   const newSets = buildPrescriptions(state, newEx, e1rmTotal, nSets);
 
@@ -314,47 +241,4 @@ export function recordFeedback(
 
   state.history.push(sessionFeedback);
   return summary;
-}
-
-// =============================================================================
-// 6. Fin de semaine
-// =============================================================================
-
-export interface EndOfWeekResult {
-  event: string;
-  week_before: number;
-  cycle_before: number;
-  current_week: number;
-  cycle_index: number;
-}
-
-/**
- * Passe à la semaine suivante du cycle : un simple `advanceWeek` (le plateau
- * est indicatif, calculé au bilan de cycle).
- */
-export function endOfWeek(state: UserState): EndOfWeekResult {
-  const weekBefore = state.current_week_in_cycle;
-  const cycleBefore = state.cycle_index;
-  const event = advanceWeek(state);
-
-  return {
-    event,
-    week_before: weekBefore,
-    cycle_before: cycleBefore,
-    current_week: state.current_week_in_cycle,
-    cycle_index: state.cycle_index,
-  };
-}
-
-// =============================================================================
-// 7. Fin de cycle
-// =============================================================================
-
-/**
- * Ne mute rien : une fin de cycle produit un bilan, elle ne touche pas aux
- * bornes de volume (cf. `lifecycle.ts` §3). La fonction reste le point
- * d'entrée du bilan pour ne pas disperser l'API du moteur.
- */
-export function endOfCycle(state: UserState, catalog: Catalog) {
-  return generateCycleReview(state, catalog);
 }

@@ -1,6 +1,6 @@
 /** Le calendrier de l'accueil : un mois, du 1er au dernier jour. Module pur. */
 
-import { addDaysToKey, daysBetween } from '@/engine/cycle-week';
+import { addDaysToKey, daysBetween } from '@/engine/dates';
 
 export interface MonthDay {
   /** `YYYY-MM-DD`. */

@@ -1,23 +1,30 @@
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import type { SessionFeedback } from '@/engine/models';
 import { useProposalSources } from '@/hooks/useProposalSources';
 import { bestProgress, hasEnoughMeasures } from '@/lib/best-progress';
 import { displayExerciseName } from '@/lib/catalog-filter';
 import { dateKey } from '@/lib/dashboard';
 import { countLabel } from '@/lib/format';
 import { buildMusclesOf, rollingSets, volumeSummary } from '@/lib/progress';
-import { hasFinishedOnboarding, proposeToday, type DayProposal } from '@/lib/session-proposal';
+import {
+  hasFinishedOnboarding,
+  proposeToday,
+  reviewGoals,
+} from '@/lib/session-proposal';
 import { countDoneSets, countPlannedSets } from '@/lib/session-runner';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand, useToday } from '@/store/selectors';
+import { GoalsQuestionCard } from './GoalsQuestionCard';
 import { HomeGuide } from './HomeGuide';
 import { HomeTiles } from './HomeTiles';
 import { MonthCalendar } from './MonthCalendar';
 import { SessionButton } from './SessionButton';
 import { SessionSheet, sessionTitle } from './SessionSheet';
 
-/** Accueil : la séance du jour, deux tuiles, le calendrier du mois. */
+/**
+ * Accueil : la séance du jour, deux tuiles, le calendrier du mois. Les trois se
+ * partagent la hauteur de l'écran, la même pour tous les mois.
+ */
 export default function ProgrammePage() {
   const navigate = useNavigate();
   const userState = useCoachOsStore((s) => s.userState);
@@ -41,6 +48,14 @@ export default function ProgrammePage() {
         ? null
         : proposeToday(sources, today),
     [sources, today, doneToday],
+  );
+  // Avant une séance seulement : jamais pendant, ni une fois celle du jour faite.
+  const goalsReview = useMemo(
+    () =>
+      sources === null || proposal === null || openPlan !== null
+        ? null
+        : reviewGoals(sources, today),
+    [sources, proposal, openPlan, today],
   );
   const volume = useMemo(() => {
     if (sources === null) return null;
@@ -81,18 +96,23 @@ export default function ProgrammePage() {
         <SessionButton
           done
           title="Séance faite"
-          detail={doneDetail(sources.feedbacks.filter((f) => f.seance_date === today))}
+          detail="Voir le bilan"
           onClick={() => navigate(`/programme/bilan/${today}`)}
         />
       ) : (
         <SessionButton
           title={first && proposal.day === null ? 'Ma première séance' : sessionTitle(proposal)}
-          detail={proposalDetail(proposal)}
           onClick={() => setSheetOpen(true)}
         />
       )}
 
-      <HomeTiles volume={volume} progress={progress} />
+      {/* La question prend la place des tuiles, par-dessus : rien ne se décale. */}
+      <div className="relative z-[1] flex flex-[1_0_auto] flex-col">
+        <HomeTiles volume={volume} progress={progress} hidden={goalsReview !== null} />
+        {goalsReview !== null && (
+          <GoalsQuestionCard review={goalsReview} tracked={volume.tracked} today={today} />
+        )}
+      </div>
       <MonthCalendar doneDates={doneDates} today={today} />
       <HomeGuide sessionsDone={doneDates.size} />
 
@@ -104,16 +124,4 @@ export default function ProgrammePage() {
       />
     </section>
   );
-}
-
-function doneDetail(sessions: readonly SessionFeedback[]): string {
-  const sets = sessions.flatMap((f) => f.sets);
-  const exercises = new Set(sets.map((s) => s.exercise_id)).size;
-  return `${countLabel(exercises, 'exercice')}, ${countLabel(sets.length, 'série')}. Voir le bilan`;
-}
-
-function proposalDetail({ exercises, minutes }: DayProposal): string {
-  if (exercises.length === 0) return "Aucun exercice aujourd'hui";
-  const count = countLabel(exercises.length, 'exercice');
-  return minutes === null ? count : `${count}, environ ${minutes}\u00a0min`;
 }

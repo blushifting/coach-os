@@ -1,7 +1,6 @@
 /**
  * Carte « Ton programme » du Profil, en mode programme seulement : chaque séance
- * avec ses exercices et leurs séries. « Modifier » ouvre l'éditeur du cycle en
- * cours.
+ * avec ses exercices et leurs séries. « Modifier » ouvre son éditeur.
  */
 
 import { Button } from '@/components/Button';

@@ -26,11 +26,8 @@ import {
 } from '@/db/repositories/userAddedExercises.repo';
 import * as engine from '@/engine/engine';
 import { mergeEquivalentExercisesInPlan } from '@/engine/plan-merge';
-import { carryOverManualPlan } from '@/lib/manual-plan';
-import {
-  proposeToday,
-  type ProposalSources,
-} from '@/lib/session-proposal';
+import { proposalSourcesOf, proposeToday } from '@/lib/session-proposal';
+import { sameGoals } from '@/lib/profile-edit';
 import {
   appendSetToItem,
   buildSessionFeedback,
@@ -40,17 +37,12 @@ import {
   type SessionEntries,
 } from '@/lib/session-runner';
 import { latestPlafonds } from '@/lib/calibration-status';
+import { moveItem } from '@/lib/reorder';
 import { dateKey } from '@/lib/dashboard';
-import {
-  alignWeeksOnDates,
-  CYCLE_WEEKS,
-  cycleStartOf,
-  weekOfCycle,
-} from '@/engine/cycle-week';
 import {
   initialGrowthThresholds,
 } from '@/engine/volume';
-import { SuggestedAction, PLAFOND_MODEL_VERSION } from '@/engine/models';
+import { PLAFOND_MODEL_VERSION } from '@/engine/models';
 import type {
   EquipmentOverride,
   MuscleGoal,
@@ -74,9 +66,8 @@ import {
   txResetE1rm,
   txCommitSessionFeedback,
   txReplacePlafonds,
-  txEndOfCycle,
-  txEndOfWeek,
   txInitUser,
+  txSaveGoals,
   txSaveSessionDraft,
   txSaveSessionPlan,
   txSaveUserStateOnly,
@@ -124,69 +115,19 @@ async function loadHistorySnapshot(): Promise<HistorySnapshot> {
     db.e1rmSnapshots.orderBy('date').toArray(),
     db.cycles.orderBy('cycle_index').toArray(),
   ]);
-  return alignHistoryOnDates({ sessions, feedbacks, e1rmSnapshots, cycles });
-}
-
-// =============================================================================
-// La semaine se lit sur la date
-// =============================================================================
-
-/**
- * Migration à la lecture : `week_in_cycle` est recalculé depuis la date de
- * chaque séance, feedback et instantané. Répare les séances programmées
- * d'avance (qui portaient la semaine du jour de leur création) et suit le
- * ré-ancrage du début de cycle sur la première séance. Rien n'est réécrit en
- * base : la date reste la seule source.
- */
-function alignHistoryOnDates(h: HistorySnapshot): HistorySnapshot {
-  const { cycles } = h;
-  return {
-    ...h,
-    sessions: alignWeeksOnDates(
-      h.sessions,
-      cycles,
-      (r) => r.seance_date,
-      (r, week) => ({ plan: { ...r.plan, week_in_cycle: week } }),
-    ),
-    feedbacks: alignWeeksOnDates(
-      h.feedbacks,
-      cycles,
-      (r) => r.seance_date,
-      (r, week) => ({ feedback: { ...r.feedback, week_in_cycle: week } }),
-    ),
-    e1rmSnapshots: alignWeeksOnDates(h.e1rmSnapshots, cycles, (r) => r.date),
-  };
+  return { sessions, feedbacks, e1rmSnapshots, cycles };
 }
 
 /**
- * Même réalignement pour l'historique porté par `userState` (moteur), et Plafonds
- * remis sur le dernier point de leur courbe : une ancienne version pouvait les
- * remonter après une séance trop facile, sans créer de point.
+ * Plafonds remis sur le dernier point de leur courbe : une ancienne version pouvait
+ * les remonter après une séance trop facile, sans créer de point.
  */
-function alignStateOnDates(
+function withCurvePlafonds(
   state: UserState | null,
-  history: Pick<HistorySnapshot, 'cycles' | 'e1rmSnapshots'>,
+  history: Pick<HistorySnapshot, 'e1rmSnapshots'>,
 ): UserState | null {
   if (state === null) return null;
-  return {
-    ...state,
-    e1rm: { ...state.e1rm, ...latestPlafonds(history.e1rmSnapshots) },
-    history: alignWeeksOnDates(state.history, history.cycles, (f) => f.seance_date),
-  };
-}
-
-/**
- * Semaine du cycle courant qui contient `seanceDate` : c'est elle qui fixe le
- * nombre de séries d'une séance programmée d'avance, pas la semaine du jour où
- * on la programme.
- */
-function weekForDate(seanceDate: string): number {
-  const store = useCoachOsStore.getState();
-  const state = store.userState;
-  if (state === null) return 1;
-  const start = cycleStartOf(store.history.cycles, state.cycle_index);
-  if (start === null) return state.current_week_in_cycle;
-  return weekOfCycle(seanceDate, start);
+  return { ...state, e1rm: { ...state.e1rm, ...latestPlafonds(history.e1rmSnapshots) } };
 }
 
 /**
@@ -224,12 +165,6 @@ async function buildFullCatalog(): Promise<{
  * À appeler au mount de l'app : charge le catalog, lit l'état persisté
  * (userState + history) et hydrate le store. Idempotent.
  *
- * Appelle aussi `tickWeekIfNeeded` après l'hydratation pour
- * rattraper les transitions de semaine quand l'app n'a pas été ouverte
- * pendant ≥ 7 jours. Sans ça, `current_week_in_cycle` reste figé sur la
- * semaine de la dernière session active, et tous les compteurs hebdo
- * (séances, volume, dette) ne se réinitialisent jamais.
- *
  * Charge aussi les exos custom (userAddedExercises) et les
  * fusionne dans le Catalog en mémoire.
  */
@@ -245,13 +180,12 @@ export async function bootstrap(): Promise<void> {
   useCoachOsStore.setState({
     catalog,
     customExerciseIds: customIds,
-    userState: alignStateOnDates(userState, history),
+    userState: withCurvePlafonds(userState, history),
     history,
   });
   // Avant le premier écran : une séance rechargée en plein milieu reste ouverte.
   resumeTodaySession();
   useCoachOsStore.setState({ bootstrapped: true });
-  await tickWeekIfNeeded();
 }
 
 /**
@@ -309,67 +243,9 @@ export async function removeCustomExercise(exerciseId: string): Promise<void> {
   requestBackup();
 }
 
-/**
- * Rattrape les transitions hebdo manquées depuis la dernière
- * session active. Si `now` correspond à la semaine N du cycle alors que
- * `current_week_in_cycle` est resté à K < N, on déclenche `endOfWeek()`
- * autant de fois que nécessaire pour arriver à `min(N, 5)`.
- *
- * Plafonne à la semaine 5 : la transition S5 → cycle suivant reste manuelle
- * via le flux Bilan de cycle (sinon on régénérerait un cycle plan sans le
- * consentement explicite du user).
- *
- * Idempotent : ne fait rien si `state.current_week_in_cycle` est déjà à
- * la bonne valeur ou plus avancé.
- */
-export async function tickWeekIfNeeded(now: Date = new Date()): Promise<void> {
-  const store = useCoachOsStore.getState();
-  const state = store.userState;
-  if (state === null) return;
-  const cycle = store.history.cycles.find(
-    (c) => c.cycle_index === state.cycle_index,
-  );
-  if (cycle === undefined) return;
-  // Tant qu'aucune séance n'a été faite dans ce cycle, la grille
-  // n'a pas vraiment démarré : on n'avance pas les semaines (start_date est
-  // encore le placeholder onboarding/bilan, ré-ancré sur la 1re séance via
-  // `recordFeedbackAndCommit`). Évite de « perdre » des jours si l'utilisateur
-  // lance l'app plusieurs jours avant sa 1re séance.
-  const cycleStarted = store.history.feedbacks.some(
-    (f) => f.cycle_index === state.cycle_index,
-  );
-  if (!cycleStarted) return;
-  const expectedWeek = Math.min(
-    CYCLE_WEEKS,
-    weekOfCycle(dateKey(now), cycle.start_date),
-  );
-  let safety = 0;
-  while (safety < 5) {
-    const cur = useCoachOsStore.getState().userState;
-    if (cur === null) return;
-    if (cur.current_week_in_cycle >= expectedWeek) return;
-    await endOfWeek();
-    safety += 1;
-  }
-}
-
-/**
- * Une PWA reste ouverte en arrière-plan d'un jour
- * sur l'autre : sans ce rattrapage au retour au premier plan, la semaine
- * courante restait celle de la veille tant que l'app n'était pas relancée.
- */
-export function watchWeekOnResume(): () => void {
-  if (typeof document === 'undefined') return () => {};
-  const onVisible = () => {
-    if (document.visibilityState === 'visible') void tickWeekIfNeeded();
-  };
-  document.addEventListener('visibilitychange', onVisible);
-  return () => document.removeEventListener('visibilitychange', onVisible);
-}
-
 export async function refreshHistory(): Promise<void> {
   const history = await loadHistorySnapshot();
-  const userState = alignStateOnDates(useCoachOsStore.getState().userState, history);
+  const userState = withCurvePlafonds(useCoachOsStore.getState().userState, history);
   useCoachOsStore.setState({ history, userState });
 }
 
@@ -454,15 +330,6 @@ export async function setExerciseNote(exerciseId: string, note: string): Promise
 // Séance du jour
 // =============================================================================
 
-function proposalSources(): ProposalSources {
-  const store = useCoachOsStore.getState();
-  return {
-    state: requireUserState(),
-    catalog: requireCatalog(),
-    feedbacks: store.history.feedbacks.map((r) => r.feedback),
-  };
-}
-
 /**
  * Ouvre la séance du jour (`today` = `YYYY-MM-DD`), composée pour `minutes`
  * minutes, ou la suivante de la rotation en mode programme. Une séance déjà
@@ -487,9 +354,9 @@ export async function openTodaySession(
   const started = todays.find((r) => r.in_progress !== undefined);
   if (started !== undefined) return resumeStartedSession(started.id!);
 
-  const src = proposalSources();
-  const proposal = proposeToday(src, today, minutes);
   const next = requireUserState();
+  const src = proposalSourcesOf(next, requireCatalog(), store.history);
+  const proposal = proposeToday(src, today, minutes);
   const built = engine.buildSessionPlan(next, src.catalog, {
     seanceDate: today,
     slots: proposal.exercises
@@ -497,7 +364,6 @@ export async function openTodaySession(
       .map((e) => ({ exerciseId: e.exercise_id, nSets: e.sets })),
     label: proposal.day?.label ?? '',
     customName: proposal.day?.custom_name ?? null,
-    weekInCycle: weekForDate(today),
   });
   const plan: SessionPlan =
     proposal.minutes === null
@@ -566,7 +432,7 @@ function draftFor(plan: SessionPlan, entries: SessionEntries | null): SessionDra
 
 /** Remet en mémoire une séance commencée, exactement comme elle a été laissée. */
 function resumeSession(row: SessionRow, draft: SessionDraft): SessionPlan {
-  const plan: SessionPlan = { ...row.plan, week_in_cycle: weekForDate(row.seance_date) };
+  const { plan } = row;
   useCoachOsStore.setState({
     currentSessionPlan: plan,
     currentSessionId: row.id!,
@@ -620,8 +486,6 @@ export async function finishUnfinishedSession(sessionId: number): Promise<void> 
   const feedback = buildSessionFeedback(plan, entriesFromDraft(plan, row.in_progress));
   if (feedback === null) throw new Error('Aucune série cochée à enregistrer.');
   await recordFeedbackAndCommit(feedback);
-  // Première séance du cycle : c'est elle qui fixe son début, donc la semaine courante.
-  await tickWeekIfNeeded();
 }
 
 /** Reprend une séance commencée, telle qu'elle a été laissée, même après minuit. */
@@ -805,6 +669,23 @@ export async function removeExerciseFromCurrentSession(
 }
 
 /**
+ * Change l'ordre des exercices de la séance en cours. Les saisies suivent leur
+ * exercice ; l'écran change tout de suite, la base suit.
+ */
+export async function moveSessionExercise(from: number, to: number): Promise<void> {
+  const {
+    currentSessionPlan: plan,
+    currentSessionId: sessionId,
+    currentSessionEntries: entries,
+  } = useCoachOsStore.getState();
+  if (plan === null || sessionId === null) throw new Error('Pas de séance en cours.');
+  const newPlan: SessionPlan = { ...plan, items: moveItem(plan.items, from, to) };
+  const newEntries = entries === null ? null : moveItem(entries, from, to);
+  useCoachOsStore.setState({ currentSessionPlan: newPlan, currentSessionEntries: newEntries });
+  await txUpdateSessionPlan(sessionId, newPlan, requireUserState(), draftFor(newPlan, newEntries));
+}
+
+/**
  * Ajoute une série à un exercice de la séance en cours, pour
  * cette séance seulement (le programme ne change pas). Prescription : voir
  * `appendSetToItem`. `measured` = l'exercice n'est pas en calibration.
@@ -865,7 +746,6 @@ export async function setCurrentSessionItems(
   const { items } = engine.buildSessionPlan(next, catalog, {
     seanceDate: plan.seance_date,
     slots: slots.filter((s) => catalog.has(s.exerciseId)),
-    weekInCycle: plan.week_in_cycle,
   });
   const newPlan: SessionPlan = { ...plan, items };
   await txUpdateSessionPlan(sessionId, newPlan, next, null);
@@ -877,12 +757,12 @@ export async function setCurrentSessionItems(
 }
 
 // =============================================================================
-// Édition chirurgicale du cycle EN COURS (juste les exos /
+// Édition chirurgicale du programme (juste les exos /
 // le nom). On patche `current_cycle_plan` en place et on
 // persiste : e1RM / historique intacts.
 // =============================================================================
 
-/** Renomme un jour du cycle en cours (nom affiché). `label` (rotation) inchangé. */
+/** Renomme un jour du programme (nom affiché). `label` (rotation) inchangé. */
 export async function renameCycleDay(dayIndex: number, name: string): Promise<UserState> {
   const next = requireUserState();
   const plan = next.current_cycle_plan;
@@ -897,7 +777,7 @@ export async function renameCycleDay(dayIndex: number, name: string): Promise<Us
 }
 
 /**
- * Ajoute un exo à un jour du cycle en cours, puis fusionne d'éventuels doublons
+ * Ajoute un exo à un jour du programme, puis fusionne d'éventuels doublons
  * équivalents. Avertit-mais-ne-contraint-pas : aucune validation d'équilibre ici.
  */
 export async function addExerciseToCycleDay(
@@ -924,7 +804,7 @@ export async function addExerciseToCycleDay(
   return next;
 }
 
-/** Retire un exo d'un jour du cycle en cours (par index de slot). */
+/** Retire un exo d'un jour du programme (par index de slot). */
 export async function removeExerciseFromCycleDay(
   dayIndex: number,
   slotIndex: number,
@@ -1085,8 +965,7 @@ export async function setManualE1rm(args: SetManualE1rmArgs): Promise<UserState>
 /**
  * Réinitialise le plafond d'un exo : efface `state.e1rm[exo]` + tous
  * ses snapshots → l'exo repart en calibration (bootstrap reseed à la prochaine
- * séance), comme jamais fait. Déclenché depuis la fiche catalogue, et réutilisé
- * au changement d'objectif inter-cycle (cf. `endOfCycle`).
+ * séance), comme jamais fait. Déclenché depuis la fiche catalogue.
  */
 export async function resetE1rm(exerciseId: string): Promise<UserState> {
   const next = requireUserState();
@@ -1111,11 +990,6 @@ export async function recordFeedbackAndCommit(
   // de "séances suivantes" (EMA standard).
   const snapshots = useCoachOsStore.getState().history.e1rmSnapshots;
   const calibratedExoIds = new Set(snapshots.map((s) => s.exercise_id));
-  // 1re séance réelle du cycle ? (avant commit, l'historique reflète
-  // encore l'état pré-feedback). Si oui, on (ré)ancre cycle.start_date dessus.
-  const isFirstFeedbackOfCycle = !useCoachOsStore
-    .getState()
-    .history.feedbacks.some((f) => f.cycle_index === feedback.cycle_index);
   const summary = engine.recordFeedback(next, catalog, feedback, { calibratedExoIds });
   // Ne snapshote (→ confidence 'measured') que les MAJ DÉFINITIVES :
   // une séance tout-4+ ne marque pas l'exo
@@ -1130,7 +1004,6 @@ export async function recordFeedbackAndCommit(
     feedback,
     state: next,
     sessionId,
-    anchorStartDate: isFirstFeedbackOfCycle,
     definitiveExoIds,
   });
   useCoachOsStore.setState({
@@ -1148,36 +1021,40 @@ export async function recordFeedbackAndCommit(
 }
 
 // =============================================================================
-// Fin de semaine / fin de cycle
+// Objectifs et mode
 // =============================================================================
 
-export async function endOfWeek(): Promise<engine.EndOfWeekResult> {
-  const next = requireUserState();
-  const result = engine.endOfWeek(next);
-  await txEndOfWeek(next);
-  useCoachOsStore.setState({
-    userState: next,
-    lastEndOfWeekReview: { event: result.event, cycle_index: result.cycle_index },
-  });
-  return result;
+export interface ChangeGoalsArgs {
+  readonly profile: Profile;
+  readonly muscleGoals: Record<string, MuscleGoal>;
+  readonly buildMode: 'auto' | 'manual';
+  /** `YYYY-MM-DD`. */
+  readonly today: string;
 }
 
-export interface EndOfCycleArgs {
-  /**
-   * Action choisie par l'utilisateur sur le bilan (ou imposée par un flux
-   * "fin prématurée"). Défaut : `CONTINUER_PAREIL` (rétro-compat Conv #5a).
-   */
-  action?: SuggestedAction;
-  /**
-   * Mode de construction du nouveau cycle ('auto'|'manual'). Utilisé
-   * par le restart d'onboarding. Si omis, on garde le mode courant.
-   */
-  nextBuildMode?: 'auto' | 'manual';
-  /**
-   * Pour `AJUSTER_OBJECTIFS` : nouveaux `muscle_goals` (les SUGGERE seront
-   * recomposés via R1-R4). Si omis, on garde les goals actuels.
-   */
-  newMuscleGoals?: Record<string, MuscleGoal> | null;
+/**
+ * Change les objectifs ou le mode. Rien ne redémarre : la séance suivante en tient
+ * compte, une séance déjà ouverte reste telle quelle.
+ */
+export async function changeGoals(args: ChangeGoalsArgs): Promise<UserState> {
+  const next = requireUserState();
+  const changed = !sameGoals(next.muscle_goals, args.muscleGoals);
+  next.profile = args.profile;
+  next.volume_min = initialGrowthThresholds();
+  next.muscle_goals = { ...args.muscleGoals };
+  next.build_mode = args.buildMode;
+  await txSaveGoals(next, changed ? { date: args.today, kept: false } : null);
+  await refreshHistory();
+  useCoachOsStore.setState({ userState: next });
+  requestBackup();
+  return next;
+}
+
+/** « Garder mes objectifs » : la question se tait, et rien ne passe en facultatif pendant 56 jours. */
+export async function keepGoals(today: string): Promise<void> {
+  await txSaveGoals(requireUserState(), { date: today, kept: true });
+  await refreshHistory();
+  requestBackup();
 }
 
 // =============================================================================
@@ -1269,7 +1146,6 @@ export async function resetApp(): Promise<void> {
     currentSessionEntries: null,
     history: { sessions: [], feedbacks: [], e1rmSnapshots: [], cycles: [] },
     bootstrapped: true,
-    lastEndOfWeekReview: null,
     catalog,
   });
   // Un nouvel utilisateur commence : les premiers pas aussi.
@@ -1326,97 +1202,13 @@ async function reloadStoreAfterImport(): Promise<void> {
   useCoachOsStore.setState({
     catalog,
     customExerciseIds: customIds,
-    userState: alignStateOnDates(userState, history),
+    userState: withCurvePlafonds(userState, history),
     history,
     bootstrapped: true,
     currentSessionPlan: null,
     currentSessionId: null,
     currentSessionEntries: null,
-    lastEndOfWeekReview: null,
   });
-}
-
-/**
- * Termine le cycle en cours et démarre le suivant.
- *
- * Étapes :
- *   1. Génère le `CycleReview` du cycle clos (`engine.endOfCycle`).
- *   2. Applique les changements liés à `args.action` :
- *      - `AJUSTER_OBJECTIFS` : remplace `muscle_goals` (R1-R4 par-dessus).
- *      - `CONTINUER_PAREIL` (défaut) : rien à modifier.
- *   3. Bump `cycle_index += 1`, reset `current_week_in_cycle = 1`.
- *   4. Reconduit `current_cycle_plan` s'il existe (`carryOverManualPlan`) :
- *      c'est le programme du mode programme ; en mode Kotsh, l'ancien programme
- *      n'est plus lu mais reste écrit, pour que la 2.5.6 relise les données.
- *   5. Persiste (cycle clos archivé avec end_date=today, nouveau cycle créé).
- *
- * Utilisable aussi pour une **fin prématurée** (item Conv #18) : on archive
- * le cycle en cours même s'il n'a pas toutes ses séances faites, et on
- * démarre un nouveau cycle avec les paramètres modifiés.
- */
-export async function endOfCycle(args: EndOfCycleArgs = {}) {
-  const catalog = requireCatalog();
-  const before = useCoachOsStore.getState().userState;
-  if (before === null) throw new Error('userState non initialisé');
-  const closedCycleIndex = before.cycle_index;
-  const next = cloneState(before);
-
-  // 1. Bilan du cycle qui se ferme.
-  const review = engine.endOfCycle(next, catalog);
-
-  // 2. Applique les changements demandés AVANT régénération du plan.
-  // `newMuscleGoals` est appliqué dès qu'il est fourni, quelle
-  // que soit l'action. Cas typique : l'onboarding partiel peut changer
-  // les priorités musculaires ET le mode de construction en un seul flux ;
-  // les deux modifs doivent tomber dans l'état.
-  // Les intentions sont prises telles quelles : la fenêtre
-  // « Équilibre » a déjà proposé les muscles à entretenir, rien n'est ajouté.
-  if (args.newMuscleGoals) {
-    next.muscle_goals = { ...args.newMuscleGoals };
-  }
-
-  // Plus aucune remise à zéro de Plafond ni de courbe
-  // quand une intention change : le Plafond mesure, il ne dépend d'aucune cible.
-  if (args.nextBuildMode !== undefined) {
-    next.build_mode = args.nextBuildMode;
-  }
-  // 3. Bump cycle_index + reset state hebdo. On bump explicitement à
-  //    `closedCycleIndex+1` (plutôt que `+= 1`) : la bascule de cycle passe
-  //    exclusivement par ici — `advanceWeek` ne touche plus jamais au
-  //    `cycle_index` (Conv A, plan 11 : branche w=5 retirée).
-  next.cycle_index = closedCycleIndex + 1;
-  next.current_week_in_cycle = 1;
-
-  // 4. Reconduit le programme (mêmes exercices et séries) ; les charges
-  //    montent via la recalibration appliquée à l'étape 1. Aucun programme
-  //    n'est plus généré.
-  if (before.current_cycle_plan !== null) {
-    next.current_cycle_plan = carryOverManualPlan(
-      before.current_cycle_plan,
-      next.cycle_index,
-    );
-  }
-
-  // 5. Persiste (cycle clos + nouveau cycle).
-  await txEndOfCycle({
-    state: next,
-    review,
-    closedCycleIndex,
-  });
-  await refreshHistory();
-  useCoachOsStore.setState({
-    userState: next,
-    // Un nouveau cycle invalide toute séance en cours : sa ligne
-    // DB `planned` vient d'être supprimée par `txEndOfCycle`, mais le store
-    // gardait le `currentSessionPlan` → une séance « commencée » résiduelle
-    // s'affichait sur aujourd'hui au lieu de laisser l'user planifier sa 1re
-    // séance du cycle. On vide l'état de séance en cours.
-    currentSessionPlan: null,
-    currentSessionId: null,
-    currentSessionEntries: null,
-  });
-  requestBackup();
-  return review;
 }
 
 // =============================================================================
@@ -1450,8 +1242,8 @@ export interface EngineApi {
   cancelPlannedSession: typeof cancelPlannedSession;
   skipCurrentSession: typeof skipCurrentSession;
   recordFeedbackAndCommit: typeof recordFeedbackAndCommit;
-  endOfWeek: typeof endOfWeek;
-  endOfCycle: typeof endOfCycle;
+  changeGoals: typeof changeGoals;
+  keepGoals: typeof keepGoals;
   updateProfile: typeof updateProfile;
   setEquipmentOverride: typeof setEquipmentOverride;
   clearEquipmentOverride: typeof clearEquipmentOverride;
@@ -1465,15 +1257,17 @@ export interface EngineApi {
   /** Flexibilité runtime (ajout/retrait exos en séance). */
   addExerciseToCurrentSession: typeof addExerciseToCurrentSession;
   removeExerciseFromCurrentSession: typeof removeExerciseFromCurrentSession;
+  /** Change l'ordre des exercices de la séance en cours. */
+  moveSessionExercise: typeof moveSessionExercise;
   /** Remplace tous les exercices de la séance (Tout retirer, Remettre, favoris cochés). */
   setCurrentSessionItems: typeof setCurrentSessionItems;
   /** Une série de plus sur un exercice de la séance. */
   addSetToCurrentSessionItem: typeof addSetToCurrentSessionItem;
-  /** Édition chirurgicale du cycle en cours (exos / nom). */
+  /** Édition chirurgicale du programme (exos / nom). */
   renameCycleDay: typeof renameCycleDay;
   addExerciseToCycleDay: typeof addExerciseToCycleDay;
   removeExerciseFromCycleDay: typeof removeExerciseFromCycleDay;
-  /** Change le nombre de séries d'un exo du cycle en cours. */
+  /** Change le nombre de séries d'un exo du programme. */
   setCycleDayExerciseSets: typeof setCycleDayExerciseSets;
   /** Persiste le template édité du récap d'onboarding. */
   setCurrentCyclePlan: typeof setCurrentCyclePlan;
@@ -1501,8 +1295,8 @@ export function useEngine(): EngineApi {
       cancelPlannedSession,
       skipCurrentSession,
       recordFeedbackAndCommit,
-      endOfWeek,
-      endOfCycle,
+      changeGoals,
+      keepGoals,
       updateProfile,
       setEquipmentOverride,
       clearEquipmentOverride,
@@ -1513,6 +1307,7 @@ export function useEngine(): EngineApi {
       removeCustomExercise,
       addExerciseToCurrentSession,
       removeExerciseFromCurrentSession,
+      moveSessionExercise,
       setCurrentSessionItems,
       addSetToCurrentSessionItem,
       renameCycleDay,

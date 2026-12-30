@@ -117,3 +117,45 @@ test('mode programme : séances vides + jauges → ajout exo → /programme', as
   await page.getByTestId('btn-next').click();
   await expect(page).toHaveURL(/\/programme$/);
 });
+
+/** La feuille de la séance A montre toujours l'exercice choisi. */
+async function expectOneExercise(page: import('@playwright/test').Page) {
+  await page.getByTestId('btn-session').click();
+  await expect(page.getByTestId('session-exercises').getByRole('listitem')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('session-sheet')).toHaveCount(0);
+}
+
+test('mode programme : changer d’objectifs garde le programme, changer le nombre de séances aussi', async ({ page }) => {
+  await page.goto('onboarding');
+  await page.getByTestId('btn-next').click();
+  await page.getByTestId('preset-default').click();
+  await page.getByTestId('btn-next').click();
+  await page.getByTestId('btn-secondary').click();
+  await page.getByTestId('btn-next').click();
+  await page.getByTestId('btn-add-0').click();
+  await page.locator('[data-testid^="add-exercises-pick-"]').first().click();
+  await page.getByTestId('add-exercises-done').click();
+  await page.getByTestId('btn-next').click();
+  await expectOneExercise(page);
+
+  // Les objectifs : deux cartes, et c'est tout.
+  await page.getByRole('link', { name: 'Profil' }).click();
+  await page.getByTestId('profil-edit-priorities-programme').click();
+  await page.getByTestId('btn-next').click();
+  await expect(step(page)).toHaveAttribute('data-step', 'maintain');
+  await expect(page.getByTestId('btn-next')).toHaveText('Valider');
+  await page.getByTestId('btn-next').click();
+  await expectOneExercise(page);
+
+  // Le mode : la construction reprend le programme là où il en est.
+  await page.getByRole('link', { name: 'Profil' }).click();
+  await page.getByTestId('profil-change-mode').click();
+  await expect(step(page)).toHaveAttribute('data-step', 'start');
+  await page.getByTestId('btn-secondary').click();
+  await page.getByTestId('sessions-per-week').getByRole('button').last().click();
+  await page.getByTestId('btn-next').click();
+  await expect(page.getByTestId('program-builder')).toBeVisible();
+  await page.getByTestId('btn-next').click();
+  await expectOneExercise(page);
+});

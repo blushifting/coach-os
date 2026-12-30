@@ -1,10 +1,10 @@
 /**
  * Onglet Profil, de haut en bas :
  *   1. **Compte**, avec le poids et la marque des machines (feuille « Modifier »).
- *   2. **Tes objectifs** — « Modifier » relance l'onboarding sans le poids, qui
- *      démarre un nouveau cycle.
+ *   2. **Tes objectifs** — « Modifier » rouvre les cartes des muscles ; la séance
+ *      suivante en tient compte.
  *   3. **Tes séances** — le mode (Kotsh compose, ou programme construit) ;
- *      « Changer » ouvre le même parcours sur la carte de départ.
+ *      « Changer » rouvre la carte de départ.
  *   4. **Ton programme**, en mode programme seulement.
  *   5. **Aide**, puis **Données** (exporter, importer, réinitialiser).
  *
@@ -284,7 +284,7 @@ export default function ProfilPage() {
         title={"Réinitialiser l'app ?"}
         description={
           <>
-            Efface <strong>toutes tes données</strong> (séances, cycles,
+            Efface <strong>toutes tes données</strong> (séances,
             Plafonds, objectifs). C'est irréversible — pense à exporter avant.
           </>
         }

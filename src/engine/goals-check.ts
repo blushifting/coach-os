@@ -10,7 +10,7 @@
  * Référence : recherche/22_sans_cycles.md, §3. Module pur.
  */
 
-import { daysBetween } from './cycle-week';
+import { daysBetween } from './dates';
 import type { Muscle } from './models';
 import { targetsOf } from './session-order';
 import {

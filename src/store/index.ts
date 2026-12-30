@@ -88,7 +88,6 @@ export interface CoachOsState {
 
   // --- méta ---
   bootstrapped: boolean;
-  lastEndOfWeekReview: { event: string; cycle_index: number } | null;
 }
 
 // =============================================================================
@@ -104,7 +103,6 @@ export interface CoachOsActions {
   setCurrentSessionCollapsed: (m: Record<string, boolean>) => void;
   setHistory: (h: HistorySnapshot) => void;
   setCatalogFilters: (f: CatalogFilters) => void;
-  setLastEndOfWeek: (r: { event: string; cycle_index: number } | null) => void;
   /** Reset complet — utilisé après import ou reset de profil. */
   resetAll: () => void;
 }
@@ -127,7 +125,6 @@ const initialState: CoachOsState = {
   catalog: null,
   customExerciseIds: new Set<string>(),
   bootstrapped: false,
-  lastEndOfWeekReview: null,
 };
 
 export const useCoachOsStore = create<CoachOsState & CoachOsActions>((set) => ({
@@ -151,7 +148,6 @@ export const useCoachOsStore = create<CoachOsState & CoachOsActions>((set) => ({
     set({ currentSessionCollapsed }),
   setHistory: (history) => set({ history }),
   setCatalogFilters: (catalogFilters) => set({ catalogFilters }),
-  setLastEndOfWeek: (lastEndOfWeekReview) => set({ lastEndOfWeekReview }),
   resetAll: () => set({ ...initialState }),
 }));
 

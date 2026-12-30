@@ -9,7 +9,7 @@
  */
 
 import type { Catalog } from './catalog';
-import { addDaysToKey } from './cycle-week';
+import { addDaysToKey } from './dates';
 import { targetsOf } from './session-order';
 import {
   composeSession,

@@ -7,11 +7,13 @@ import { HelpProvider } from '@/components/help-context';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { SplashScreen } from '@/components/SplashScreen';
 import { useCoachOsStore } from '@/store';
-import { bootstrap, watchWeekOnResume } from '@/hooks/useEngine';
+import { bootstrap } from '@/hooks/useEngine';
 import { initAuth } from '@/lib/auth';
+import { useTrackPage } from './usePageAnimation';
 
 export function AppShell() {
   const bootstrapped = useCoachOsStore((s) => s.bootstrapped);
+  useTrackPage();
 
   useEffect(() => {
     // `initAuth` APRÈS `bootstrap` : la réconciliation a besoin
@@ -21,7 +23,6 @@ export function AppShell() {
       void initAuth();
       prechargerAnimations();
     });
-    return watchWeekOnResume();
   }, []);
 
   return (

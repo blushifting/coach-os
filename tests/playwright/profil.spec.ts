@@ -135,7 +135,7 @@ test('profil : réinitialisation + dialog → /welcome → /onboarding', async (
   await expect(page).toHaveURL(/\/onboarding$/);
 });
 
-test('profil : sheet Aide affiche les 13 entrées du glossaire', async ({
+test('profil : sheet Aide affiche les entrées du glossaire', async ({
   page,
 }) => {
   await runOnboardingMinimal(page);
@@ -167,7 +167,7 @@ test('profil : édition priorités via onboarding partiel persistée', async ({
   await runOnboardingMinimal(page);
   await goToProfil(page);
 
-  // « Modifier » relance l'onboarding sans le poids ; il démarre un nouveau cycle.
+  // « Modifier » rouvre les cartes des muscles, et rien d'autre.
   await page.getByTestId('profil-edit-priorities-programme').click();
   await expect(page).toHaveURL(/onboarding\?restart=1/);
   await expect(page.getByTestId('onboarding-page')).toHaveAttribute('data-restart', '1');
@@ -181,8 +181,7 @@ test('profil : édition priorités via onboarding partiel persistée', async ({
   await page.getByTestId('btn-next').click();
   await clickThroughOnboarding(page);
 
-  // On atterrit sur /programme avec le nouveau cycle. Retour à Profil pour
-  // vérifier que les priorités sont mises à jour.
+  // On arrive sur l'accueil ; le Profil montre les nouveaux objectifs.
   await expect(page).toHaveURL(/\/programme/);
   await goToProfil(page);
   await expect(
