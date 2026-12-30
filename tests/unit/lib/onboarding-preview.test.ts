@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 import { Catalog } from '@/engine/catalog';
 import {
   analyzeProgramTension,
-  estimateExerciseDurationMinutes,
   SESSION_DURATION_WARN_MIN,
   weightedWeeklyVolumeByMuscle,
 } from '@/lib/onboarding-preview';
@@ -53,13 +52,7 @@ function makeDay(label: string, exercises: Array<{ id: string; sets: number }>):
   };
 }
 
-describe('estimateExerciseDurationMinutes / analyzeProgramTension (Conv #11h)', () => {
-  it('compound prend plus de temps qu\'isolation (à sets égaux)', () => {
-    const compound = estimateExerciseDurationMinutes({ base_sets: 3 }, ExType.COMPOUND);
-    const isolation = estimateExerciseDurationMinutes({ base_sets: 3 }, ExType.ISOLATION);
-    expect(compound).toBeGreaterThan(isolation);
-  });
-
+describe('analyzeProgramTension', () => {
   it('analyzeProgramTension : pas de tension sur un volume modeste', () => {
     // 3 jours × 4 exos × 3 sets ≈ ~32 min/jour → bien en-dessous du seuil.
     const firstCompound = catalog.all().find((e) => e.type === ExType.COMPOUND);

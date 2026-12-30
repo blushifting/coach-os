@@ -26,7 +26,7 @@ test('progres : 3 tabs Volume / Force / Cycles et bascule entre eux', async ({ p
   // Navigation SPA via la TabBar pour préserver l'état du store hydraté à
   // l'onboarding (cf. bug connu : `bootstrap()` n'est pas appelé en arrivée
   // directe sur /progres, hors scope Conv #6a).
-  await page.getByRole('link', { name: 'Progrès' }).click();
+  await page.getByRole('link', { name: 'Progrès', exact: true }).click();
   await expect(page).toHaveURL(/\/progres$/);
   await expect(page.getByTestId('progres-page')).toBeVisible();
 

@@ -389,6 +389,12 @@ export interface SessionPlan {
    * `formatSessionLabel(label)` à l'affichage. Absent sur les anciens blobs.
    */
   custom_name?: string | null;
+  /** Mode Kotsh : exercices proposés à l'ouverture, même retirés ensuite. */
+  proposed?: string[];
+  /** Mode Kotsh : exercices facultatifs, « S'il te reste du temps ». */
+  extras?: string[];
+  /** Mode Kotsh : temps annoncé, en minutes. */
+  minutes?: number;
 }
 
 // =============================================================================
@@ -414,6 +420,12 @@ export interface SessionFeedback {
    * pour que le bilan/calendrier gardent le nom custom. Absent sur anciens blobs.
    */
   custom_name?: string | null;
+  /**
+   * Mode Kotsh : exercices proposés et temps annoncé, recopiés du `SessionPlan`.
+   * La règle y lit ce qui a été sauté et le temps habituel. Absents avant la 3.1.
+   */
+  proposed?: string[];
+  minutes?: number;
 }
 
 // =============================================================================

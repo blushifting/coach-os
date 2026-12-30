@@ -8,7 +8,6 @@ import {
   buildMusclesOf,
   classifyVolume,
   computeCycleForce,
-  computeCoverageThisWeek,
   computeCycleVolume,
   cycleVolumeInput,
   computeE1rmSeriesFromSnapshots,
@@ -18,11 +17,12 @@ import {
   lastForceSeries,
   windowForceSeries,
   formatCycleDates,
-  lastRecord,
   muscleLabel,
   sessionsPerWeek,
   volumeScale,
-  weekVolumeSummary,
+  rollingSets,
+  volumeSummary,
+  weeklyMark,
   type CycleVolume,
   type MuscleCycleVolume,
 } from '@/lib/progress';
@@ -220,86 +220,52 @@ describe('buildMusclesOf', () => {
 });
 
 // =============================================================================
-// computeCoverageThisWeek (dump 2.4, étape 3 : un repère, zone haute à 20)
+// Volume sur 7 jours glissants
 // =============================================================================
 
-describe('computeCoverageThisWeek', () => {
-  // 2026-05-13 = mercredi → lundi 2026-05-11.
-  const NOW = new Date(2026, 4, 13);
-  const cat = makeCatalog();
-  const musclesOf = buildMusclesOf(cat);
+describe('rollingSets', () => {
+  const musclesOf = buildMusclesOf(makeCatalog());
+  const feedbacks = [
+    makeFb('2026-05-04', [{ exercise_id: 'bp', n: 8 }]),
+    makeFb('2026-05-07', [{ exercise_id: 'bp', n: 3 }]),
+    makeFb('2026-05-12', [{ exercise_id: 'bp', n: 4 }]),
+    makeFb('2026-05-14', [{ exercise_id: 'bp', n: 1 }]),
+  ].map((r) => r.feedback);
 
-  it('marque non_travaille les muscles sans feedback cette semaine', () => {
-    const state = makeState();
-    const cov = computeCoverageThisWeek(state, [], musclesOf, NOW);
-    const byMuscle = new Map(cov.map((c) => [c.muscle, c]));
-    expect(byMuscle.get('pectoraux')?.status).toBe('non_travaille');
-    expect(byMuscle.get('biceps')?.status).toBe('non_travaille');
+  it('compte les 7 jours qui finissent ce jour-là, sans la suite', () => {
+    expect(rollingSets(feedbacks, musclesOf, '2026-05-13').pectoraux).toBe(7);
+    // Le 7 mai sort de la fenêtre le 14.
+    expect(rollingSets(feedbacks, musclesOf, '2026-05-14').pectoraux).toBe(5);
+    expect(rollingSets(feedbacks, musclesOf, '2026-05-13').triceps).toBe(3.5);
   });
 
-  it('compte la semaine courante uniquement, sous le seuil → sous_repere', () => {
-    const state = makeState();
-    const cov = computeCoverageThisWeek(
-      state,
-      [
-        // Semaine en cours (lun 11 → dim 17 mai) : 4 séries de bp = 4 × 1 = 4 pecs.
-        makeFb('2026-05-12', [{ exercise_id: 'bp', n: 4 }]),
-        // Semaine d'avant : ne doit pas être comptée.
-        makeFb('2026-05-04', [{ exercise_id: 'bp', n: 8 }]),
-      ],
-      musclesOf,
-      NOW,
-    );
-    const pec = cov.find((c) => c.muscle === 'pectoraux');
-    expect(pec?.sets).toBe(4);
-    expect(pec?.mark).toBe(10);
-    expect(pec?.status).toBe('sous_repere');
+  it('sur 28 jours', () => {
+    expect(rollingSets(feedbacks, musclesOf, '2026-05-14', 28).pectoraux).toBe(16);
   });
 
-  it('passe à ok dès le seuil atteint, et le reste jusqu’à 20', () => {
-    const state = makeState();
-    const at = (n: number) =>
-      computeCoverageThisWeek(
-        state,
-        [makeFb('2026-05-13', [{ exercise_id: 'bp', n }])],
-        musclesOf,
-        NOW,
-      ).find((c) => c.muscle === 'pectoraux')!.status;
-    expect(at(10)).toBe('ok');
-    expect(at(20)).toBe('ok');
-    expect(at(21)).toBe('eleve');
+  it('rien sans séance', () => {
+    expect(rollingSets([], musclesOf, '2026-05-13')).toEqual({});
   });
+});
 
-  it('un muscle à entretenir reste « ok » au-dessus de son seuil de croissance', () => {
-    const state = makeState({
-      muscle_goals: {
-        biceps: { muscle: 'biceps', intention: MuscleIntention.ENTRETENIR, priority_rank: 99 },
-      },
+describe('volumeSummary (tuile « Volume »)', () => {
+  it('une case par muscle suivi, de la plus remplie à la moins remplie', () => {
+    const goal = (muscle: string) => ({
+      muscle,
+      intention: MuscleIntention.DEVELOPPER,
+      priority_rank: 1,
     });
-    const cov = computeCoverageThisWeek(
-      state,
-      [makeFb('2026-05-13', [{ exercise_id: 'curl', n: 12 }])],
-      musclesOf,
-      NOW,
-    );
-    const bi = cov.find((c) => c.muscle === 'biceps')!;
-    expect(bi.mark).toBe(4); // plancher 0,4 × 8 = 3,2, affiché 4
-    expect(bi.status).toBe('ok');
-  });
-
-  it('un muscle sans objectif : pas de repère, jamais d’alerte sous 20 (D2)', () => {
-    const state = makeState({ muscle_goals: {} });
-    const cov = computeCoverageThisWeek(
-      state,
-      [makeFb('2026-05-13', [{ exercise_id: 'bp', n: 6 }])],
-      musclesOf,
-      NOW,
-    );
-    const pec = cov.find((c) => c.muscle === 'pectoraux')!;
-    expect(pec.mark).toBeNull();
-    expect(pec.status).toBe('sans_objectif');
-    // Travaillé hors du profil (synergiste) : listé aussi, sans repère.
-    expect(cov.find((c) => c.muscle === 'triceps')?.status).toBe('sans_objectif');
+    const muscles = ['pectoraux', 'dos_largeur', 'quadriceps', 'biceps'];
+    const state = makeState({
+      volume_min: { pectoraux: 10, dos_largeur: 10, quadriceps: 10, biceps: 6, mollets: 10 },
+      muscle_goals: Object.fromEntries(muscles.map((m) => [m, goal(m)])),
+    });
+    const sets = { pectoraux: 4, dos_largeur: 10, quadriceps: 22, mollets: 12 };
+    expect(volumeSummary(state, sets)).toEqual({
+      tracked: 4,
+      reached: 2,
+      cells: ['eleve', 'atteint', 'commence', 'rien'],
+    });
   });
 });
 
@@ -875,14 +841,15 @@ describe('repère affiché et statut ne se contredisent pas (bug lombaires #77)'
       },
     },
   });
-  const statusAt = (n: number) =>
-    computeCoverageThisWeek(
-      state,
-      [makeFb('2026-05-04', [{ exercise_id: 'hyperext', n }])],
+  const statusAt = (n: number) => {
+    const mark = weeklyMark(state, 'lombaires');
+    const sets = rollingSets(
+      [makeFb('2026-05-04', [{ exercise_id: 'hyperext', n }]).feedback],
       buildMusclesOf(catalog),
-      new Date('2026-05-06T12:00:00'),
-      '2026-05-04',
-    ).find((r) => r.muscle === 'lombaires')!;
+      '2026-05-06',
+    );
+    return { mark, status: classifyVolume(sets.lombaires ?? 0, mark) };
+  };
 
   it('le repère annoncé est celui qui fait basculer la couleur', () => {
     expect(statusAt(2).mark).toBe(3);
@@ -960,20 +927,8 @@ describe('courbe Force — étape 5', () => {
 });
 
 // =============================================================================
-// Accueil : tuile « Volume hebdo », assiduité, dernier record
+// Assiduité
 // =============================================================================
-
-function muscleVolume(muscle: string, mark: number | null, perWeek: number[]): MuscleCycleVolume {
-  return {
-    muscle,
-    intention: mark === null ? null : MuscleIntention.DEVELOPPER,
-    priorityRank: null,
-    perWeek,
-    mark,
-    average: 0,
-    averageStatus: 'non_travaille',
-  };
-}
 
 function cycleVolumeOf(muscles: MuscleCycleVolume[], countedWeeks: number[] = [1, 2]): CycleVolume {
   return {
@@ -987,29 +942,6 @@ function cycleVolumeOf(muscles: MuscleCycleVolume[], countedWeeks: number[] = [1
   };
 }
 
-describe('weekVolumeSummary (tuile « Volume hebdo »)', () => {
-  it('une case par muscle suivi, de la plus remplie à la moins remplie', () => {
-    const volume = cycleVolumeOf([
-      muscleVolume('pectoraux', 10, [0, 4]),
-      muscleVolume('dos_largeur', 10, [0, 10]),
-      muscleVolume('quadriceps', 10, [0, 22]),
-      muscleVolume('biceps', 6, [0, 0]),
-      muscleVolume('mollets', null, [0, 8]),
-    ]);
-    expect(weekVolumeSummary(volume, 2)).toEqual({
-      tracked: 4,
-      reached: 2,
-      cells: ['eleve', 'atteint', 'commence', 'rien'],
-    });
-  });
-
-  it('se lit semaine par semaine', () => {
-    const volume = cycleVolumeOf([muscleVolume('pectoraux', 10, [12, 0])]);
-    expect(weekVolumeSummary(volume, 1).reached).toBe(1);
-    expect(weekVolumeSummary(volume, 2).reached).toBe(0);
-  });
-});
-
 describe('sessionsPerWeek (assiduité)', () => {
   it('séances du cycle ÷ semaines comptées dans sa moyenne', () => {
     const fbs = [
@@ -1017,65 +949,5 @@ describe('sessionsPerWeek (assiduité)', () => {
       { cycle_index: 2 },
     ];
     expect(sessionsPerWeek(cycleVolumeOf([], [1, 2, 3]), fbs)).toBe(2);
-  });
-});
-
-describe('lastRecord (tuile « Dernier record »)', () => {
-  function session(date: string, sets: Array<{ exercise_id: string; reps: number }>): FeedbackRow {
-    const fb = makeFb(date, []);
-    return {
-      ...fb,
-      feedback: {
-        ...fb.feedback,
-        sets: sets.map(({ exercise_id, reps }) => ({
-          exercise_id,
-          reps_done: reps,
-          load_kg: 50,
-          rpe_perceived: 8,
-        })),
-      },
-    };
-  }
-
-  it("aucun record tant qu'aucune séance n'en bat une autre", () => {
-    const fbs = [session('2026-03-02', [{ exercise_id: 'bp', reps: 8 }])];
-    expect(lastRecord(fbs, makeCatalog(), 75)).toBeNull();
-  });
-
-  it('le plus récent ; la première séance d’un exercice ne compte pas', () => {
-    const fbs = [
-      session('2026-03-02', [{ exercise_id: 'bp', reps: 6 }]),
-      session('2026-03-09', [{ exercise_id: 'bp', reps: 10 }]),
-      session('2026-03-12', [{ exercise_id: 'curl', reps: 12 }]),
-    ];
-    expect(lastRecord(fbs, makeCatalog(), 75)).toEqual({ exerciseId: 'bp', date: '2026-03-09' });
-  });
-
-  it('deux records le même jour : celui qui gagne le plus de reps', () => {
-    const fbs = [
-      session('2026-03-02', [
-        { exercise_id: 'squat', reps: 6 },
-        { exercise_id: 'bp', reps: 6 },
-      ]),
-      session('2026-03-09', [
-        { exercise_id: 'squat', reps: 9 },
-        { exercise_id: 'bp', reps: 11 },
-      ]),
-    ];
-    expect(lastRecord(fbs, makeCatalog(), 75)?.exerciseId).toBe('bp');
-  });
-
-  it('deux records égaux le même jour : le premier exercice de la séance', () => {
-    const fbs = [
-      session('2026-03-02', [
-        { exercise_id: 'squat', reps: 6 },
-        { exercise_id: 'bp', reps: 6 },
-      ]),
-      session('2026-03-09', [
-        { exercise_id: 'squat', reps: 10 },
-        { exercise_id: 'bp', reps: 10 },
-      ]),
-    ];
-    expect(lastRecord(fbs, makeCatalog(), 75)?.exerciseId).toBe('squat');
   });
 });

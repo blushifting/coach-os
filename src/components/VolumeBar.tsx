@@ -87,8 +87,7 @@ interface VolumeBarProps {
   /**
    * Bilan de séance : séries apportées par la séance. La barre part
    * de son niveau d'avant-séance et pousse jusqu'au total ; la part du jour est
-   * éclaircie le temps de sa course, puis se fond. Le repère flashe quand la
-   * séance le fait franchir.
+   * en blanc. Le repère flashe quand la séance le fait franchir.
    */
   readonly gained?: number;
   /** Décalage de l'animation (cascade du bilan). */
@@ -116,7 +115,6 @@ export function VolumeBar({
 
   const gainedWidth = useAnimateOnMount(0, Math.max(0, pctAfter - pctBefore));
   const staticWidth = useAnimateOnMount(fillOnMount ? 0 : pctAfter, pctAfter);
-  const merged = useDelayedFlag(delayMs + MOTION.fill);
   const crossesMark =
     animated && pctMark !== null && pctBefore < pctMark && pctMark <= pctAfter;
   const markHit = useDelayedFlag(
@@ -151,8 +149,7 @@ export function VolumeBar({
             {/* Gagné aujourd'hui : pousse depuis le niveau précédent. */}
             <div
               className={cn(
-                'absolute inset-y-0 motion-safe:transition-[width] motion-safe:ease-out',
-                fill,
+                'absolute inset-y-0 bg-white motion-safe:transition-[width] motion-safe:ease-out',
               )}
               style={{
                 left: `${pctBefore}%`,
@@ -160,16 +157,7 @@ export function VolumeBar({
                 transitionDuration: `${MOTION.fill}ms`,
                 transitionDelay: `${delayMs}ms`,
               }}
-            >
-              <div
-                className={cn(
-                  'h-full w-full motion-safe:transition-opacity motion-safe:duration-500',
-                  // Sur le neutre, déjà clair, un voile léger ne se verrait pas.
-                  status === 'sous_repere' ? 'bg-white' : 'bg-white/30',
-                  merged && 'opacity-0',
-                )}
-              />
-            </div>
+            />
           </>
         ) : (
           // Glisse quand la valeur change sous les yeux (jauges du programme à la

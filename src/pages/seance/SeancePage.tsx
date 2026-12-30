@@ -8,28 +8,21 @@ import { useToday } from '@/store/selectors';
 import { type SessionPlan } from '@/engine/models';
 import {
   buildSessionFeedback,
-  computeSessionSummary,
   DEFAULT_RPE,
   initEntries,
   type SessionEntries,
-  type SessionSummaryData,
 } from '@/lib/session-runner';
 import { e1rmConfidenceFor } from '@/lib/calibration-status';
-import { repRangeSuggestion, type RepRangeSuggestion } from '@/engine/progression';
 import { ChevronLeft } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { useRecall } from '@/lib/first-steps';
 import { SessionRunner } from './SessionRunner';
-import { SessionSummary } from './SessionSummary';
 
 /**
  * Page runner — route `/seance/runner`.
  *
- * Sortie de la TabBar : on n'arrive ici qu'après avoir démarré une séance
- * depuis le `PlanDaySheet` du Programme. Deux états :
- *
- *   B. `currentSessionPlan !== null` → exécution + saisie set par set.
- *   C. `summary !== null` (vient d'être enregistré) → bilan, jusqu'au "Retour".
+ * Hors des onglets : on y arrive par le grand bouton de l'accueil. Une fois la
+ * séance enregistrée, son bilan s'ouvre à sa propre adresse (`BilanPage`).
  *
  *  - Contenu wrappé dans un `<main>` scrollable (l'AppShell est en
  *    `overflow-hidden`, sans wrapper interne la séance n'était pas
@@ -54,21 +47,13 @@ export default function SeancePage() {
     (next: SessionEntries) => void engine.updateSessionEntries(next),
     [engine],
   );
-  const feedbacks = useCoachOsStore((s) => s.history.feedbacks);
   const snapshots = useCoachOsStore((s) => s.history.e1rmSnapshots);
   const today = useToday();
 
   const [finishing, setFinishing] = useState(false);
   const recall = useRecall();
-  const [summary, setSummary] = useState<{
-    label: string;
-    customName?: string | null;
-    seanceDate: string;
-    data: SessionSummaryData;
-    rangeSuggestions?: readonly RepRangeSuggestion[];
-  } | null>(null);
 
-  useWakeLock(currentSessionPlan !== null && summary === null);
+  useWakeLock(currentSessionPlan !== null);
 
   // Source de vérité : store. Si le store n'a pas encore d'entries (1er render
   // après démarrage de séance), on init et on persiste immédiatement.
@@ -224,47 +209,13 @@ export default function SeancePage() {
     return <Navigate to="/onboarding" replace />;
   }
 
-  // État C : bilan post-séance.
-  // Wrappé dans un conteneur plein écran scrollable et paddé.
-  // Avant, le bilan était rendu nu : pas de scroll (AppShell est en
-  // overflow-hidden), pas de marge horizontale, et surtout son titre « Bilan »
-  // démarrait dans le coin haut-gauche → chevauché par le filigrane K (z-50).
-  // Le `pt` réserve la bande du filigrane comme le font les autres pages.
-  if (summary !== null) {
-    return (
-      <div
-        className="flex h-full flex-1 flex-col bg-anthracite-950"
-        data-testid="seance-summary-page"
-      >
-        <main
-          className="flex-1 overflow-y-auto px-4 pb-8"
-          style={{ paddingTop: 'max(env(safe-area-inset-top), 3.25rem)' }}
-        >
-          <SessionSummary
-            label={summary.label}
-            customName={summary.customName}
-            seanceDate={summary.seanceDate}
-            data={summary.data}
-            catalog={catalog}
-            rangeSuggestions={summary.rangeSuggestions}
-            onClose={() => setSummary(null)}
-          />
-        </main>
-      </div>
-    );
-  }
-
-  // 1 — Plus de "État A" (start list) : si pas de plan en cours,
-  // le démarrage se fait depuis le Programme. On rebondit là-bas.
-  // Garde anti-flicker : pendant que `onFinish` est in-flight, le commit
-  // peut clear `currentSessionPlan` AVANT que `setSummary` soit appelé.
-  // On n'a alors ni plan ni summary l'espace d'un render — il ne faut pas
-  // rediriger, sinon on rate le bilan.
+  // Pas de séance en cours : elle se démarre depuis l'accueil. Pendant
+  // l'enregistrement, le plan disparaît juste avant l'ouverture du bilan : ne pas
+  // rediriger, sinon on le raterait.
   if (currentSessionPlan === null && !finishing) {
     return <Navigate to="/programme" replace />;
   }
 
-  // État B : séance en cours (ou finish in-flight — on garde le runner monté).
   if (currentSessionPlan === null) return null;
 
   return (
@@ -309,46 +260,18 @@ export default function SeancePage() {
           finishing={finishing}
           onFinish={async () => {
             const fb = buildSessionFeedback(currentSessionPlan, entries);
-            if (fb === null || catalog === null) return;
+            if (fb === null) return;
             setFinishing(true);
             try {
-              const previousFeedbacks = feedbacks;
-              // Snapshot des exos déjà calibrés AVANT le commit
-              // (= au moins un snapshot e1RM en BDD). Permet à
-              // `computeSessionSummary` de distinguer première calibration
-              // (pas d'ancien plafond à comparer) vs évolution (delta).
-              const previouslyCalibrated = new Set(
-                snapshots.map((s) => s.exercise_id),
-              );
-              const result = await engine.recordFeedbackAndCommit(fb);
-              const data = computeSessionSummary(
-                fb,
-                result,
-                previousFeedbacks,
-                catalog,
-                userState,
-                previouslyCalibrated,
-              );
-              // Fourchettes trop étroites pour les crans,
-              // lues sur l'état APRÈS l'enregistrement (la séance du jour compte).
-              const after = useCoachOsStore.getState().userState;
-              const rangeSuggestions: RepRangeSuggestion[] = [];
-              if (after !== null) {
-                for (const id of new Set(fb.sets.map((s) => s.exercise_id))) {
-                  if (!catalog.has(id)) continue;
-                  const sg = repRangeSuggestion(after, catalog.get(id));
-                  if (sg !== null) rangeSuggestions.push(sg);
-                }
-              }
-              setSummary({
-                label: fb.label,
-                customName: fb.custom_name,
-                seanceDate: fb.seance_date,
-                data,
-                rangeSuggestions,
+              await engine.recordFeedbackAndCommit(fb);
+              // `finishing` reste vrai : la page attend d'être quittée sans rediriger.
+              navigate(`/programme/bilan/${fb.seance_date}`, {
+                replace: true,
+                state: { justDone: true },
               });
-            } finally {
+            } catch (e) {
               setFinishing(false);
+              throw e;
             }
           }}
         />

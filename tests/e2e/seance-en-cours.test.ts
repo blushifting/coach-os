@@ -11,7 +11,7 @@ import {
   cancelPlannedSession,
   findUnfinishedSession,
   finishUnfinishedSession,
-  loadPlannedSessionForRunner,
+  resumeStartedSession,
   openTodaySession,
   recordFeedbackAndCommit,
   removeExerciseFromCurrentSession,
@@ -217,7 +217,7 @@ describe('séance en cours — retrouvée un autre jour', () => {
 
   it('reprise (après minuit, par exemple) : l’écran revient tel quel, à la date d’origine', async () => {
     const id = await leaveUnfinished(daysAgo(1));
-    const { plan } = await loadPlannedSessionForRunner(id);
+    const { plan } = await resumeStartedSession(id);
     expect(plan.seance_date).toBe(daysAgo(1));
     expect(store().currentSessionEntries![1]![2]).toMatchObject({ reps: 12, done: true });
   });

@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildSessionFeedback,
   computeLiveE1rmFromEntries,
-  computeSessionSummary,
   countDoneSets,
   isExerciseCollapsed,
   countPlannedSets,
@@ -19,12 +18,8 @@ import {
   updateSetEntry,
   type SessionEntries,
 } from '@/lib/session-runner';
-import type { SessionFeedback, SessionPlan, UserState } from '@/engine/models';
-import { MuscleIntention } from '@/engine/models';
-import type { FeedbackRow } from '@/db/schema';
-import type { RecordFeedbackResult } from '@/engine/engine';
+import type { SessionPlan, UserState } from '@/engine/models';
 import { Catalog } from '@/engine/catalog';
-import { forceTrend } from '@/engine/feedback';
 import { makeProfile, makeUserState, Level } from '@/engine/models';
 
 // =============================================================================
@@ -53,29 +48,6 @@ function makePlan(): SessionPlan {
         ],
       },
     ],
-  };
-}
-
-function makeFeedbackRow(
-  label: string,
-  cycleIndex: number,
-  weekInCycle: number,
-  sets: Array<{ exercise_id: string; reps_done: number; load_kg: number }>,
-): FeedbackRow {
-  return {
-    seance_date: '2026-05-01',
-    cycle_index: cycleIndex,
-    week_in_cycle: weekInCycle,
-    session_id: null,
-    feedback: {
-      seance_date: '2026-05-01',
-      week_in_cycle: weekInCycle,
-      cycle_index: cycleIndex,
-      rpe_target: 8,
-      label,
-      sets: sets.map((s) => ({ ...s, rpe_perceived: 8 })),
-    },
-    created_at: '2026-05-01',
   };
 }
 
@@ -235,169 +207,6 @@ describe('buildSessionFeedback', () => {
 });
 
 // =============================================================================
-// computeSessionVolume / computeSessionSummary
-// =============================================================================
-
-describe('computeSessionSummary', () => {
-  const fb: SessionFeedback = {
-    seance_date: '2026-05-13',
-    week_in_cycle: 2,
-    cycle_index: 1,
-    rpe_target: 8,
-    label: 'Push',
-    sets: [{ exercise_id: 'bench_press', reps_done: 5, load_kg: 80, rpe_perceived: 8 }],
-  };
-  // bench_press n'existe pas dans le catalog réel → muscleVolume vide, mais
-  // setsCount / exerciseCount / plafondChanges restent testables.
-  const emptyState = {
-    profile: { bodyweight_kg: 75 },
-    volume_min: {},
-    volume_max: {},
-    muscle_goals: {},
-  } as unknown as UserState;
-
-  it('#13 — séries effectuées + exos distincts', () => {
-    const r = computeSessionSummary(fb, {}, [], catalog, emptyState);
-    expect(r.setsCount).toBe(1);
-    expect(r.exerciseCount).toBe(1);
-  });
-
-  it('#13 — volume par muscle : contribution du jour + total hebdo vs cible', () => {
-    const exo = 'leg_press_45';
-    const muscles = catalog.get(exo).muscles;
-    const primary = Object.keys(muscles)[0]!;
-    const coef = muscles[primary]!;
-    const state = {
-      profile: { bodyweight_kg: 75 },
-    volume_min: { [primary]: 8 },
-      volume_max: { [primary]: 14 },
-      muscle_goals: {
-        [primary]: {
-          intention: MuscleIntention.DEVELOPPER,
-          priority_rank: 1,
-        },
-      },
-    } as unknown as UserState;
-    const today: SessionFeedback = {
-      seance_date: '2026-05-13',
-      week_in_cycle: 2,
-      cycle_index: 1,
-      rpe_target: 8,
-      label: 'Legs',
-      sets: [
-        { exercise_id: exo, reps_done: 8, load_kg: 100, rpe_perceived: 8 },
-        { exercise_id: exo, reps_done: 8, load_kg: 100, rpe_perceived: 8 },
-      ],
-    };
-    // Antérieure la MÊME semaine de programme → comptée dans le total hebdo.
-    const priorSameWeek = makeFeedbackRow('Legs', 1, 2, [
-      { exercise_id: exo, reps_done: 8, load_kg: 90 },
-    ]);
-    // Antérieure une AUTRE semaine → exclue du total hebdo.
-    const priorOtherWeek = makeFeedbackRow('Legs', 1, 1, [
-      { exercise_id: exo, reps_done: 8, load_kg: 90 },
-    ]);
-    const r = computeSessionSummary(
-      today,
-      {},
-      [priorSameWeek, priorOtherWeek],
-      catalog,
-      state,
-    );
-    const row = r.muscleVolume.find((m) => m.muscle === primary)!;
-    expect(row).toBeDefined();
-    expect(row.sessionSets).toBeCloseTo(2 * coef, 5);
-    expect(row.weekTotal).toBeCloseTo(3 * coef, 5);
-  });
-
-  it('plafondChanges : distingue 1re calibration, hausse, baisse, plat', () => {
-    const summary: RecordFeedbackResult = {
-      bench_press: { old: 80, next: 82, definitive: true }, // hausse
-      shoulder_press: { old: 40, next: 39, definitive: true }, // baisse
-      squat: { old: 100, next: 100, definitive: true }, // plat
-      pullup: { old: 60, next: 70, definitive: true }, // 1re calibration
-    };
-    const calibrated = new Set(['bench_press', 'shoulder_press', 'squat']);
-    const r = computeSessionSummary(fb, summary, [], catalog, emptyState, calibrated);
-    expect(r.plafondChanges).toHaveLength(4);
-    const byId = new Map(r.plafondChanges.map((c) => [c.exerciseId, c]));
-    expect(byId.get('pullup')!.oldE).toBeNull();
-    expect(byId.get('pullup')!.newE).toBe(70);
-    expect(byId.get('pullup')!.deltaKg).toBeNull();
-    expect(byId.get('bench_press')!.oldE).toBe(80);
-    expect(byId.get('bench_press')!.deltaKg).toBeCloseTo(2, 2);
-    expect(byId.get('shoulder_press')!.deltaKg).toBeCloseTo(-1, 2);
-    expect(byId.get('squat')!.deltaKg).toBe(0);
-    // Tri : 1re calibration en tête.
-    expect(r.plafondChanges[0]!.exerciseId).toBe('pullup');
-  });
-
-  it('tendance : la mesure avant lissage contre le Plafond d’avant, en reps', () => {
-    // 5 reps à 100 kg et 2 en réserve : mesure de 100 × (1 + 0,0333 × 7) = 123,31 kg.
-    // Une rep y vaut 3,33 kg de Plafond.
-    const today: SessionFeedback = {
-      ...fb,
-      sets: [{ exercise_id: 'bench_bb', reps_done: 5, load_kg: 100, rpe_perceived: 8 }],
-    };
-    const measured = 100 * (1 + 0.0333 * 7);
-    const changeFrom = (old: number, calibrated = true) =>
-      computeSessionSummary(
-        today,
-        // Le Plafond affiché ne parcourt que 30 % de l'écart.
-        { bench_bb: { old, next: 0.3 * measured + 0.7 * old, definitive: true } },
-        [],
-        catalog,
-        emptyState,
-        new Set(calibrated ? ['bench_bb'] : []),
-      ).plafondChanges[0]!;
-    const trendFor = (gain: number) => forceTrend(changeFrom(measured - gain * 3.33).gainReps);
-    expect(changeFrom(measured - 3.33).gainReps).toBeCloseTo(1, 6);
-    expect([0.6, 0.4, -0.9, -1.1].map(trendFor)).toEqual(['up', 'flat', 'flat', 'down']);
-    // Première mesure : rien à comparer.
-    expect(changeFrom(100, false).gainReps).toBeNull();
-  });
-
-  it('étape 5 (n° 9) — record : la séance bat la meilleure mesure passée de 2 reps', () => {
-    const past = (reps: number): FeedbackRow => ({
-      ...makeFeedbackRow('Push', 1, 1, []),
-      feedback: {
-        ...makeFeedbackRow('Push', 1, 1, []).feedback,
-        sets: [{ exercise_id: 'bench_bb', reps_done: reps, load_kg: 100, rpe_perceived: 9 }],
-      },
-    });
-    const today: SessionFeedback = {
-      ...fb,
-      sets: [{ exercise_id: 'bench_bb', reps_done: 8, load_kg: 100, rpe_perceived: 9 }],
-    };
-    const recordAfter = (bestReps: number) =>
-      computeSessionSummary(
-        today,
-        { bench_bb: { old: 120, next: 122, definitive: true } },
-        [past(4), past(bestReps)],
-        catalog,
-        emptyState,
-        new Set(['bench_bb']),
-      ).plafondChanges[0]!.record;
-    expect(recordAfter(6)).toBe(true); // 8 reps contre 6 au mieux
-    expect(recordAfter(7)).toBe(false); // une rep seulement
-  });
-
-  it('une mise à jour provisoire (séance trop facile) n’apparaît pas au bilan', () => {
-    const summary: RecordFeedbackResult = {
-      bench_press: { old: 80, next: 80, definitive: false },
-      squat: { old: 100, next: 104, definitive: true },
-    };
-    const r = computeSessionSummary(
-      fb, summary, [], catalog, emptyState, new Set(['bench_press', 'squat']),
-    );
-    expect(r.plafondChanges.map((c) => c.exerciseId)).toEqual(['squat']);
-  });
-});
-
-// =============================================================================
-// listDayCandidates
-// =============================================================================
-
 // =============================================================================
 // Calibration intra-séance (Conv #16)
 // =============================================================================

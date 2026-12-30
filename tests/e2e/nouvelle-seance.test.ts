@@ -1,14 +1,14 @@
 /**
- * « Nouvelle séance » et jours notés (recherche/17, §7, E-3) : un jour noté est
- * une séance prévue sans exercice ; la séance du jour se remplit à l'ouverture ;
- * une séance déjà ouverte garde son contenu.
+ * La séance du jour : composée à l'ouverture pour le temps choisi, reprise telle
+ * quelle ensuite. Ce qui a été proposé et le temps annoncé restent enregistrés.
  */
 
 import { describe, expect, it } from 'vitest';
 import {
   bootstrap,
-  cancelPlannedSession,
-  noteDay,
+  recordFeedbackAndCommit,
+  removeExerciseFromCurrentSession,
+  updateSessionEntries,
   openTodaySession,
   refreshHistory,
   setCurrentSessionItems,
@@ -17,10 +17,11 @@ import {
   setCurrentCyclePlan,
 } from '@/hooks/useEngine';
 import { hasFinishedOnboarding } from '@/lib/session-proposal';
+import { buildSessionFeedback, initEntries } from '@/lib/session-runner';
 import { getDb } from '@/db';
 import { txSaveSessionPlan } from '@/db/transactions';
 import { generateSession } from '@/engine/engine';
-import { addDays, dateKey } from '@/lib/dashboard';
+import { dateKey } from '@/lib/dashboard';
 import { useCoachOsStore } from '@/store';
 import { makeTestMuscleGoals, makeTestPlan, makeTestProfile } from '@/test-utils/fixtures';
 
@@ -58,46 +59,50 @@ describe('e2e — Nouvelle séance (mode Kotsh)', () => {
     expect(plan.items.map((it) => it.exercise_id)).toContain('pec_deck');
   });
 
-  it('noter un jour enregistre une séance prévue, sans exercice ni nom', async () => {
+  it('le temps choisi, les exercices proposés et les facultatifs restent avec la séance', async () => {
     await newUser();
-    const date = dateKey(addDays(new Date(), 2));
-    const id = await noteDay(date);
-    const row = (await getDb().sessions.get(id))!;
-    expect(row.status).toBe('planned');
-    expect(row.plan.items).toEqual([]);
-    expect(row.plan.label).toBe('');
-    expect(useCoachOsStore.getState().history.sessions.some((s) => s.id === id)).toBe(true);
-
-    await cancelPlannedSession(id);
-    expect(await getDb().sessions.get(id)).toBeUndefined();
+    const { plan } = await openTodaySession(today(), 30);
+    expect(plan.minutes).toBe(30);
+    expect(plan.proposed).toEqual(plan.items.map((it) => it.exercise_id));
+    expect(plan.extras!.length).toBeGreaterThan(0);
   });
 
-  it('la séance du jour se remplit, sans nom, et reprend le jour noté', async () => {
+  it('un exercice retiré compte encore comme proposé dans la séance enregistrée', async () => {
     await newUser();
-    const noted = await noteDay(today());
-    const { plan, sessionId } = await openTodaySession(today());
-    expect(sessionId).toBe(noted);
-    expect(plan.label).toBe('');
-    expect(plan.items.length).toBeGreaterThan(0);
-    expect(await plannedRows()).toHaveLength(1);
-    expect(useCoachOsStore.getState().currentSessionId).toBe(noted);
+    const { plan } = await openTodaySession(today(), 60);
+    const removed = plan.items[0]!.exercise_id;
+    await removeExerciseFromCurrentSession(0);
+    const left = useCoachOsStore.getState().currentSessionPlan!;
+    const entries = initEntries(left, { calibrationExoIds: new Set() }).map((row) =>
+      row.map((s) => ({ ...s, reps: 8, done: true })),
+    );
+    await recordFeedbackAndCommit(buildSessionFeedback(left, entries)!);
+    const { feedback } = useCoachOsStore.getState().history.feedbacks[0]!;
+    expect(feedback.sets.some((s) => s.exercise_id === removed)).toBe(false);
+    expect(feedback.proposed).toContain(removed);
+    expect(feedback.minutes).toBe(60);
   });
 
-  it("une séance programmée par une ancienne version : seule sa date compte", async () => {
+  it('un jour prévu par une ancienne version : sa ligne sert, son contenu est ignoré', async () => {
     await newUser();
     const state = useCoachOsStore.getState().userState!;
-    const legacy = generateSession(structuredClone(state), useCoachOsStore.getState().catalog!, 0, today());
+    const catalog = useCoachOsStore.getState().catalog!;
+    const legacy = generateSession(structuredClone(state), catalog, 0, today());
     const id = await txSaveSessionPlan({ ...legacy, label: 'Full A' }, state);
     await refreshHistory();
     const { plan, sessionId } = await openTodaySession(today());
     expect(sessionId).toBe(id);
     expect(plan.label).toBe('');
+    expect(plan.proposed).toBeDefined();
+    expect(await plannedRows()).toHaveLength(1);
   });
 
-  it('une séance déjà ouverte garde son contenu après une relance', async () => {
+  it('une séance commencée garde son contenu après une relance', async () => {
     await newUser();
     const first = await openTodaySession(today());
     await setCurrentSessionItems([{ exerciseId: first.plan.items[0]!.exercise_id, nSets: 4 }]);
+    const plan = useCoachOsStore.getState().currentSessionPlan!;
+    await updateSessionEntries(initEntries(plan, { calibrationExoIds: new Set() }));
     forgetOpenSession();
     await refreshHistory();
     const again = await openTodaySession(today());
@@ -125,18 +130,5 @@ describe('e2e — Nouvelle séance (mode programme)', () => {
     expect(plan.items.map((it) => it.exercise_id)).toEqual(
       days[0]!.exercises.map((e) => e.exercise_id),
     );
-  });
-
-  it('une séance programmée avec son contenu le garde', async () => {
-    await newUser('manual');
-    const state = useCoachOsStore.getState().userState!;
-    const catalog = useCoachOsStore.getState().catalog!;
-    const lastDay = state.current_cycle_plan!.days.length - 1;
-    const programmed = generateSession(structuredClone(state), catalog, lastDay, today());
-    const id = await txSaveSessionPlan(programmed, state);
-    await refreshHistory();
-    const { plan, sessionId } = await openTodaySession(today());
-    expect(sessionId).toBe(id);
-    expect(plan.label).toBe(programmed.label);
   });
 });

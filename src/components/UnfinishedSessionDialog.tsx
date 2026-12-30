@@ -87,7 +87,7 @@ export function UnfinishedSessionDialog() {
         label: 'Reprendre la séance',
         onClick: () =>
           void run(
-            () => engine.loadPlannedSessionForRunner(sessionId),
+            () => engine.resumeStartedSession(sessionId),
             () => navigate('/seance/runner'),
           ),
         testId: 'unfinished-resume',
@@ -96,7 +96,7 @@ export function UnfinishedSessionDialog() {
       onConfirm={() =>
         void run(
           () => engine.finishUnfinishedSession(sessionId),
-          () => navigate('/programme', { state: { openDay: seanceDate } }),
+          () => navigate(`/programme/bilan/${seanceDate}`),
         )
       }
       onCancel={() => setConfirmDelete(true)}

@@ -78,6 +78,13 @@ export function formatLongDate(key: string): string {
   return `${day[0]!.toUpperCase()}${day.slice(1)} ${d === 1 ? '1er' : d} ${MONTHS[(m ?? 1) - 1]}`;
 }
 
+/** « Décembre 2026 » (`YYYY-MM`). */
+export function formatMonth(month: string): string {
+  const [year, m] = month.split('-');
+  const name = MONTHS[Number(m) - 1]!;
+  return `${name[0]!.toUpperCase()}${name.slice(1)} ${year}`;
+}
+
 /** « Dimanche » (`YYYY-MM-DD`, date locale) : l'en-tête d'une séance. */
 export function weekdayName(key: string): string {
   const [y, m, d] = key.split('-').map(Number);

@@ -19,6 +19,24 @@ export async function runOnboardingMinimal(page: Page, { guide = false } = {}): 
   await clickThroughOnboarding(page);
 }
 
+/** De l'accueil à la séance du jour : le grand bouton, puis « Commencer ». */
+export async function startSession(page: Page): Promise<void> {
+  await page.getByTestId('btn-session').click();
+  await page.getByTestId('btn-start-session').click();
+  await expect(page.getByTestId('session-runner')).toBeVisible();
+}
+
+/** Coche la première série du premier exercice, puis termine la séance. */
+export async function doOneSetAndFinish(page: Page): Promise<void> {
+  await page.getByTestId('btn-name-0').click();
+  await page.getByTestId('input-reps-0').first().fill('8');
+  await page.getByTestId('rpe-slider-0').first().fill('8');
+  await page.getByTestId('toggle-done-0').first().click();
+  await page.getByTestId('btn-finish-session').click();
+  await page.getByTestId('dialog-confirm').click();
+  await expect(page.getByTestId('session-summary')).toBeVisible();
+}
+
 /** Avance carte après carte jusqu'à la sortie de l'onboarding. */
 export async function clickThroughOnboarding(page: Page): Promise<void> {
   const onboarding = page.getByTestId('onboarding-page');

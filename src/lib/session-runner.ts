@@ -1,22 +1,11 @@
 /**
  * Sélecteurs et helpers purs pour l'exécution d'une séance.
  *
- * Source de vérité :
- * - `recherche/08_ux_decisions.md §3 Onglet Séance` — pas de timer actif,
- *   saisie reps + RPE par série, récap fin de séance (volume cumulé,
- *   comparaison sem dernière, PR du jour).
- * - `recherche/10_plan_claude_code.md §3 Conv #5` — pictos par pattern
- *   (placeholders), fiche détaillée exo, bilan fin de séance.
- *
  * Tout est pur : prend `SessionPlan` + saisie locale, retourne du dérivé.
  */
 
 import type {
-  RecordFeedbackResult,
-} from '@/engine/engine';
-import type {
   Exercise,
-  MuscleIntention,
   SessionFeedback,
   SessionPlan,
   SetFeedback,
@@ -32,19 +21,10 @@ import {
 } from '@/engine/prescription';
 import {
   aggregateE1rmWeighted,
-  isRecord,
   RPE_RESERVE_FLOOR,
-  sessionMeasure,
 } from '@/engine/feedback';
 import { nextSetTarget } from '@/engine/progression';
-import {
-  buildMusclesOf,
-  classifyVolume,
-  sumMuscleSets,
-  weeklyMark,
-  type CoverageStatus,
-} from '@/lib/progress';
-import type { FeedbackRow, SessionDraft } from '@/db/schema';
+import type { SessionDraft } from '@/db/schema';
 
 // =============================================================================
 // Formats d'affichage UI
@@ -623,153 +603,7 @@ export function buildSessionFeedback(
     sets,
     label: plan.label,
     custom_name: plan.custom_name ?? null,
+    ...(plan.proposed === undefined ? {} : { proposed: plan.proposed }),
+    ...(plan.minutes === undefined ? {} : { minutes: plan.minutes }),
   };
 }
-
-// =============================================================================
-// Bilan fin de séance
-// =============================================================================
-
-export interface SessionMuscleVolume {
-  readonly muscle: string;
-  /** Séries pondérées apportées par CETTE séance. */
-  readonly sessionSets: number;
-  /** Séries pondérées cumulées cette semaine de programme (séance incluse). */
-  readonly weekTotal: number;
-  /** Repère de la semaine (seuil ou plancher), `null` sans objectif. */
-  readonly mark: number | null;
-  readonly intention: MuscleIntention | null;
-  readonly status: CoverageStatus;
-  /** Dans cette séance, il a seulement aidé : ses séries comptent pour une demie. */
-  readonly helped: boolean;
-}
-
-export interface SessionSummaryData {
-  /** Nombre total de séries effectuées dans la séance. */
-  readonly setsCount: number;
-  /** Nombre d'exercices distincts de la séance. */
-  readonly exerciseCount: number;
-  /**
-   * Volume par muscle travaillé ce jour, rapporté à la cible hebdo.
-   * Remplace le tonnage kg (non fiable). Trié par contribution décroissante.
-   */
-  readonly muscleVolume: ReadonlyArray<SessionMuscleVolume>;
-  /**
-   * Évolution complète des plafonds touchés par la séance (tous
-   * les exos avec une mesure fiable, pas seulement les PR). Pour chaque exo
-   * on a l'ancien plafond (`null` = première calibration), le nouveau, et
-   * le delta. Affiché en bilan séance pour rendre visible le résultat brut
-   * du recalibrage : avant on ne voyait que les hausses ≥ +0.05 kg.
-   */
-  readonly plafondChanges: ReadonlyArray<PlafondChange>;
-}
-
-export interface PlafondChange {
-  readonly exerciseId: string;
-  /** `null` si c'était la première calibration de l'exo (rien avant). */
-  readonly oldE: number | null;
-  readonly newE: number;
-  /** `null` si première calibration ; sinon `newE - oldE` (peut être négatif). */
-  readonly deltaKg: number | null;
-  /**
-   * Écart en reps entre la mesure de la séance, **avant lissage**, et le Plafond
-   * d'avant : c'est lui qui donne la tendance (`forceTrend`). `null` à la
-   * première mesure ou sans série informative.
-   */
-  readonly gainReps: number | null;
-  /** La séance bat la meilleure mesure passée de 2 reps. */
-  readonly record: boolean;
-}
-
-/**
- * Calcule le bilan post-feedback :
- *  - nombre de séries effectuées + exos distincts ;
- *  - volume par muscle travaillé, rapporté à la cible hebdo (contribution de la
- *    séance + total de la semaine de programme vs son repère) ;
- *  - évolution des plafonds mesurés (MAJ définitives).
- *
- * Le total hebdo regroupe par SEMAINE DE PROGRAMME via (cycle, semaine) —
- * plus robuste qu'un calcul de dates, et aligné sur le calendrier.
- */
-export function computeSessionSummary(
-  feedback: SessionFeedback,
-  summary: RecordFeedbackResult,
-  previousFeedbacks: ReadonlyArray<FeedbackRow>,
-  catalog: Catalog,
-  state: UserState,
-  previouslyCalibratedExoIds: ReadonlySet<string> = new Set(),
-): SessionSummaryData {
-  const setsCount = feedback.sets.length;
-  const exerciseCount = new Set(feedback.sets.map((s) => s.exercise_id)).size;
-
-  const musclesOf = buildMusclesOf(catalog);
-  const sessionByMuscle = sumMuscleSets([feedback], musclesOf);
-  const weekPrior = previousFeedbacks
-    .filter(
-      (r) =>
-        r.cycle_index === feedback.cycle_index &&
-        r.week_in_cycle === feedback.week_in_cycle,
-    )
-    .map((r) => r.feedback);
-  const weekByMuscle = sumMuscleSets([...weekPrior, feedback], musclesOf);
-  const muscleVolume: SessionMuscleVolume[] = Object.keys(sessionByMuscle)
-    .map((muscle) => {
-      // Un seul repère, arrondi au supérieur.
-      const mark = weeklyMark(state, muscle);
-      const weekTotal = weekByMuscle[muscle] ?? 0;
-      return {
-        muscle,
-        sessionSets: sessionByMuscle[muscle] ?? 0,
-        weekTotal,
-        mark,
-        intention: state.muscle_goals[muscle]?.intention ?? null,
-        status: classifyVolume(weekTotal, mark),
-        helped: feedback.sets.every((s) => (musclesOf[s.exercise_id]?.[muscle] ?? 0) <= 0.5),
-      };
-    })
-    .sort((a, b) => b.sessionSets - a.sessionSets);
-
-  const plafondChanges: PlafondChange[] = [];
-  const bw = state.profile.bodyweight_kg;
-  for (const [exId, update] of Object.entries(summary)) {
-    if (update === null) continue;
-    // On ignore les MAJ provisoires (séance tout-4+) : pas de plafond
-    // « mesuré » à afficher (l'état vide « aucune série assez intense » suffit).
-    if (!update.definitive) continue;
-    const { old: oldE, next: newE } = update;
-    const wasCalibrated = previouslyCalibratedExoIds.has(exId);
-    const ex = catalog.has(exId) ? catalog.get(exId) : null;
-    const measure = ex === null ? null : sessionMeasure(feedback.sets, ex, bw);
-    let bestBefore: number | null = null;
-    if (ex !== null) {
-      for (const row of previousFeedbacks) {
-        const m = sessionMeasure(row.feedback.sets, ex, bw);
-        if (m !== null) bestBefore = bestBefore === null ? m.measured : Math.max(bestBefore, m.measured);
-      }
-    }
-    plafondChanges.push({
-      exerciseId: exId,
-      oldE: wasCalibrated ? oldE : null,
-      newE,
-      deltaKg: wasCalibrated ? newE - oldE : null,
-      gainReps:
-        wasCalibrated && measure !== null ? (measure.measured - oldE) / measure.repKg : null,
-      record: measure !== null && isRecord(measure, bestBefore),
-    });
-  }
-  // Tri : premières calibrations en tête (event saillant), puis évolutions par
-  // |delta| décroissant.
-  plafondChanges.sort((a, b) => {
-    const aFirst = a.oldE === null ? 1 : 0;
-    const bFirst = b.oldE === null ? 1 : 0;
-    if (aFirst !== bFirst) return bFirst - aFirst;
-    return Math.abs(b.deltaKg ?? 0) - Math.abs(a.deltaKg ?? 0);
-  });
-
-  return { setsCount, exerciseCount, muscleVolume, plafondChanges };
-}
-
-// =============================================================================
-// Sélection du prochain DayTemplate suggéré (État A)
-// =============================================================================
-

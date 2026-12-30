@@ -22,9 +22,10 @@ import { chargeLabel, displayExerciseName, extypeLabel, patternLabel } from '@/l
 import {
   addedVolumeOvershoot,
   buildMusclesOf,
-  computeCoverageThisWeek,
   muscleLabel,
+  rollingSets,
 } from '@/lib/progress';
+import { dateKey } from '@/lib/dashboard';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand, useToday } from '@/store/selectors';
 import { searchExercises } from '@/lib/favorites';
@@ -56,7 +57,6 @@ export function AddExerciseSheet({
   const brand = useGymBrand() ?? undefined;
   const userState = useCoachOsStore((s) => s.userState);
   const feedbacks = useCoachOsStore((s) => s.history.feedbacks);
-  const cycles = useCoachOsStore((s) => s.history.cycles);
   const currentSessionPlan = useCoachOsStore((s) => s.currentSessionPlan);
   const today = useToday();
   const [query, setQuery] = useState('');
@@ -69,26 +69,25 @@ export function AddExerciseSheet({
 
   // Mise en garde volume : l'exo ajouté (nSets séries) ferait-il
   // porter un de ses muscles au-delà de la zone haute (20 séries) ? Base = séries
-  // pondérées déjà engagées cette semaine (séances faites + séance en cours).
+  // pondérées des 7 derniers jours, séance en cours comprise.
   const overshoot = useMemo(() => {
-    if (picked === null || userState === null || musclesOf === null) return [];
-    const cycleStart =
-      cycles.find((c) => c.cycle_index === userState.cycle_index)?.start_date ?? null;
-    const weekly: Record<string, number> = {};
-    for (const cov of computeCoverageThisWeek(userState, feedbacks, musclesOf, today, cycleStart)) {
-      weekly[cov.muscle] = cov.sets;
-    }
+    if (picked === null || musclesOf === null) return [];
+    const recent = rollingSets(
+      feedbacks.map((r) => r.feedback),
+      musclesOf,
+      dateKey(today),
+    );
     if (currentSessionPlan !== null) {
       for (const item of currentSessionPlan.items) {
         const mm = musclesOf[item.exercise_id] ?? {};
         const n = item.sets.length;
         for (const [m, c] of Object.entries(mm)) {
-          weekly[m] = (weekly[m] ?? 0) + c * n;
+          recent[m] = (recent[m] ?? 0) + c * n;
         }
       }
     }
-    return addedVolumeOvershoot(picked.muscles, nSets, weekly);
-  }, [picked, nSets, userState, feedbacks, cycles, currentSessionPlan, musclesOf, today]);
+    return addedVolumeOvershoot(picked.muscles, nSets, recent);
+  }, [picked, nSets, feedbacks, currentSessionPlan, musclesOf, today]);
 
   const favoriteIds = useMemo(() => new Set(userState?.favorite_exercise_ids ?? []), [userState]);
   const results = useMemo<readonly Exercise[]>(() => {
@@ -276,7 +275,7 @@ export function AddExerciseSheet({
               >
                 <strong className="text-orange-100">Volume élevé.</strong> Ces {nSets} séries
                 poussent {overshoot.map((o) => muscleLabel(o.muscle)).join(', ')} au-delà de
-                20&nbsp;séries cette semaine. C'est un beau total&nbsp;: tu peux t'arrêter là.
+                20&nbsp;séries en 7&nbsp;jours. C'est un beau total&nbsp;: tu peux t'arrêter là.
               </p>
             ) : null}
             {serverError !== null ? (

@@ -181,29 +181,6 @@ export function generateSession(
   return planOut;
 }
 
-/**
- * Recalcule les charges et les reps d'une séance programmée, sans toucher à ses
- * exercices ni à leur nombre de séries. Appelé à l'ouverture : des séances ont pu
- * être faites depuis qu'elle a été programmée. Un exercice absent du catalogue
- * garde ses cibles. Retourne un nouveau plan.
- */
-export function refreshSessionTargets(
-  plan: SessionPlan,
-  state: UserState,
-  catalog: Catalog,
-): SessionPlan {
-  const items = plan.items.map((item) => {
-    if (!catalog.has(item.exercise_id)) return item;
-    const ex = catalog.get(item.exercise_id);
-    const e1rmTotal = bootstrapE1rmIfMissing(state, ex);
-    return {
-      exercise_id: item.exercise_id,
-      sets: buildPrescriptions(state, ex, e1rmTotal, item.sets.length),
-    };
-  });
-  return { ...plan, items, rpe_target: INTERNAL_RPE };
-}
-
 export interface BuildSessionArgs {
   readonly seanceDate: string;
   /** Exercices retenus et leur nombre de séries. */

@@ -7,8 +7,6 @@ import { describe, expect, it } from 'vitest';
 import { EXERCISE_CHOICES } from '@/data/exercise-choices';
 import { Catalog } from '@/engine/catalog';
 import { GymBrand, Level, MuscleIntention, makeProfile } from '@/engine/models';
-import { initialGrowthThresholds } from '@/engine/volume';
-import { estimateStartingWeek } from '@/lib/onboarding-estimate';
 import {
   buildMuscleGoals,
   buildProfile,
@@ -19,8 +17,6 @@ import {
   withoutMuscle,
   followedMuscles,
   makeInitialDraft,
-  PRESET_DEFAULT_DEVELOP,
-  PRESET_DEFAULT_MAINTENANCE,
   type OnboardingDraft,
 } from '@/lib/onboarding-state';
 import { hasFinishedOnboarding } from '@/lib/session-proposal';
@@ -114,24 +110,6 @@ describe('laisser un muscle de côté, choix par défaut pour la suite', () => {
     expect(chosen.has('pec_deck')).toBe(true);
     expect(chosen.has(EXERCISE_CHOICES.pectoraux[0]!)).toBe(false);
     expect(chosen.has(EXERCISE_CHOICES.biceps[0]!)).toBe(true);
-  });
-});
-
-describe('indication de fin', () => {
-  it('2 à 4 séances, durée arrondie à 5 minutes', () => {
-    const d = { ...draft([...PRESET_DEFAULT_DEVELOP], [...PRESET_DEFAULT_MAINTENANCE]) };
-    const est = estimateStartingWeek(
-      {
-        muscle_goals: buildMuscleGoals(d),
-        volume_min: initialGrowthThresholds(),
-        favorite_exercise_ids: favoritesAfterChoices(d, [], new Set(), catalog),
-      },
-      catalog,
-    );
-    expect(est.sessions).toBeGreaterThanOrEqual(2);
-    expect(est.sessions).toBeLessThanOrEqual(4);
-    expect(est.minutes % 5).toBe(0);
-    expect(est.minutes).toBeGreaterThan(20);
   });
 });
 

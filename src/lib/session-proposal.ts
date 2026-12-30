@@ -1,57 +1,46 @@
 /**
- * Séance du jour et contenu prévisionnel des jours notés, pour les deux modes.
- *
- * Référence : recherche/17_programme_jour_le_jour.md, §1 et §7 (E-3).
+ * La séance à proposer aujourd'hui, pour les deux modes.
  *
  * - Mode « Kotsh compose tes séances » (`build_mode` 'auto') : la règle de
- *   `engine/session-fill`, qui ne lit que les séances faites, les intentions,
- *   les favoris et les jours notés.
+ *   `engine/session-rule`, d'après les séances faites, les objectifs, les favoris
+ *   et le temps du jour.
  * - Mode « Je construis mon programme » ('manual') : la séance suivante de la
- *   rotation de son programme (`suggestNextSession`).
+ *   rotation de son programme (`suggestNextSession`), sans question de temps.
  *
- * Un jour noté au calendrier est une séance `planned` sans exercice. Une séance
- * programmée par une ancienne version garde son contenu en mode programme ; en
- * mode Kotsh, seule sa date compte. Module pur : il ne modifie rien.
+ * Module pur : il ne modifie rien. Les jours prévus par les anciennes versions
+ * restent en base et sont ignorés.
  */
 
 import type { Catalog } from '@/engine/catalog';
-import { cycleStartOf } from '@/engine/cycle-week';
-import type { DayTemplate, Muscle, SessionFeedback, SessionPlan, UserState } from '@/engine/models';
+import type { DayTemplate, Muscle, SessionFeedback, UserState } from '@/engine/models';
+import { estimateRhythms } from '@/engine/rhythm-estimate';
+import type { ExerciseSets } from '@/engine/session-duration';
 import {
-  forecastSessions,
-  proposeSession,
-  type FillInput,
-  type SessionProposal,
-} from '@/engine/session-fill';
-import type { SessionRow } from '@/db/schema';
-import { suggestNextSession, type RecentSession } from './session-suggestion';
-
-/** Un exercice proposé et son nombre de séries. */
-export interface ProposedItem {
-  readonly exercise_id: string;
-  readonly sets: number;
-}
+  composeSession,
+  usualMinutes,
+  type PastSession,
+  type RuleState,
+} from '@/engine/session-rule';
+import { suggestNextSession } from './session-suggestion';
 
 export interface DayProposal {
-  readonly exercises: readonly ProposedItem[];
-  /** Mode Kotsh : muscles sous leur repère, gardés parce qu'ils ont travaillé la veille. */
+  readonly exercises: readonly ExerciseSets[];
+  /** Mode Kotsh : exercices facultatifs, « S'il te reste du temps ». */
+  readonly extras: readonly string[];
+  /** Mode Kotsh : muscles laissés de côté parce qu'ils ont travaillé la veille. */
   readonly resting: readonly Muscle[];
-  /** Mode Kotsh : tous les repères de la semaine sont atteints. */
-  readonly marksReached: boolean;
+  /** Mode Kotsh : temps pour lequel la séance est composée. */
+  readonly minutes: number | null;
   /** Mode programme : le jour du programme proposé. */
   readonly day: DayTemplate | null;
   /** Mode programme : séances enchaînées juste avant, quand un repos est conseillé. */
   readonly restAfter: readonly string[] | null;
 }
 
-type PlannedRow = Pick<SessionRow, 'id' | 'seance_date' | 'status' | 'plan'>;
-
 export interface ProposalSources {
   readonly state: UserState;
   readonly catalog: Catalog;
   readonly feedbacks: readonly SessionFeedback[];
-  readonly sessions: readonly PlannedRow[];
-  readonly cycles: readonly { readonly cycle_index: number; readonly start_date: string }[];
 }
 
 /** Mode « Kotsh compose tes séances » : le défaut, et le sens de 'auto'. */
@@ -69,56 +58,53 @@ export function hasFinishedOnboarding(
   return isKotshMode(state) || state.current_cycle_plan !== null;
 }
 
-/**
- * Une séance programmée dont on garde les exercices : en mode programme, toute
- * séance qui en a ; en mode Kotsh, seulement une séance ouverte par cette version
- * (sans nom). Les autres ne valent que par leur date : ce sont des jours notés.
- */
-export function keepsContent(plan: Pick<SessionPlan, 'items' | 'label'>, kotsh: boolean): boolean {
-  return plan.items.length > 0 && (!kotsh || plan.label === '');
-}
-
-/** Séances `planned` datées à partir de `from`, une seule par date. */
-function plannedFrom(sessions: readonly PlannedRow[], from: string): PlannedRow[] {
-  const byDate = new Map<string, PlannedRow>();
-  for (const row of sessions) {
-    if (row.status !== 'planned' || row.seance_date < from) continue;
-    if (!byDate.has(row.seance_date)) byDate.set(row.seance_date, row);
-  }
-  return [...byDate.values()].sort((a, b) => (a.seance_date < b.seance_date ? -1 : 1));
-}
-
-/** Dates notées au calendrier à partir de `from`, celles dont le contenu sera recalculé. */
-export function notedDates(src: ProposalSources, from: string): string[] {
-  const kotsh = isKotshMode(src.state);
-  return plannedFrom(src.sessions, from)
-    .filter((row) => !keepsContent(row.plan, kotsh))
-    .map((row) => row.seance_date);
-}
-
 // =============================================================================
 // Mode Kotsh
 // =============================================================================
 
-function fillInput(src: ProposalSources, today: string): FillInput {
-  const { state, catalog, feedbacks } = src;
-  // Tant qu'aucune séance du cycle n'est faite, la semaine commence avec la
-  // séance proposée (le début du cycle se recale sur la première séance).
-  const started = feedbacks.some((f) => f.cycle_index === state.cycle_index);
+/** Une séance enregistrée, telle que la règle la lit. */
+export function toPastSession(feedback: SessionFeedback): PastSession {
+  const sets = new Map<string, number>();
+  for (const { exercise_id } of feedback.sets) {
+    sets.set(exercise_id, (sets.get(exercise_id) ?? 0) + 1);
+  }
   return {
-    state,
-    catalog,
-    history: feedbacks,
-    cycleStart: started ? cycleStartOf(src.cycles, state.cycle_index) : null,
-    notedDates: notedDates(src, today),
+    date: feedback.seance_date,
+    proposed: feedback.proposed ?? [],
+    done: [...sets].map(([exercise_id, n]) => ({ exercise_id, sets: n })),
+    minutes: feedback.minutes ?? null,
   };
 }
 
-function fromRule(p: SessionProposal): DayProposal {
+let lastEstimate: { readonly key: string; readonly minutes: number | null } | null = null;
+
+/**
+ * Temps de départ : la durée du premier rythme estimé. L'estimation simule des
+ * dizaines de séances : on garde la dernière, tant que rien n'a changé.
+ */
+function startingMinutes(state: RuleState, catalog: Catalog): number | null {
+  const key = JSON.stringify([
+    state.muscle_goals,
+    state.volume_min,
+    state.favorite_exercise_ids,
+    catalog.length,
+  ]);
+  if (lastEstimate?.key !== key) {
+    lastEstimate = { key, minutes: estimateRhythms(state, catalog)[0]?.minutes ?? null };
+  }
+  return lastEstimate.minutes;
+}
+
+function composeToday(src: ProposalSources, date: string, asked: number | null): DayProposal {
+  const { state, catalog } = src;
+  const history = src.feedbacks.map(toPastSession);
+  const minutes = asked ?? usualMinutes(history, () => startingMinutes(state, catalog));
+  const session = composeSession({ state, catalog, history, decision: null }, date, minutes);
   return {
-    exercises: p.exercises.map(({ exercise_id, sets }) => ({ exercise_id, sets })),
-    resting: p.resting,
-    marksReached: p.marksReached,
+    exercises: session.exercises.map(({ exercise_id, sets }) => ({ exercise_id, sets })),
+    extras: session.extras,
+    resting: session.resting,
+    minutes,
     day: null,
     restAfter: null,
   };
@@ -134,22 +120,20 @@ function fromDay(day: DayTemplate | null, restAfter: readonly string[] | null): 
       exercise_id: e.exercise_id,
       sets: Math.max(1, e.base_sets),
     })),
+    extras: [],
     resting: [],
-    marksReached: false,
+    minutes: null,
     day,
     restAfter,
   };
 }
 
-/** Séance suivante de la rotation au jour `date`, d'après les séances `recent`. */
-function rotationDay(
-  state: UserState,
-  date: string,
-  recent: readonly RecentSession[],
-): DayProposal {
+/** Séance suivante de la rotation, sans fin : après la dernière, la première. */
+function rotationDay({ state, feedbacks }: ProposalSources, date: string): DayProposal {
   const days = state.current_cycle_plan?.days ?? [];
   if (days.length === 0) return fromDay(null, null);
   const labels = days.map((d) => d.label);
+  const recent = feedbacks.map((f) => ({ date: f.seance_date, label: f.label }));
   const suggestion = suggestNextSession(date, labels, recent, state.profile.sessions_per_week);
   if (suggestion === null) return fromDay(days[0]!, null);
   if (suggestion.kind === 'session') return fromDay(days[suggestion.dayIndex]!, null);
@@ -159,84 +143,14 @@ function rotationDay(
   return fromDay(days[(index + 1) % days.length]!, suggestion.recentLabels);
 }
 
-/** Séances faites, puis séances programmées gardées telles quelles. */
-function recentSessions(src: ProposalSources, today: string): RecentSession[] {
-  const recent: RecentSession[] = src.feedbacks.map((f) => ({ date: f.seance_date, label: f.label }));
-  for (const row of plannedFrom(src.sessions, today)) {
-    if (keepsContent(row.plan, false) && row.plan.label !== '') {
-      recent.push({ date: row.seance_date, label: row.plan.label });
-    }
-  }
-  return recent;
-}
-
-// =============================================================================
-// Points d'entrée
-// =============================================================================
-
-/** La séance à proposer le jour `date` (aujourd'hui). Rien n'est recalculé ensuite. */
-export function proposeToday(src: ProposalSources, date: string): DayProposal {
-  if (isKotshMode(src.state)) return fromRule(proposeSession(fillInput(src, date), date));
-  return rotationDay(src.state, date, recentSessions(src, date));
-}
-
-/** Les prévisions supposent-elles faite la séance d'aujourd'hui ? Oui tant qu'elle ne l'est pas. */
-export function countsToday(src: ProposalSources, today: string): boolean {
-  return !src.feedbacks.some((f) => f.seance_date === today);
-}
-
-/** Exercices de la séance d'aujourd'hui : ceux de la séance déjà ouverte, sinon la proposition. */
-function todayItems(src: ProposalSources, today: string): readonly ProposedItem[] {
-  const opened = plannedFrom(src.sessions, today).find(
-    (row) => row.seance_date === today && keepsContent(row.plan, true),
-  );
-  if (opened === undefined) return proposeToday(src, today).exercises;
-  return opened.plan.items.map((it) => ({ exercise_id: it.exercise_id, sets: it.sets.length }));
-}
-
 /**
- * Contenu prévisionnel des jours notés après `today`, en supposant chacun fait
- * comme prévu, séance d'aujourd'hui comprise (`countsToday`) : sinon le lendemain
- * répéterait la séance du jour. Affichage seulement : tout est recalculé à
- * l'ouverture.
+ * La séance à proposer le jour `date`. `minutes` : le temps choisi, `null` pour
+ * le temps habituel (sans effet en mode programme).
  */
-export function forecastNotedDays(
+export function proposeToday(
   src: ProposalSources,
-  today: string,
-): ReadonlyMap<string, DayProposal> {
-  const out = new Map<string, DayProposal>();
-  const later = notedDates(src, today).filter((date) => date > today);
-  if (isKotshMode(src.state)) {
-    const input = { ...fillInput(src, today), notedDates: later };
-    const items = countsToday(src, today) ? todayItems(src, today) : [];
-    const assumed = {
-      seance_date: today,
-      sets: items.flatMap(({ exercise_id, sets }) =>
-        Array.from({ length: sets }, () => ({ exercise_id })),
-      ),
-    };
-    const forecast = forecastSessions(
-      items.length === 0
-        ? input
-        : {
-            ...input,
-            history: [...input.history, assumed],
-            cycleStart: input.cycleStart ?? today,
-          },
-      today,
-    );
-    for (const [date, p] of forecast) out.set(date, fromRule(p));
-    return out;
-  }
-  const recent = recentSessions(src, today);
-  if (countsToday(src, today) && !recent.some((r) => r.date === today)) {
-    const { day } = rotationDay(src.state, today, recent);
-    if (day !== null) recent.push({ date: today, label: day.label });
-  }
-  for (const date of later) {
-    const proposal = rotationDay(src.state, date, recent);
-    out.set(date, proposal);
-    if (proposal.day !== null) recent.push({ date, label: proposal.day.label });
-  }
-  return out;
+  date: string,
+  minutes: number | null = null,
+): DayProposal {
+  return isKotshMode(src.state) ? composeToday(src, date, minutes) : rotationDay(src, date);
 }

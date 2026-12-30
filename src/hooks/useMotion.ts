@@ -7,7 +7,7 @@
  * de Tailwind reste la bonne porte.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { prefersReducedMotion } from '@/lib/motion';
 
 /** `prefers-reduced-motion`, réactif (l'utilisateur peut basculer le réglage à chaud). */
@@ -84,49 +84,4 @@ export function useDelayedFlag(delayMs: number): boolean {
   }, [reduced, delayMs]);
 
   return on;
-}
-
-/**
- * Compteur animé de la valeur courante vers `to`, après `delayMs`.
- *
- * L'easing (`easeOutCubic`) est de la même famille que le `ease-out` des
- * transitions CSS : un compteur posé à côté d'une barre qui se remplit part et
- * arrive avec elle.
- */
-export function useCountUp(to: number, durationMs: number, delayMs = 0): number {
-  const reduced = useReducedMotion();
-  const [value, setValue] = useState(reduced ? to : 0);
-  // Valeur réellement affichée : point de départ si `to` change en cours de route.
-  const currentRef = useRef(reduced ? to : 0);
-
-  useEffect(() => {
-    if (reduced) {
-      currentRef.current = to;
-      setValue(to);
-      return;
-    }
-    const from = currentRef.current;
-    let raf = 0;
-    let startedAt = 0;
-
-    const tick = (now: number) => {
-      if (startedAt === 0) startedAt = now;
-      const elapsed = now - startedAt - delayMs;
-      if (elapsed < 0) {
-        raf = requestAnimationFrame(tick);
-        return;
-      }
-      const p = durationMs > 0 ? Math.min(1, elapsed / durationMs) : 1;
-      const eased = 1 - Math.pow(1 - p, 3);
-      const next = from + (to - from) * eased;
-      currentRef.current = next;
-      setValue(next);
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [reduced, to, durationMs, delayMs]);
-
-  return value;
 }

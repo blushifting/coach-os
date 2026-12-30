@@ -1,11 +1,11 @@
 import type { Catalog } from '@/engine/catalog';
+import type { ExerciseSets } from '@/engine/session-duration';
 import { displayExerciseName } from '@/lib/catalog-filter';
-import type { ProposedItem } from '@/lib/session-proposal';
 import { ChargeBadge } from '@/pages/catalogue/ChargeBadge';
 import { useGymBrand } from '@/store/selectors';
 
 /**
- * Exercices d'une séance proposée ou prévue, avec leurs séries (calendrier).
+ * Exercices d'une séance proposée, avec leurs séries.
  * Un exercice absent du catalogue garde son identifiant.
  */
 export function ProposedExerciseList({
@@ -13,7 +13,7 @@ export function ProposedExerciseList({
   catalog,
   testId,
 }: {
-  readonly items: readonly ProposedItem[];
+  readonly items: readonly ExerciseSets[];
   readonly catalog: Catalog | null;
   readonly testId?: string;
 }) {

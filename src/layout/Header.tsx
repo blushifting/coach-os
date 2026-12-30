@@ -1,4 +1,5 @@
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { ChevronLeft } from '@/components/icons';
 
 const TITLES: Record<string, string> = {
   '/programme': 'Accueil',
@@ -11,7 +12,8 @@ const TITLES: Record<string, string> = {
 
 export function Header() {
   const { pathname } = useLocation();
-  const title = TITLES[pathname] ?? 'Kotsh';
+  const isBilan = pathname.startsWith('/programme/bilan/');
+  const title = isBilan ? 'Bilan' : (TITLES[pathname] ?? 'Kotsh');
 
   return (
     <header
@@ -31,6 +33,16 @@ export function Header() {
         <h1 className="font-display text-2xl uppercase leading-none tracking-[0.06em] text-white">
           {title}
         </h1>
+        {isBilan && (
+          <Link
+            to="/programme"
+            data-testid="btn-back-home"
+            className="-my-1 mr-8 flex h-11 items-center gap-1 rounded-lg px-2 text-sm text-anthracite-200 hover:text-white"
+          >
+            <ChevronLeft />
+            Accueil
+          </Link>
+        )}
       </div>
     </header>
   );

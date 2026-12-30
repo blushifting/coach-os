@@ -21,20 +21,19 @@ import type {
 import { MuscleIntention } from '@/engine/models';
 import { migrateMuscleGoalList } from '@/engine/intentions';
 import { displayMark, SETS_EPSILON, VOLUME_HIGH_MARK, volumeMark } from '@/engine/volume';
-import { CYCLE_WEEKS, weekOfCycle } from '@/engine/cycle-week';
+import { addDaysToKey, CYCLE_WEEKS, weekOfCycle } from '@/engine/cycle-week';
 import {
   cycleForceChanges,
   latestRepKg,
   muscleForceChanges,
   type ForceChange,
 } from '@/engine/cycle-progress';
-import { forceTrend, recordDates, recordGains } from '@/engine/feedback';
+import { forceTrend, recordDates } from '@/engine/feedback';
 import {
   addDays,
   dateKey,
   isCycleFinished,
   parseDateKey,
-  weekStartFor,
 } from '@/lib/dashboard';
 
 // =============================================================================
@@ -133,41 +132,55 @@ export interface MuscleCoverage {
   readonly status: CoverageStatus;
 }
 
-/**
- * Volume par muscle de la semaine **du cycle** qui contient `now` (alignée sur
- * `cycleStart`, D6 ; semaine ISO s'il n'y a pas de cycle). Séances faites
- * uniquement. Tous les muscles connus, plus ceux qui ont été travaillés.
- */
-export function computeCoverageThisWeek(
-  state: VolumeState,
-  feedbacks: readonly FeedbackRow[],
+/** Jours glissants sur lesquels se compte le volume. */
+export const VOLUME_DAYS = 7;
+
+/** Séries pondérées par muscle sur les `days` jours qui finissent le jour `date`, inclus. */
+export function rollingSets(
+  feedbacks: readonly SessionFeedback[],
   musclesOf: MusclesOf,
-  now: Date = new Date(),
-  cycleStart: string | null = null,
-): MuscleCoverage[] {
-  const weekStart = dateKey(weekStartFor(now, cycleStart));
-  const weekEnd = dateKey(addDays(parseDateKey(weekStart), 7));
-  const inWeek = feedbacks.filter(
-    (f) => f.seance_date >= weekStart && f.seance_date < weekEnd,
-  );
-  const counts = sumMuscleSets(
-    inWeek.map((f) => f.feedback),
+  date: string,
+  days = VOLUME_DAYS,
+): Record<string, number> {
+  const from = addDaysToKey(date, 1 - days);
+  return sumMuscleSets(
+    feedbacks.filter((f) => f.seance_date >= from && f.seance_date <= date),
     musclesOf,
   );
+}
 
-  const muscles = new Set<string>([
-    ...Object.keys(state.volume_min),
-    ...Object.keys(counts),
-  ]);
+export type VolumeCell = 'eleve' | 'atteint' | 'commence' | 'rien';
 
-  const out: MuscleCoverage[] = [];
-  for (const muscle of muscles) {
+export interface VolumeSummary {
+  /** Muscles qui ont un objectif. */
+  readonly tracked: number;
+  /** Ceux dont l'objectif est atteint (volume élevé compris). */
+  readonly reached: number;
+  /** Une case par muscle suivi, de la plus remplie à la moins remplie. */
+  readonly cells: readonly VolumeCell[];
+}
+
+const CELL_ORDER: readonly VolumeCell[] = ['eleve', 'atteint', 'commence', 'rien'];
+
+/** Tuile « Volume » de l'accueil : où en est chaque muscle suivi, sur 7 jours. */
+export function volumeSummary(
+  state: VolumeState,
+  sets: Readonly<Record<string, number>>,
+): VolumeSummary {
+  const cells = Object.keys(state.muscle_goals).flatMap((muscle): VolumeCell[] => {
     const mark = weeklyMark(state, muscle);
-    const sets = counts[muscle] ?? 0;
-    out.push({ muscle, sets, mark, status: classifyVolume(sets, mark) });
-  }
-  out.sort((a, b) => a.muscle.localeCompare(b.muscle));
-  return out;
+    if (mark === null) return [];
+    const status = classifyVolume(sets[muscle] ?? 0, mark);
+    if (status === 'eleve') return ['eleve'];
+    if (status === 'ok') return ['atteint'];
+    return [status === 'sous_repere' ? 'commence' : 'rien'];
+  });
+  cells.sort((a, b) => CELL_ORDER.indexOf(a) - CELL_ORDER.indexOf(b));
+  return {
+    tracked: cells.length,
+    reached: cells.filter((c) => c === 'eleve' || c === 'atteint').length,
+    cells,
+  };
 }
 
 export interface AddedVolumeOvershoot {
@@ -181,19 +194,19 @@ export interface AddedVolumeOvershoot {
  * séries) ferait passer **au-delà de la zone haute** (20 séries pondérées), pour
  * tous les muscles, avec ou sans objectif.
  *
- * `weeklyWeightedSets` = séries pondérées déjà engagées cette semaine, par
+ * `recentSets` = séries pondérées déjà engagées en 7 jours, par
  * muscle. Sert à l'avertissement non bloquant « Volume élevé » à l'ajout d'un
  * exercice. Pur. Trié du plus chargé au moins chargé.
  */
 export function addedVolumeOvershoot(
   exoMuscles: Readonly<Record<string, number>>,
   addedSets: number,
-  weeklyWeightedSets: Readonly<Record<string, number>>,
+  recentSets: Readonly<Record<string, number>>,
 ): AddedVolumeOvershoot[] {
   const out: AddedVolumeOvershoot[] = [];
   for (const [muscle, coef] of Object.entries(exoMuscles)) {
     if (coef <= 0) continue;
-    const projected = (weeklyWeightedSets[muscle] ?? 0) + addedSets * coef;
+    const projected = (recentSets[muscle] ?? 0) + addedSets * coef;
     if (projected > VOLUME_HIGH_MARK + SETS_EPSILON) {
       out.push({ muscle, projected });
     }
@@ -362,38 +375,6 @@ export function computeCycleVolume(
  * Case d'un muscle dans la tuile « Volume hebdo » de l'accueil : les paliers et
  * les teintes de la silhouette de Progrès › Volume.
  */
-export type WeekVolumeCell = 'eleve' | 'atteint' | 'commence' | 'rien';
-
-export interface WeekVolumeSummary {
-  /** Muscles qui ont un objectif (donc un repère). */
-  readonly tracked: number;
-  /** Ceux dont le repère est atteint cette semaine (zone haute comprise). */
-  readonly reached: number;
-  /** Une case par muscle suivi, de la plus remplie à la moins remplie. */
-  readonly cells: readonly WeekVolumeCell[];
-}
-
-const CELL_ORDER: Record<WeekVolumeCell, number> = { eleve: 0, atteint: 1, commence: 2, rien: 3 };
-
-/** Repères de la semaine `week` d'un cycle, pour la tuile « Volume hebdo ». */
-export function weekVolumeSummary(volume: CycleVolume, week: number): WeekVolumeSummary {
-  const cells: WeekVolumeCell[] = volume.muscles
-    .filter((m) => m.mark !== null)
-    .map((m) => {
-      const status = classifyVolume(m.perWeek[week - 1] ?? 0, m.mark);
-      if (status === 'eleve') return 'eleve';
-      if (status === 'ok') return 'atteint';
-      if (status === 'sous_repere') return 'commence';
-      return 'rien';
-    });
-  cells.sort((a, b) => CELL_ORDER[a] - CELL_ORDER[b]);
-  return {
-    tracked: cells.length,
-    reached: cells.filter((c) => c === 'eleve' || c === 'atteint').length,
-    cells,
-  };
-}
-
 /**
  * Assiduité d'un cycle : séances faites par semaine, sur les semaines que
  * compte sa moyenne de volume (`countedWeeks`). Les deux modes se comparent
@@ -405,61 +386,6 @@ export function sessionsPerWeek(
 ): number {
   const sessions = feedbacks.filter((f) => f.cycle_index === volume.cycleIndex).length;
   return sessions / Math.max(1, volume.countedWeeks.length);
-}
-
-export interface LastRecord {
-  readonly exerciseId: string;
-  readonly date: string;
-}
-
-/**
- * Le record le plus récent, toutes séances confondues (même règle que les
- * étoiles du bilan et des courbes : `recordGains`). Plusieurs records le même
- * jour : celui qui bat sa meilleure séance du plus de reps, puis le premier
- * exercice de la séance.
- */
-export function lastRecord(
-  feedbacks: ReadonlyArray<Pick<FeedbackRow, 'feedback'>>,
-  catalog: Catalog,
-  bodyweightKg: number,
-): LastRecord | null {
-  const sessions = feedbacks.map((r) => r.feedback);
-  const exerciseIds = new Set<string>();
-  for (const s of sessions) for (const f of s.sets) exerciseIds.add(f.exercise_id);
-
-  let best: (LastRecord & { readonly gain: number }) | null = null;
-  for (const id of exerciseIds) {
-    if (!catalog.has(id)) continue;
-    const gains = recordGains(
-      sessions.filter((s) => s.sets.some((f) => f.exercise_id === id)),
-      catalog.get(id),
-      bodyweightKg,
-    );
-    for (const [date, gain] of gains) {
-      const better =
-        best === null ||
-        date > best.date ||
-        (date === best.date &&
-          (gain > best.gain + 1e-9 ||
-            (Math.abs(gain - best.gain) <= 1e-9 &&
-              firstPosition(sessions, date, id) < firstPosition(sessions, date, best.exerciseId))));
-      if (better) best = { exerciseId: id, date, gain };
-    }
-  }
-  return best === null ? null : { exerciseId: best.exerciseId, date: best.date };
-}
-
-function firstPosition(
-  sessions: ReadonlyArray<SessionFeedback>,
-  date: string,
-  exerciseId: string,
-): number {
-  for (const s of sessions) {
-    if (s.seance_date !== date) continue;
-    const i = s.sets.findIndex((f) => f.exercise_id === exerciseId);
-    if (i >= 0) return i;
-  }
-  return Number.POSITIVE_INFINITY;
 }
 
 // =============================================================================

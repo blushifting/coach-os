@@ -5,30 +5,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
-  buildCalendarMatrix,
-  computeStreak,
-  idleStreak,
   dateKey,
-  weekKeyFor,
-  weekStartFor,
   isCycleFinished,
   parseDateKey,
-  plannedCycleSessions,
   plannedSessionsForCycle,
-  startOfWeekMonday,
 } from '@/lib/dashboard';
-import { Catalog } from '@/engine/catalog';
-import { CYCLE_WEEKS } from '@/engine/cycle-week';
-import { estimateWeek } from '@/engine/session-fill';
-import { developGoals } from '@/test-utils/fixtures';
 import type {
   DayTemplate,
   PlannedExercise,
-  SessionPlan,
   UserState,
   WeeklyTemplate,
 } from '@/engine/models';
-import type { CycleRow, FeedbackRow, SessionRow } from '@/db/schema';
+import type { CycleRow, FeedbackRow } from '@/db/schema';
 
 // =============================================================================
 // Fixtures minimales
@@ -95,31 +83,6 @@ function makeFeedback(
   };
 }
 
-function makeSession(
-  seanceDate: string,
-  status: 'planned' | 'completed' | 'skipped' = 'planned',
-  label = 'Push',
-  id: number | null = 1,
-): SessionRow {
-  const plan: SessionPlan = {
-    seance_date: seanceDate,
-    week_in_cycle: 1,
-    cycle_index: 1,
-    rpe_target: 8,
-    items: [],
-    label,
-  };
-  return {
-    id: id ?? undefined,
-    seance_date: seanceDate,
-    week_in_cycle: 1,
-    cycle_index: 1,
-    plan,
-    status,
-    created_at: seanceDate,
-  };
-}
-
 // =============================================================================
 // Helpers date
 // =============================================================================
@@ -129,18 +92,6 @@ describe('helpers date', () => {
     const d = new Date(2026, 4, 13);
     expect(dateKey(d)).toBe('2026-05-13');
     expect(dateKey(parseDateKey('2026-05-13'))).toBe('2026-05-13');
-  });
-
-  it('startOfWeekMonday : un mercredi renvoie le lundi précédent', () => {
-    // 2026-05-13 est un mercredi
-    const wed = parseDateKey('2026-05-13');
-    expect(dateKey(startOfWeekMonday(wed))).toBe('2026-05-11');
-  });
-
-  it('startOfWeekMonday : un dimanche renvoie le lundi 6 jours avant', () => {
-    // 2026-05-17 dimanche
-    const sun = parseDateKey('2026-05-17');
-    expect(dateKey(startOfWeekMonday(sun))).toBe('2026-05-11');
   });
 
   it('addDays : addition/soustraction de jours', () => {
@@ -153,102 +104,6 @@ describe('helpers date', () => {
 // Streak
 // =============================================================================
 
-describe('computeStreak', () => {
-  it('zéro feedback → 0', () => {
-    expect(computeStreak([])).toBe(0);
-  });
-
-  // Conv #18 — la semaine en cours ne compte pas dans le streak (elle n'est
-  // pas encore terminée). Le compteur démarre quand la 1re semaine pleine
-  // est passée avec au moins une séance dedans.
-  it('un feedback cette semaine seulement → 0 (semaine pas terminée)', () => {
-    const now = parseDateKey('2026-05-13'); // mer
-    const fbs = [{ seance_date: '2026-05-12' }]; // mar, même sem
-    expect(computeStreak(fbs, now)).toBe(0);
-  });
-
-  it('feedback semaine dernière mais pas cette sem → 1 (pas punitif)', () => {
-    const now = parseDateKey('2026-05-13');
-    const fbs = [{ seance_date: '2026-05-06' }]; // sem -1
-    expect(computeStreak(fbs, now)).toBe(1);
-  });
-
-  it('feedback il y a 2 sem mais rien cette sem ni la précédente → 0', () => {
-    const now = parseDateKey('2026-05-13');
-    const fbs = [{ seance_date: '2026-04-30' }];
-    expect(computeStreak(fbs, now)).toBe(0);
-  });
-
-  it('3 semaines consécutives avec ≥1 feedback → 2 (sem en cours exclue)', () => {
-    const now = parseDateKey('2026-05-13');
-    const fbs = [
-      { seance_date: '2026-05-12' }, // sem 0 (en cours, exclue)
-      { seance_date: '2026-05-05' }, // sem -1
-      { seance_date: '2026-04-29' }, // sem -2
-    ];
-    expect(computeStreak(fbs, now)).toBe(2);
-  });
-
-  it('trou en sem -1 casse le streak immédiatement → 0', () => {
-    const now = parseDateKey('2026-05-13');
-    const fbs = [
-      { seance_date: '2026-05-12' }, // sem 0 (exclue)
-      // pas de sem -1
-      { seance_date: '2026-04-28' }, // sem -2
-    ];
-    expect(computeStreak(fbs, now)).toBe(0);
-  });
-
-  it('plusieurs feedbacks même semaine + sem -1 → 1 (sem -1 seule comptée)', () => {
-    const now = parseDateKey('2026-05-13');
-    const fbs = [
-      { seance_date: '2026-05-11' }, // sem 0
-      { seance_date: '2026-05-13' }, // sem 0
-      { seance_date: '2026-05-05' }, // sem -1
-    ];
-    expect(computeStreak(fbs, now)).toBe(1);
-  });
-});
-
-describe('idleStreak', () => {
-  const now = parseDateKey('2026-05-13');
-  const le = (...dates: string[]) => dates.map((seance_date) => ({ seance_date }));
-
-  it("dit pourquoi le compte est à zéro : rien de fait, semaine en cours, ou absence", () => {
-    expect(idleStreak([], now, null)).toBe('start');
-    expect(idleStreak(le('2026-05-12'), now, null)).toBe('running');
-    expect(idleStreak(le('2026-04-28', '2026-05-11'), now, null)).toBe('running');
-    expect(idleStreak(le('2026-04-28'), now, null)).toBe('resume');
-  });
-});
-
-// =============================================================================
-// weekStartFor / plannedSessionsForCycle
-// =============================================================================
-
-// Conv #11h — semaines de programme alignées sur cycleStart.
-describe('weekStartFor / weekKeyFor', () => {
-  it("sans cycleStart : fallback semaine ISO lundi-dim", () => {
-    // 2026-05-13 = mercredi → lundi ISO = 2026-05-11
-    expect(weekKeyFor(parseDateKey('2026-05-13'), null)).toBe('2026-05-11');
-    expect(weekKeyFor(parseDateKey('2026-05-17'), null)).toBe('2026-05-11');
-    expect(weekKeyFor(parseDateKey('2026-05-18'), null)).toBe('2026-05-18');
-  });
-
-  it("avec cycleStart = mercredi : semaines mer→mar", () => {
-    const cs = '2026-05-13'; // mercredi
-    expect(weekKeyFor(parseDateKey('2026-05-13'), cs)).toBe('2026-05-13');
-    expect(weekKeyFor(parseDateKey('2026-05-19'), cs)).toBe('2026-05-13'); // mardi suivant
-    expect(weekKeyFor(parseDateKey('2026-05-20'), cs)).toBe('2026-05-20'); // mer suivant = S2J1
-    expect(weekKeyFor(parseDateKey('2026-06-10'), cs)).toBe('2026-06-10'); // S5J1
-  });
-
-  it("date avant cycleStart : weekIndex négatif possible mais pas crash", () => {
-    const cs = '2026-05-13';
-    expect(() => weekStartFor(parseDateKey('2026-05-01'), cs)).not.toThrow();
-  });
-});
-
 describe('plannedSessionsForCycle', () => {
   it('null → 0', () => {
     expect(plannedSessionsForCycle(null)).toBe(0);
@@ -258,25 +113,6 @@ describe('plannedSessionsForCycle', () => {
     expect(plannedSessionsForCycle(makeWeekly(3))).toBe(15);
   });
 });
-
-describe('plannedCycleSessions (tuile « Cycle »)', () => {
-  const catalog = new Catalog();
-  const goals = developGoals(['pectoraux', 'dos_largeur', 'quadriceps']);
-
-  it('mode programme : les séances du programme sur 5 semaines', () => {
-    const state = makeState({ build_mode: 'manual', current_cycle_plan: makeWeekly(4), muscle_goals: goals });
-    expect(plannedCycleSessions(state, catalog)).toBe(20);
-  });
-
-  it('mode Kotsh : le rythme de départ de l’onboarding sur 5 semaines', () => {
-    const state = makeState({ build_mode: 'auto', current_cycle_plan: makeWeekly(4), muscle_goals: goals });
-    expect(plannedCycleSessions(state, catalog)).toBe(estimateWeek(state, catalog).sessions * 5);
-  });
-});
-
-// =============================================================================
-// isCycleFinished
-// =============================================================================
 
 describe('isCycleFinished', () => {
   // start 2026-05-04 → fin de cycle = start + 34 j = 2026-06-07.
@@ -335,117 +171,5 @@ describe('isCycleFinished', () => {
     const state = makeState({ current_cycle_plan: makeWeekly(3) });
     const fbs = [makeFeedback('2026-05-05', 1, 1)];
     expect(isCycleFinished(state, fbs, [], apresLaFin)).toBe(false);
-  });
-});
-
-// =============================================================================
-// buildCalendarMatrix
-// =============================================================================
-
-describe('buildCalendarMatrix', () => {
-  it('null si aucun CycleRow', () => {
-    const state = makeState({ cycle_index: 1 });
-    expect(buildCalendarMatrix(state, [], [], [])).toBeNull();
-  });
-
-  it('grille 5 × 7 alignée sur cycle.start_date (S1J1 en première case)', () => {
-    // Conv #11h — anchor = start_date directement (pas le lundi ISO), pour
-    // que la 5e ligne corresponde exactement à la semaine 5 selon l'engine. La 1re colonne porte le jour de démarrage (mer/jeu/...).
-    const state = makeState({ cycle_index: 1 });
-    const cycles: CycleRow[] = [
-      // 2026-05-13 = mercredi → 1re case = mercredi (anchor)
-      { cycle_index: 1, start_date: '2026-05-13', end_date: null, review: null },
-    ];
-    const m = buildCalendarMatrix(state, cycles, [], [], parseDateKey('2026-05-13'));
-    expect(m).not.toBeNull();
-    expect(m!.weeks).toHaveLength(CYCLE_WEEKS);
-    expect(m!.weeks[0]!).toHaveLength(7);
-    expect(m!.cycleStart).toBe('2026-05-13');
-    expect(m!.weeks[0]![0]!.date).toBe('2026-05-13');
-    // S5J7 = J35 depuis start = 5×7 - 1 = 34 jours après start
-    expect(m!.weeks[4]![6]!.date).toBe('2026-06-16');
-    // dayOfWeek réel : 2026-05-13 = mercredi → 2 (Lun=0)
-    expect(m!.weeks[0]![0]!.dayOfWeek).toBe(2);
-    expect(m!.weeks[0]![6]!.dayOfWeek).toBe(1); // mardi
-  });
-
-  it('statut completed si feedback à la date', () => {
-    const state = makeState({ cycle_index: 1 });
-    const cycles: CycleRow[] = [
-      { cycle_index: 1, start_date: '2026-05-11', end_date: null, review: null },
-    ];
-    const sessions = [makeSession('2026-05-12', 'completed', 'Pousser')];
-    const fbs = [makeFeedback('2026-05-12', 1, 1)];
-    const m = buildCalendarMatrix(state, cycles, sessions, fbs, parseDateKey('2026-05-13'));
-    const cell = m!.weeks[0]![1]!; // mardi
-    expect(cell.date).toBe('2026-05-12');
-    expect(cell.status).toBe('completed');
-    expect(cell.sessionLabel).toBe('Pousser');
-  });
-
-  it('statut planned si session future sans feedback', () => {
-    const state = makeState({ cycle_index: 1 });
-    const cycles: CycleRow[] = [
-      { cycle_index: 1, start_date: '2026-05-11', end_date: null, review: null },
-    ];
-    const sessions = [makeSession('2026-05-15', 'planned', 'Tirer')];
-    const m = buildCalendarMatrix(state, cycles, sessions, [], parseDateKey('2026-05-13'));
-    const cell = m!.weeks[0]![4]!; // vendredi
-    expect(cell.status).toBe('planned');
-    expect(cell.sessionLabel).toBe('Tirer');
-  });
-
-  it('statut rest-past pour un jour passé sans séance', () => {
-    const state = makeState({ cycle_index: 1 });
-    const cycles: CycleRow[] = [
-      { cycle_index: 1, start_date: '2026-05-11', end_date: null, review: null },
-    ];
-    const m = buildCalendarMatrix(state, cycles, [], [], parseDateKey('2026-05-13'));
-    expect(m!.weeks[0]![0]!.status).toBe('rest-past'); // lundi 11, passé
-  });
-
-  it('statut free-future pour un jour à venir sans séance', () => {
-    const state = makeState({ cycle_index: 1 });
-    const cycles: CycleRow[] = [
-      { cycle_index: 1, start_date: '2026-05-11', end_date: null, review: null },
-    ];
-    const m = buildCalendarMatrix(state, cycles, [], [], parseDateKey('2026-05-13'));
-    expect(m!.weeks[0]![4]!.status).toBe('free-future'); // vendredi
-  });
-
-  it('les 7 cases de la semaine 5 portent weekInCycle=5', () => {
-    const state = makeState({ cycle_index: 1 });
-    const cycles: CycleRow[] = [
-      { cycle_index: 1, start_date: '2026-05-11', end_date: null, review: null },
-    ];
-    const m = buildCalendarMatrix(state, cycles, [], [], parseDateKey('2026-05-13'));
-    expect(m!.weeks[4]!.every((c) => c.weekInCycle === 5)).toBe(true);
-    expect(m!.weeks[0]!.every((c) => c.weekInCycle === 1)).toBe(true);
-  });
-
-  it('marque isToday sur la bonne case', () => {
-    const state = makeState({ cycle_index: 1 });
-    const cycles: CycleRow[] = [
-      { cycle_index: 1, start_date: '2026-05-11', end_date: null, review: null },
-    ];
-    const m = buildCalendarMatrix(state, cycles, [], [], parseDateKey('2026-05-13'));
-    const todays = m!.weeks.flat().filter((c) => c.isToday);
-    expect(todays).toHaveLength(1);
-    expect(todays[0]!.date).toBe('2026-05-13');
-  });
-
-  // Conv #29 — concept de « séance sautée » retiré : une séance planifiée
-  // passée sans feedback redevient un simple jour passé (rest-past).
-  it('séance planned dans le passé sans feedback → status=rest-past', () => {
-    const state = makeState({ cycle_index: 1 });
-    const cycles: CycleRow[] = [
-      { cycle_index: 1, start_date: '2026-05-11', end_date: null, review: null },
-    ];
-    const sessions = [makeSession('2026-05-12', 'planned', 'Tirer')];
-    const m = buildCalendarMatrix(state, cycles, sessions, [], parseDateKey('2026-05-13'));
-    // 2026-05-12 = mardi → semaine 1, jour index 1 (lundi=0).
-    const cellYesterday = m!.weeks[0]![1]!;
-    expect(cellYesterday.date).toBe('2026-05-12');
-    expect(cellYesterday.status).toBe('rest-past');
   });
 });

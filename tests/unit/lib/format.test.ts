@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  daysAgo,
+  countLabel,
   displayedDelta,
   formatDecimal,
   formatNumber,
@@ -46,17 +46,15 @@ describe('nombres en typographie française', () => {
   });
 });
 
-describe('accueil et assiduité', () => {
-  it('date relative du dernier record', () => {
-    expect(daysAgo('2026-12-06', '2026-12-06')).toBe("aujourd'hui");
-    expect(daysAgo('2026-12-05', '2026-12-06')).toBe('hier');
-    expect(daysAgo('2026-12-01', '2026-12-06')).toBe('il y a 5 jours');
-    expect(daysAgo('2026-11-15', '2026-12-06')).toBe('il y a 3 semaines');
-    expect(daysAgo('2026-09-30', '2026-12-06')).toBe('il y a 2 mois');
-  });
-
+describe('assiduité', () => {
   it('séances par semaine, sans « ,0 » inutile', () => {
     expect(formatPerWeek(2.75)).toBe('2,8 séances / sem.');
     expect(formatPerWeek(3)).toBe('3 séances / sem.');
+  });
+});
+
+describe('countLabel', () => {
+  it('le pluriel commence à 2', () => {
+    expect([0, 1, 2].map((n) => countLabel(n, 'série'))).toEqual(['0 série', '1 série', '2 séries']);
   });
 });

@@ -167,13 +167,13 @@ export function SessionRunner({
   const today = useToday();
   const empty = plan.items.length === 0;
 
-  // Séance proposée pour ce jour : sert à « Remettre les exercices suggérés »
-  // et à dire pourquoi une séance est vide. Elle ne dépend que des séances
-  // faites : rien ne bouge pendant la séance.
+  // Séance proposée pour ce jour et ce temps : sert à « Remettre les exercices
+  // suggérés » et à dire pourquoi une séance est vide. Elle ne dépend que des
+  // séances faites : rien ne bouge pendant la séance.
   const sources = useProposalSources();
   const proposal = useMemo(
-    () => (sources === null ? null : proposeToday(sources, plan.seance_date)),
-    [sources, plan.seance_date],
+    () => (sources === null ? null : proposeToday(sources, plan.seance_date, plan.minutes ?? null)),
+    [sources, plan.seance_date, plan.minutes],
   );
   const resting = proposal?.resting ?? [];
 
@@ -191,6 +191,21 @@ export function SessionRunner({
         ),
       );
   }, [catalog, plan.items, userState?.favorite_exercise_ids, brand]);
+
+  // Facultatifs, choisis à l'ouverture de la séance : ceux qu'on ajoute quittent la liste.
+  const extras = useMemo<readonly Exercise[]>(() => {
+    const inSession = new Set(plan.items.map((it) => it.exercise_id));
+    return (plan.extras ?? []).flatMap((id) =>
+      inSession.has(id) ? [] : (safeGet(catalog, id) ?? []),
+    );
+  }, [catalog, plan.items, plan.extras]);
+
+  /** Un exercice qu'on vient d'ajouter s'ouvre : c'est pour le faire. */
+  const openCard = (id: string) =>
+    setCurrentSessionCollapsed({
+      ...useCoachOsStore.getState().currentSessionCollapsed,
+      [id]: false,
+    });
 
   // Signal ponctuel « l'algo vient de changer cette case ».
   const [recalibratedKeys, setRecalibratedKeys] = useState<ReadonlySet<string>>(NO_KEYS);
@@ -239,8 +254,7 @@ export function SessionRunner({
     return () => window.clearTimeout(t);
   }, [scrollToIdx, reducedMotion]);
 
-  // Annulation : supprime la session de la DB (vs skip
-  // qui la marque `status='skipped'`). La case calendrier redevient libre.
+  // Annulation : supprime la séance de la base.
   async function handleCancel() {
     setConfirmCancel(false);
     if (sessionId === null) return;
@@ -390,16 +404,13 @@ export function SessionRunner({
     <div className="flex flex-col gap-3" data-testid="session-runner">
       <Card accent data-testid="session-progress" className="flex items-center justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          {/* Le jour de la semaine, dans les deux modes : le cycle et la semaine
-              sont dessous, et le nom d'un jour de programme n'apporte rien ici. */}
+          {/* Le jour de la semaine, dans les deux modes : le nom d'un jour de
+              programme n'apporte rien ici. */}
           <span
             className="font-display text-2xl leading-none tracking-wide text-white"
             data-testid="session-title"
           >
             {weekdayName(plan.seance_date)}
-          </span>
-          <span className="flex items-center gap-1.5 text-xs text-anthracite-300">
-            Cycle {plan.cycle_index} · Semaine {plan.week_in_cycle}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-3">
@@ -771,6 +782,37 @@ export function SessionRunner({
         />
       </div>
 
+      {!empty && extras.length > 0 && (
+        <section className="flex flex-col gap-2" data-testid="session-extras">
+          <h2 className="px-0.5 text-xs uppercase tracking-wide text-anthracite-300">
+            S'il te reste du temps
+          </h2>
+          <ul className="flex flex-col divide-y divide-anthracite-700/70 rounded-xl border border-anthracite-700 bg-anthracite-800 px-3">
+            {extras.map((ex) => (
+              <li key={ex.id} className="flex min-h-[52px] items-center gap-3 py-1.5">
+                <ChargeBadge charge={ex.charge} size={24} />
+                <span className="min-w-0 flex-1 text-sm text-white">
+                  {displayExerciseName(ex, brand ?? undefined)}
+                </span>
+                <button
+                  type="button"
+                  disabled={finishing}
+                  data-testid={`btn-extra-${ex.id}`}
+                  aria-label={`Ajouter ${displayExerciseName(ex, brand ?? undefined)}`}
+                  onClick={() => {
+                    openCard(ex.id);
+                    void engine.addExerciseToCurrentSession(ex.id, ADDED_SETS);
+                  }}
+                  className="h-11 shrink-0 rounded-lg border border-anthracite-600 bg-anthracite-700 px-3 text-sm font-medium text-white transition active:scale-95 disabled:opacity-50"
+                >
+                  Ajouter
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Ajout d'un exo bonus / substitut en cours de séance.
           Placé entre la liste et le bouton "Terminer" pour rester visible
           mais ne pas concurrencer le tap principal. Désactivé
@@ -783,7 +825,7 @@ export function SessionRunner({
         disabled={finishing}
         data-testid="btn-add-exercise"
       >
-        + Ajouter un exercice
+        {!empty && extras.length > 0 ? '+ Ajouter un autre exercice' : '+ Ajouter un exercice'}
       </Button>
 
       <Button
@@ -827,8 +869,7 @@ export function SessionRunner({
         onCancel={() => setConfirmFinish(false)}
       />
 
-      {/* Annuler : retire complètement la séance, comme
-          si elle n'avait pas été programmée. */}
+      {/* Annuler : la séance ne laisse aucune trace. */}
       <Button
         variant="ghost"
         size="md"
@@ -844,10 +885,9 @@ export function SessionRunner({
         open={confirmCancel}
         title="Annuler la séance ?"
         description={
-          <>
-            La séance sera retirée du calendrier comme si elle n'avait jamais été programmée. Les
-            séries que tu as validées ne seront pas enregistrées.
-          </>
+          done > 0
+            ? 'Elle ne sera pas enregistrée\u00a0: tes séries cochées seront perdues.'
+            : 'Elle ne sera pas enregistrée.'
         }
         confirmLabel="Annuler la séance"
         cancelLabel="Continuer"
@@ -888,13 +928,7 @@ export function SessionRunner({
         catalog={catalog}
         existingExerciseIds={new Set(plan.items.map((it) => it.exercise_id))}
         onClose={() => setAddOpen(false)}
-        onAdded={(id) => {
-          // Un exercice qu'on vient d'ajouter s'ouvre : c'est pour le faire.
-          setCurrentSessionCollapsed({
-            ...useCoachOsStore.getState().currentSessionCollapsed,
-            [id]: false,
-          });
-        }}
+        onAdded={openCard}
       />
 
       {/* Confirmation systématique avant retrait d'un exo. Texte
@@ -932,12 +966,12 @@ export function SessionRunner({
   );
 }
 
-/** Séries d'un favori ajouté à une séance vide. */
+/** Séries d'un exercice ajouté d'un toucher : favori ou facultatif. */
 const ADDED_SETS = 3;
 
 /**
  * Séance sans exercice : vidée par l'utilisateur (on peut remettre la séance
- * proposée), objectifs de la semaine atteints, ou muscles à laisser récupérer.
+ * proposée), ou muscles à laisser récupérer.
  */
 function EmptySession({
   proposal,
@@ -949,27 +983,15 @@ function EmptySession({
   const cleared = proposal !== null && proposal.exercises.length > 0;
   const { title, text } = cleared
     ? { title: 'Séance vide', text: 'Ajoute les exercices que tu veux faire.' }
-    : proposal?.marksReached === true
+    : proposal !== null && proposal.resting.length > 0
       ? {
-          title: 'Objectifs de la semaine atteints',
-          text: "Ce que tu ajoutes aujourd'hui, c'est en plus.",
+          title: 'Laisse récupérer tes muscles',
+          text: `Ils ont travaillé hier\u00a0: ${muscleListInSentence(proposal.resting)}. Tu peux quand même ajouter ce que tu veux.`,
         }
-      : proposal !== null && proposal.resting.length > 0
-        ? {
-            title: 'Laisse récupérer tes muscles',
-            text: `Ils ont travaillé hier : ${muscleListInSentence(proposal.resting)}. Tu peux quand même ajouter ce que tu veux.`,
-          }
-        : { title: 'Séance vide', text: 'Ajoute les exercices que tu veux faire.' };
+      : { title: 'Séance vide', text: 'Ajoute les exercices que tu veux faire.' };
   return (
     <Card className="flex flex-col gap-2" data-testid="empty-session">
-      <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-        {!cleared && proposal?.marksReached === true && (
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-700/70 text-white">
-            <Check />
-          </span>
-        )}
-        {title}
-      </h2>
+      <h2 className="text-base font-semibold text-white">{title}</h2>
       <p className="text-sm leading-relaxed text-anthracite-200">{text}</p>
       {cleared && (
         <Button

@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { runOnboardingMinimal } from './_helpers';
+import { runOnboardingMinimal, startSession } from './_helpers';
 
 /**
  * E2E runner séance — Conv #14b-1 (onglet "Séance" supprimé).
  *
- * Le démarrage passe par la feuille du jour (`PlanDaySheet`) :
- *  - tap sur aujourd'hui → « Commencer » (séance préremplie) → /seance/runner
+ * Le démarrage passe par le grand bouton de l'accueil :
+ *  - feuille de la séance → « Commencer » → /seance/runner
  *  - cocher / saisir → "Terminer" → bilan
  *  - bouton « Retour à l'accueil » → /programme
  */
@@ -25,14 +25,10 @@ test.beforeEach(async ({ context }) => {
 test('seance : depuis programme → runner → terminer → bilan → retour', async ({ page }) => {
   await runOnboardingMinimal(page);
 
-  // 1re case "free-future" cliquable (typiquement aujourd'hui après onboarding).
-  const future = page.locator('[data-testid^="day-"][data-status="free-future"]').first();
-  await future.click();
-  await expect(page.getByTestId('plan-day-sheet-content')).toBeVisible();
-
   // La séance du jour est proposée, puis ouverte par « Commencer ».
-  await expect(page.getByTestId('day-exercises')).toBeVisible();
-  await page.getByTestId('btn-new-session').click();
+  await page.getByTestId('btn-session').click();
+  await expect(page.getByTestId('session-exercises')).toBeVisible();
+  await page.getByTestId('btn-start-session').click();
   await expect(page).toHaveURL(/\/seance\/runner$/);
   await expect(page.getByTestId('session-runner')).toBeVisible();
   await expect(page.getByTestId('session-progress')).toBeVisible();
@@ -59,7 +55,8 @@ test('seance : depuis programme → runner → terminer → bilan → retour', a
   await page.getByTestId('btn-finish-session').click();
   await page.getByTestId('dialog-confirm').click();
 
-  // État C : bilan (Conv #2x : la section PR a laissé place aux Plafonds).
+  // Le bilan, à sa propre adresse.
+  await expect(page).toHaveURL(/\/programme\/bilan\//);
   await expect(page.getByTestId('session-summary')).toBeVisible();
   await expect(page.getByTestId('summary-sets')).toBeVisible();
   await expect(page.getByTestId('summary-plafonds')).toBeVisible();
@@ -71,10 +68,7 @@ test('seance : depuis programme → runner → terminer → bilan → retour', a
 
 test('seance : détail exo affiche le nom + muscles', async ({ page }) => {
   await runOnboardingMinimal(page);
-  const future = page.locator('[data-testid^="day-"][data-status="free-future"]').first();
-  await future.click();
-  await page.getByTestId('btn-new-session').click();
-  await expect(page.getByTestId('session-runner')).toBeVisible();
+  await startSession(page);
 
   await page.getByTestId('btn-detail-0').click();
   await expect(page.getByTestId('exercise-detail-content')).toBeVisible();
@@ -82,8 +76,7 @@ test('seance : détail exo affiche le nom + muscles', async ({ page }) => {
 
 test('seance : tout retirer, remettre les exercices suggérés', async ({ page }) => {
   await runOnboardingMinimal(page);
-  await page.locator('[data-testid^="day-"][data-status="free-future"]').first().click();
-  await page.getByTestId('btn-new-session').click();
+  await startSession(page);
   const cards = page.locator('[data-testid^="exo-card-"]');
   await expect(cards.first()).toBeVisible();
   const n = await cards.count();
@@ -110,8 +103,7 @@ test('seance : /seance ne reste pas /seance (redirect compat)', async ({ page })
 
 test('seance : à l’échec le curseur affiche 0, et une case touchée se remplace', async ({ page }) => {
   await runOnboardingMinimal(page);
-  await page.locator('[data-testid^="day-"][data-status="free-future"]').first().click();
-  await page.getByTestId('btn-new-session').click();
+  await startSession(page);
   await page.getByTestId('btn-name-0').click();
 
   await page.getByTestId('rpe-slider-0').first().fill('10');
@@ -133,8 +125,7 @@ test('seance : un exercice qui vient de se replier ne se rouvre pas au toucher s
   page,
 }) => {
   await runOnboardingMinimal(page);
-  await page.locator('[data-testid^="day-"][data-status="free-future"]').first().click();
-  await page.getByTestId('btn-new-session').click();
+  await startSession(page);
   const card = page.getByTestId('exo-card-0');
   const name = page.getByTestId('btn-name-0');
   await name.click();
@@ -147,4 +138,17 @@ test('seance : un exercice qui vient de se replier ne se rouvre pas au toucher s
   await page.waitForTimeout(1100);
   await name.click();
   await expect(name).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('seance : un exercice facultatif s’ajoute, ouvert, et quitte la liste', async ({ page }) => {
+  await runOnboardingMinimal(page);
+  await startSession(page);
+  const extras = page.getByTestId('session-extras').locator('li');
+  const cards = page.locator('[data-testid^="exo-card-"]');
+  const [before, n] = [await extras.count(), await cards.count()];
+  expect(before).toBeGreaterThan(0);
+  await extras.first().getByRole('button').click();
+  await expect(cards).toHaveCount(n + 1);
+  await expect(extras).toHaveCount(before - 1);
+  await expect(page.getByTestId(`btn-name-${n}`)).toHaveAttribute('aria-expanded', 'true');
 });

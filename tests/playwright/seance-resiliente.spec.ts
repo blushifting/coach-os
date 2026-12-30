@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { runOnboardingMinimal } from './_helpers';
+import { runOnboardingMinimal, startSession } from './_helpers';
 
 /**
  * Séance résiliente : fermer l'app en pleine séance ne perd rien, l'écran reste
@@ -10,8 +10,7 @@ import { runOnboardingMinimal } from './_helpers';
 /** Ouvre la séance du jour et coche la première série du premier exercice. */
 async function startAndCheckOneSet(page: Page): Promise<void> {
   await runOnboardingMinimal(page);
-  await page.locator('[data-testid^="day-"][data-status="free-future"]').first().click();
-  await page.getByTestId('btn-new-session').click();
+  await startSession(page);
   await page.getByTestId('btn-name-0').click();
   await page.getByTestId('input-reps-0').first().fill('8');
   await page.getByTestId('rpe-slider-0').first().fill('8');
@@ -69,7 +68,7 @@ test('séance oubliée : reprise, puis enregistrée à sa date', async ({ page }
   await expect(dialog).toBeVisible();
   await page.getByTestId('dialog-confirm').click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByTestId('completed-session-rollup')).toBeVisible();
+  await expect(page.getByTestId('summary-exercises')).toBeVisible();
 });
 
 test('séance oubliée : la supprimer demande confirmation', async ({ page }) => {

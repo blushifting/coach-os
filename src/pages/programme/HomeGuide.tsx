@@ -1,35 +1,23 @@
 import { GuideTour, type TourStop } from '@/components/GuideTour';
 
-interface HomeGuideProps {
-  /** Séances faites, tous cycles confondus. */
-  readonly sessionsDone: number;
-  /** Cycle fini : il n'y a plus de jour à prévoir dans le calendrier. */
-  readonly cycleFinished: boolean;
-  /** Demain, `YYYY-MM-DD`. */
-  readonly tomorrow: string;
-}
+const STOPS: readonly TourStop[] = [
+  {
+    target: '[data-testid="programme-widgets"]',
+    side: 'below',
+    wide: true,
+    title: 'Indicateurs de progrès',
+    text: "À gauche, les muscles qui ont eu assez de séries en 7 jours. À droite, l'exercice où tu as le plus progressé. Touche une tuile pour voir le détail.",
+  },
+  {
+    target: '[data-testid="month-calendar"] [data-status="done"]',
+    side: 'above',
+    title: 'Tes séances',
+    text: 'Touche un jour vert pour relire son bilan.',
+  },
+];
 
-/** Premier retour à l'accueil : prévoir la suite, puis à quoi servent les tuiles. */
-export function HomeGuide({ sessionsDone, cycleFinished, tomorrow }: HomeGuideProps) {
+/** Premier retour à l'accueil : à quoi servent les tuiles, puis le calendrier. */
+export function HomeGuide({ sessionsDone }: { readonly sessionsDone: number }) {
   if (sessionsDone === 0) return null;
-  const stops: TourStop[] = [
-    ...(cycleFinished
-      ? []
-      : [
-          {
-            target: `[data-testid="day-${tomorrow}"]`,
-            side: 'above' as const,
-            title: 'Prochaine séance',
-            text: 'Tu peux planifier tes futures séances. Le jour même, commence ta séance en touchant sa case.',
-          },
-        ]),
-    {
-      target: '[data-testid="programme-widgets"]',
-      side: 'below',
-      wide: true,
-      title: 'Indicateurs de progrès',
-      text: 'Suis tes progrès : ta régularité de semaine en semaine, ton avancement dans ton cycle de 5 semaines, tes objectifs de volume hebdomadaire et tes records de force.',
-    },
-  ];
-  return <GuideTour step="home" beginner={sessionsDone === 1} stops={stops} />;
+  return <GuideTour step="home" beginner={sessionsDone === 1} stops={STOPS} />;
 }

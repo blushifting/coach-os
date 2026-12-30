@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { runOnboardingMinimal } from './_helpers';
+import { runOnboardingMinimal, startSession } from './_helpers';
 
 /**
  * Les bulles des premiers pas : elles se fixent sur le bon élément sans le
@@ -41,8 +41,7 @@ const back = (page: Page) => page.getByTestId('guide-back').click();
 test('première séance, retour à l’accueil, puis Progrès', async ({ page }) => {
   await runOnboardingMinimal(page, { guide: true });
   await expect(bubble(page)).toHaveCount(0);
-  await page.getByTestId('btn-first-session').click();
-  await page.getByTestId('btn-new-session').click();
+  await startSession(page);
 
   // La séance : la bulle avance avec les gestes.
   const card = page.getByTestId('exo-card-0');
@@ -89,28 +88,27 @@ test('première séance, retour à l’accueil, puis Progrès', async ({ page })
   await expectBubbleOn(page, 'Le volume travaillé', '[data-testid="summary-muscle-pectoraux"]');
   await expect(page.getByTestId('guide-recall')).toHaveCount(0);
   await next(page);
-  await expectBubbleOn(page, "L'objectif de la semaine", '[data-testid="summary-bar-pectoraux"]');
+  await expectBubbleOn(page, "L'objectif du muscle", '[data-testid="summary-bar-pectoraux"]');
   await next(page);
-  await expectBubbleOn(page, 'Les muscles synergistes', '[data-testid="summary-muscle-triceps"]');
+  await expectBubbleOn(page, 'Les muscles synergistes', '[data-testid="summary-other-muscles"]');
   await next(page);
   await expectBubbleOn(page, 'Ton Plafond', '[data-testid^="plafond-"]');
   await back(page);
-  await expectBubbleOn(page, 'Les muscles synergistes', '[data-testid="summary-muscle-triceps"]');
+  await expectBubbleOn(page, 'Les muscles synergistes', '[data-testid="summary-other-muscles"]');
   await next(page);
   await next(page);
   await expect(bubble(page)).toHaveCount(0);
   await page.getByTestId('btn-back-programme').click();
 
-  // L'accueil : prévoir la suite, sur la case du lendemain, puis les quatre tuiles.
-  await expectBubbleOn(page, 'Prochaine séance', '[data-status="completed"] + *');
-  await next(page);
+  // L'accueil : les deux tuiles, puis le jour de la séance dans le calendrier.
   await expectBubbleOn(page, 'Indicateurs de progrès', '[data-testid="programme-widgets"]');
-  await expect(page.getByTestId('widget-streak')).toContainText('en cours');
+  await next(page);
+  await expectBubbleOn(page, 'Tes séances', '[data-testid="month-calendar"] [data-status="done"]');
   await next(page);
   await expect(bubble(page)).toHaveCount(0);
 
   // Progrès › Volume : la semaine a du contenu.
-  await page.getByRole('link', { name: 'Progrès' }).click();
+  await page.getByRole('link', { name: 'Progrès', exact: true }).click();
   await expectBubbleOn(page, 'Carte du volume', '[data-testid="volume-silhouette"]');
   await next(page);
   await expectBubbleOn(page, 'Volume sur le cycle', '[data-testid^="volume-columns-"]');
@@ -135,8 +133,7 @@ test('première séance, retour à l’accueil, puis Progrès', async ({ page })
 
 test('« Passer » ferme toute l’étape ; le logo la reprend où elle en était', async ({ page }) => {
   await runOnboardingMinimal(page, { guide: true });
-  await page.getByTestId('btn-first-session').click();
-  await page.getByTestId('btn-new-session').click();
+  await startSession(page);
   await page.getByTestId('guide-skip').click();
   await expect(bubble(page)).toHaveCount(0);
   await page.getByTestId('btn-name-0').click();

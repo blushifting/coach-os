@@ -1,148 +1,176 @@
+import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Concept } from '@/components/Concept';
 import { GuideTour, type TourStop } from '@/components/GuideTour';
 import { TrendArrow } from '@/components/icons';
+import { MuscleVolumeRow } from '@/components/MuscleVolumeRow';
+import { formatSets } from '@/components/VolumeBar';
 import type { Catalog } from '@/engine/catalog';
-import { exerciseNameById } from '@/lib/catalog-filter';
-import { useGymBrand } from '@/store/selectors';
-import { cn } from '@/lib/cn';
-import { MOTION } from '@/lib/motion';
-import { useCountUp } from '@/hooks/useMotion';
-import { sessionNameOrDate } from '@/lib/session-label';
-import { muscleLabel, volumeScale } from '@/lib/progress';
-import { useCoachOsStore } from '@/store';
-import { formatSets, markLabel, VolumeBar, VOLUME_TEXT } from '@/components/VolumeBar';
-import type { RepRangeSuggestion } from '@/engine/progression';
-import { RepRangeSuggestionCard } from './RepRangeSuggestionCard';
 import { forceTrend } from '@/engine/feedback';
-import { displayedDelta, formatDecimal, formatSigned, setsWord } from '@/lib/format';
+import type { RepRangeSuggestion } from '@/engine/progression';
+import { exerciseNameById } from '@/lib/catalog-filter';
+import { cn } from '@/lib/cn';
+import {
+  countLabel,
+  displayedDelta,
+  formatDecimal,
+  formatNumber,
+  formatSigned,
+} from '@/lib/format';
+import { MOTION } from '@/lib/motion';
+import { muscleLabel, volumeScale } from '@/lib/progress';
+import { formatLongDate } from '@/lib/session-label';
+import type { ExerciseDone, PlafondChange, Range, SessionReport } from '@/lib/session-report';
 import { TREND_TEXT } from '@/lib/trend-colors';
-import type {
-  PlafondChange,
-  SessionMuscleVolume,
-  SessionSummaryData,
-} from '@/lib/session-runner';
+import { useGymBrand } from '@/store/selectors';
+import { RepRangeSuggestionCard } from './RepRangeSuggestionCard';
 
 interface SessionSummaryProps {
-  readonly label: string;
-  /** Nom custom de la séance, s'il y en a un. */
-  readonly customName?: string | null;
-  /** Date de la séance : le nom d'une séance sans nom. */
-  readonly seanceDate: string;
-  readonly data: SessionSummaryData;
-  readonly catalog: Catalog | null;
+  readonly report: SessionReport;
+  readonly catalog: Catalog;
+  /** Nom de la séance en mode programme (« Séance B »). */
+  readonly name: string | null;
+  /** La séance vient d'être terminée : le bilan se déroule, avec ses suites. */
+  readonly justDone: boolean;
+  /** Première séance de toutes : les bulles d'aide s'affichent. */
+  readonly firstSession: boolean;
   /** Exercices dont la fourchette est trop étroite pour ses crans. */
-  readonly rangeSuggestions?: readonly RepRangeSuggestion[];
-  readonly onClose: () => void;
+  readonly rangeSuggestions: readonly RepRangeSuggestion[];
 }
 
-/**
- * Chorégraphie du bilan.
- *
- * Le bilan est un écran de LECTURE : on s'autorise ~1,3 s de mouvement total, là
- * où la séance reste sous `MOTION.action` (on y consulte l'app entre deux séries).
- *
- * Les cartes arrivent en cascade. À l'intérieur de la carte volume, les lignes ne
- * rejouent PAS de cascade d'apparition : un mouvement dans un mouvement se lit
- * mal. C'est le remplissage décalé des barres qui porte la cascade.
- */
+/** Décalage d'une carte du bilan qui se déroule. */
 const cardDelayMs = (index: number): number => index * MOTION.staggerCard;
 
 /**
- * Instant où la première barre démarre. La carte volume (index 2) apparaît à
- * `cardDelayMs(2)` et son `reveal-up` dure 420 ms, mais sa courbe est très rapide
- * au début : à 420 ms l'essentiel du fondu est joué, la barre peut partir.
+ * Départ de la première barre : la carte du volume est la troisième, et l'essentiel
+ * de son apparition est joué après 260 ms.
  */
 const BAR_BASE_DELAY_MS = cardDelayMs(2) + 260;
 /** Les bulles attendent que le bilan soit déroulé. */
 const GUIDE_DELAY_MS = 1300;
 
 /**
- * Écran "État C" — bilan post-séance (cf. 08 §199).
- * Volume du jour, comparaison à la semaine dernière (même `label`), PR.
+ * Bilan d'une séance : ce qui a été fait, le volume sur 7 jours à cette date, les
+ * Plafonds mesurés. Relu plus tard, il est le même, sans animation d'arrivée.
  */
 export function SessionSummary({
-  label,
-  customName,
-  seanceDate,
-  data,
+  report,
   catalog,
-  rangeSuggestions = [],
-  onClose,
+  name,
+  justDone,
+  firstSession,
+  rangeSuggestions,
 }: SessionSummaryProps) {
   const brand = useGymBrand() ?? undefined;
-  // Cette séance comprise : elle vient d'être enregistrée.
-  const firstSession = useCoachOsStore((s) => s.history.feedbacks.length === 1);
+  const { date, setsCount, exercises, muscleVolume, plafondChanges } = report;
+  const tracked = muscleVolume.filter((m) => m.mark !== null);
+  const others = muscleVolume.filter((m) => m.mark === null);
+  const scale = volumeScale(tracked.map((m) => m.total));
+  /** Apparition de la n-ième carte. */
+  const reveal = (index: number): { className: string; style?: CSSProperties } =>
+    justDone
+      ? {
+          className: 'motion-safe:animate-reveal-up',
+          style: { animationDelay: `${cardDelayMs(index)}ms` },
+        }
+      : { className: '' };
+  const section = (index: number, testId: string, title: ReactNode, children: ReactNode) => {
+    const { className, style } = reveal(index);
+    return (
+      <Card className={cn('flex flex-col gap-2', className)} style={style} data-testid={testId}>
+        <h3 className="text-sm font-semibold text-white">{title}</h3>
+        {children}
+      </Card>
+    );
+  };
+
   return (
-    <div className="relative flex flex-col gap-3" data-testid="session-summary">
-      <Card
-        className="motion-safe:animate-reveal-up"
-        style={{ animationDelay: `${cardDelayMs(0)}ms` }}
-      >
-        <div className="flex flex-col gap-1">
-          <span className="text-xs uppercase tracking-wide text-anthracite-300">
-            Bilan — {sessionNameOrDate({ custom_name: customName, label, seance_date: seanceDate })}
-          </span>
-          <span className="text-lg font-semibold text-white">
-            Séance terminée
-          </span>
-        </div>
-      </Card>
+    <div className="relative flex flex-col gap-3 pb-4" data-testid="session-summary">
+      <header {...reveal(0)}>
+        <h2 className="font-display text-2xl leading-tight text-white">{formatLongDate(date)}</h2>
+        <p className="mt-1 text-sm tabular-nums text-anthracite-200" data-testid="summary-sets">
+          {name !== null && `${name}, `}
+          {countLabel(exercises.length, 'exercice')}, {countLabel(setsCount, 'série')}
+        </p>
+      </header>
 
-      <Card
-        className="flex items-baseline gap-3 motion-safe:animate-reveal-up"
-        style={{ animationDelay: `${cardDelayMs(1)}ms` }}
-        data-testid="summary-sets"
-      >
-        <span className="font-display text-2xl font-semibold text-white tabular-nums">
-          {data.setsCount}
-        </span>
-        <span className="text-sm text-anthracite-200">
-          série{data.setsCount > 1 ? 's' : ''}
-        </span>
-        <span className="ml-auto text-sm tabular-nums text-anthracite-300">
-          {data.exerciseCount} exercice{data.exerciseCount > 1 ? 's' : ''}
-        </span>
-      </Card>
-
-      {data.muscleVolume.length > 0 && (
-        <Card
-          className="flex flex-col gap-2.5 motion-safe:animate-reveal-up"
-          style={{ animationDelay: `${cardDelayMs(2)}ms` }}
-          data-testid="summary-muscle-volume"
-        >
-          <h3 className="text-sm font-semibold text-white">
-            <Concept topic="volumeHebdo">Volume</Concept> par muscle · cette semaine
-          </h3>
-          {data.muscleVolume.map((m, i) => (
-            <MuscleVolumeRow
-              key={m.muscle}
-              data={m}
-              scale={volumeScale(data.muscleVolume.map((v) => v.weekTotal))}
-              delayMs={BAR_BASE_DELAY_MS + i * MOTION.stagger}
-            />
+      {section(
+        1,
+        'summary-exercises',
+        'Exercices faits',
+        <ul className="flex flex-col gap-2 text-sm">
+          {exercises.map((e) => (
+            <li
+              key={e.exerciseId}
+              className="flex items-baseline justify-between gap-3"
+              data-testid={`summary-exo-${e.exerciseId}`}
+            >
+              <span className="min-w-0 text-white">
+                {exerciseNameById(catalog, e.exerciseId, brand)}
+              </span>
+              <span className="shrink-0 tabular-nums text-anthracite-200">{setsDetail(e)}</span>
+            </li>
           ))}
-        </Card>
+        </ul>,
       )}
 
-      <Card
-        data-testid="summary-plafonds"
-        className="flex flex-col gap-2 motion-safe:animate-reveal-up"
-        style={{ animationDelay: `${cardDelayMs(3)}ms` }}
-      >
-        <h3 className="text-sm font-semibold text-white">
+      {muscleVolume.length > 0 &&
+        section(
+          2,
+          'summary-muscle-volume',
+          <>
+            <Concept topic="volumeHebdo">Volume</Concept> sur 7 jours, après la séance
+          </>,
+          <>
+            <div className="flex flex-col">
+              {tracked.map((m, i) => (
+                <MuscleVolumeRow
+                  key={m.muscle}
+                  muscle={m.muscle}
+                  sets={m.total}
+                  mark={m.mark}
+                  status={m.status}
+                  scale={scale}
+                  gained={m.sessionSets}
+                  delayMs={justDone ? BAR_BASE_DELAY_MS + i * MOTION.stagger : 0}
+                  testId="summary"
+                />
+              ))}
+            </div>
+            {tracked.length > 0 && (
+              <p className="text-xs text-anthracite-300">En blanc, ce que cette séance a apporté.</p>
+            )}
+            {others.length > 0 && (
+              <p
+                className="text-xs leading-relaxed text-anthracite-300"
+                data-testid="summary-other-muscles"
+              >
+                Aussi travaillés&nbsp;:{' '}
+                {others
+                  .map((m) => `${muscleLabel(m.muscle).toLowerCase()}\u00a0${formatSets(m.total)}`)
+                  .join(', ')}
+                .
+              </p>
+            )}
+          </>,
+        )}
+
+      {section(
+        3,
+        'summary-plafonds',
+        <>
           Évolution des <Concept topic="plafond">Plafonds</Concept>
-        </h3>
-        {data.plafondChanges.length === 0 ? (
-          <p className="text-xs text-anthracite-300">
-            Pas de mesure cette fois&nbsp;: tes séries étaient encore faciles. Tu peux mettre plus
-            lourd la prochaine fois.
+        </>,
+        plafondChanges.length === 0 ? (
+          <p className="text-xs leading-relaxed text-anthracite-300">
+            Pas de mesure cette fois&nbsp;: tes séries étaient encore faciles.
+            {justDone && ' Tu peux mettre plus lourd la prochaine fois.'}
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
-            {data.plafondChanges.map((c) => (
+            {plafondChanges.map((c) => (
               <PlafondRow
                 key={c.exerciseId}
                 change={c}
@@ -150,64 +178,75 @@ export function SessionSummary({
               />
             ))}
           </ul>
-        )}
-      </Card>
+        ),
+      )}
 
       {rangeSuggestions.map((sg) => (
         <RepRangeSuggestionCard
           key={sg.exercise_id}
           suggestion={sg}
           catalog={catalog}
-          style={{ animationDelay: `${cardDelayMs(4)}ms` }}
+          style={reveal(4).style}
         />
       ))}
 
-      <div
-        className="flex flex-col gap-2 motion-safe:animate-reveal-up"
-        style={{ animationDelay: `${cardDelayMs(rangeSuggestions.length > 0 ? 5 : 4)}ms` }}
-      >
-        <Link to="/programme">
-          <Button variant="primary" fullWidth onClick={onClose} data-testid="btn-back-programme">
+      {justDone && (
+        <Link to="/programme" {...reveal(rangeSuggestions.length > 0 ? 5 : 4)}>
+          <Button variant="primary" fullWidth data-testid="btn-back-programme" tabIndex={-1}>
             Retour à l'accueil
           </Button>
         </Link>
-      </div>
+      )}
 
       <GuideTour
         step="summary"
-        beginner={firstSession}
-        delayMs={GUIDE_DELAY_MS}
-        stops={summaryStops(data)}
+        beginner={justDone && firstSession}
+        delayMs={justDone ? GUIDE_DELAY_MS : undefined}
+        stops={summaryStops(report)}
       />
     </div>
   );
 }
 
+/** « 8 » ou « 8–12 ». */
+function rangeText({ min, max }: Range): string {
+  return min === max ? formatNumber(min) : `${formatNumber(min)}–${formatNumber(max)}`;
+}
+
+/** « 3 × 8–12, 40 kg », ou « 3 × 12 reps » sans charge. */
+function setsDetail({ sets, reps, loadKg }: ExerciseDone): string {
+  const done = `${sets}\u00a0×\u00a0${rangeText(reps)}`;
+  return loadKg.max === 0 ? `${done}\u00a0reps` : `${done}, ${rangeText(loadKg)}\u00a0kg`;
+}
+
 /** Premier bilan : comment se lisent les barres, puis le Plafond. */
-function summaryStops({ muscleVolume, plafondChanges }: SessionSummaryData): TourStop[] {
-  const shown = muscleVolume.find((m) => m.mark !== null) ?? muscleVolume[0];
+function summaryStops({ muscleVolume, plafondChanges }: SessionReport): TourStop[] {
+  const shown = muscleVolume.find((m) => m.mark !== null);
   const helper = muscleVolume.find((m) => m.helped);
   const plafond = plafondChanges[0];
   const stops: TourStop[] = [];
-  if (shown !== undefined) {
-    stops.push({
-      target: `[data-testid="summary-muscle-${shown.muscle}"]`,
-      side: 'below',
-      title: 'Le volume travaillé',
-      text: `« +${formatSets(shown.sessionSets)} » : séries effectuées cette séance. À droite, le total cette semaine.`,
-    });
-    if (shown.mark !== null) {
-      stops.push({
+  if (shown !== undefined && shown.mark !== null) {
+    stops.push(
+      {
+        target: `[data-testid="summary-muscle-${shown.muscle}"]`,
+        side: 'below',
+        title: 'Le volume travaillé',
+        text: 'Tes séries des 7 derniers jours, muscle par muscle.',
+      },
+      {
         target: `[data-testid="summary-bar-${shown.muscle}"]`,
         side: 'below',
-        title: "L'objectif de la semaine",
-        text: `Le trait marque les ${formatSets(shown.mark)} séries à atteindre pour ce muscle.`,
-      });
-    }
+        title: "L'objectif du muscle",
+        text: `Le trait marque les ${formatSets(shown.mark)} séries à atteindre en 7 jours.`,
+      },
+    );
   }
   if (helper !== undefined) {
     stops.push({
-      target: `[data-testid="summary-muscle-${helper.muscle}"]`,
+      target:
+        helper.mark === null
+          ? '[data-testid="summary-other-muscles"]'
+          : `[data-testid="summary-muscle-${helper.muscle}"]`,
       side: 'below',
       title: 'Les muscles synergistes',
       text: 'Ils aident le mouvement et peuvent donc compter comme une demi-série.',
@@ -225,114 +264,30 @@ function summaryStops({ muscleVolume, plafondChanges }: SessionSummaryData): Tou
 }
 
 /**
- * Formate une valeur INTERMÉDIAIRE de compteur avec la précision de sa cible.
- * Sans ça, un compteur qui monte vers 3 afficherait « 0,8 » puis « 1,9 » puis
- * « 3 » : la décimale apparaît et disparaît en cours de route.
+ * Le Plafond d'un exercice après la séance : « X kg · 1re mesure », ou « X → Y kg »
+ * avec sa tendance. Elle compare la séance, avant lissage, au Plafond d'avant
+ * (`forceTrend`) ; la flèche double la couleur.
  */
-function formatSetsLike(v: number, target: number): string {
-  return Number.isInteger(target) ? String(Math.round(v)) : v.toFixed(1).replace('.', ',');
-}
-
-/**
- * Ligne « volume d'un muscle » : apport de
- * la séance (+X), total de la semaine avec son repère, et la barre commune. Tous
- * les muscles travaillés ont leur barre, avec ou sans objectif.
- */
-function MuscleVolumeRow({
-  data,
-  scale,
-  delayMs,
-}: {
-  data: SessionMuscleVolume;
-  scale: number;
-  delayMs: number;
-}) {
-  const shownSets = useCountUp(data.sessionSets, MOTION.fill, delayMs);
-  const mark = markLabel(data.mark);
-
-  return (
-    <div className="flex flex-col gap-1" data-testid={`summary-muscle-${data.muscle}`}>
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="min-w-0 truncate text-anthracite-200">
-          {muscleLabel(data.muscle)}
-          <span className="ml-1 text-emerald-500 tabular-nums">
-            +{formatSetsLike(shownSets, data.sessionSets)}
-          </span>
-        </span>
-        <span className={cn('shrink-0 tabular-nums', VOLUME_TEXT[data.status])}>
-          {formatSets(data.weekTotal)}
-          <span className="text-anthracite-400">
-            {' '}
-            {setsWord(data.weekTotal)}
-            {mark !== null && ` · ${mark}`}
-          </span>
-        </span>
-      </div>
-      <VolumeBar
-        sets={data.weekTotal}
-        mark={data.mark}
-        status={data.status}
-        scale={scale}
-        gained={data.sessionSets}
-        delayMs={delayMs}
-        testId={`summary-bar-${data.muscle}`}
-      />
-    </div>
-  );
-}
-
-/**
- * Ligne d'évolution plafond pour un exo. Quatre rendus :
- *   - première calibration : "X kg · 1re mesure" (vert — on a un repère)
- *   - hausse : "X → Y kg (+Δ) ↑" (vert)
- *   - stable : "X → Y kg –" (neutre clair)
- *   - baisse : "X → Y kg (−Δ) ↓" (orange)
- * La tendance compare la séance, avant lissage, au Plafond d'avant
- * (`forceTrend`). La flèche double la couleur (accessibilité). Une étoile
- * signale un record.
- */
-function PlafondRow({
-  change,
-  name,
-}: {
-  change: PlafondChange;
-  name: string;
-}) {
-  const { exerciseId, oldE, newE, record } = change;
-  const isFirst = oldE === null;
+function PlafondRow({ change, name }: { change: PlafondChange; name: string }) {
+  const { exerciseId, oldE, newE } = change;
   // L'écart des deux valeurs affichées, pour que le compte tombe juste.
-  const delta = isFirst ? 0 : displayedDelta(oldE, newE);
+  const delta = oldE === null ? 0 : displayedDelta(oldE, newE);
   const trend = forceTrend(change.gainReps);
-
   return (
     <li
       data-testid={`plafond-${exerciseId}`}
-      data-direction={isFirst ? 'first' : trend}
+      data-direction={oldE === null ? 'first' : trend}
       className="flex items-baseline justify-between gap-2 text-sm"
     >
-      <span className="min-w-0 flex-1 truncate text-white">
-        {name}
-        {record && (
-          <span
-            role="img"
-            aria-label="Record"
-            className="ml-1.5 text-xs text-amber-400"
-            data-testid={`plafond-record-${exerciseId}`}
-          >
-            ★
-          </span>
-        )}
-      </span>
-      {isFirst ? (
+      <span className="min-w-0 flex-1 truncate text-white">{name}</span>
+      {oldE === null ? (
         <span className={cn('shrink-0 tabular-nums', TREND_TEXT.up)}>
           {formatDecimal(newE)}&nbsp;kg · 1re&nbsp;mesure
         </span>
       ) : (
-        <span
-          className={cn('flex shrink-0 items-baseline gap-1 tabular-nums', TREND_TEXT[trend])}
-        >
+        <span className={cn('flex shrink-0 items-baseline gap-1 tabular-nums', TREND_TEXT[trend])}>
           <TrendArrow trend={trend} className="self-center text-[0.9em]" />
-          {formatDecimal(oldE!)} → {formatDecimal(newE)}&nbsp;kg
+          {formatDecimal(oldE)} → {formatDecimal(newE)}&nbsp;kg
           {delta !== 0 && <span className="text-xs">({formatSigned(delta)})</span>}
         </span>
       )}

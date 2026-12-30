@@ -21,6 +21,7 @@ import { EXERCISE_CHOICES } from '@/data/exercise-choices';
 import { startUser as engineStartUser } from '@/engine/engine';
 import { SuggestedAction, makePlannedExercise } from '@/engine/models';
 import type { Muscle, UserState, WeeklyTemplate } from '@/engine/models';
+import { estimateRhythms } from '@/engine/rhythm-estimate';
 import { initialGrowthThresholds } from '@/engine/volume';
 import {
   bootstrap,
@@ -32,7 +33,6 @@ import {
 } from '@/hooks/useEngine';
 import { requestBackup } from '@/lib/backup';
 import { buildEmptyManualPlan } from '@/lib/manual-plan';
-import { estimateStartingWeek } from '@/lib/onboarding-estimate';
 import {
   buildMuscleGoals,
   buildProfile,
@@ -154,9 +154,9 @@ export default function OnboardingPage() {
     [catalog, draft, previousFavorites, chosen],
   );
 
-  const estimate = useMemo(() => {
+  const rhythms = useMemo(() => {
     if (catalog === null || step !== 'end') return null;
-    return estimateStartingWeek(
+    return estimateRhythms(
       {
         muscle_goals: buildMuscleGoals(draft),
         volume_min: initialGrowthThresholds(),
@@ -362,8 +362,8 @@ export default function OnboardingPage() {
       />
     );
     if (chosenFor(muscle, chosen, catalog).length === 0) button = 'Choix par défaut';
-  } else if (step === 'end' && estimate !== null) {
-    content = <EndCard estimate={estimate} />;
+  } else if (step === 'end' && rhythms !== null) {
+    content = <EndCard rhythms={rhythms} />;
   } else if (step === 'sessions') {
     content = <SessionsCard draft={draft} onChange={patchDraft} />;
   } else if (step === 'builder' && plan !== null && catalog !== null) {

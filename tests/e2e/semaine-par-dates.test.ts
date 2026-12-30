@@ -9,7 +9,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   bootstrap,
-  noteDay,
   refreshHistory,
   startUser,
   setCurrentCyclePlan,
@@ -33,13 +32,6 @@ async function userWithCycleStartedDaysAgo(daysAgo: number): Promise<string> {
 }
 
 describe('e2e — semaine par dates (dump 2.4, étape 1)', () => {
-  it("un jour noté d'avance prend la semaine de sa date", async () => {
-    const start = await userWithCycleStartedDaysAgo(0);
-    const inTenDays = dateKey(addDays(new Date(start + 'T00:00:00'), 10));
-    const sessionId = await noteDay(inTenDays);
-    expect((await getDb().sessions.get(sessionId))!.plan.week_in_cycle).toBe(2);
-  });
-
   it('un ancien numéro enregistré est recalé sur la date à la lecture', async () => {
     const start = await userWithCycleStartedDaysAgo(0);
     const state = useCoachOsStore.getState().userState!;

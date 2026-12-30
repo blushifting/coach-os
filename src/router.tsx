@@ -7,6 +7,7 @@ import OnboardingPage from '@/pages/OnboardingPage';
 import ProgrammePage from '@/pages/programme/ProgrammePage';
 import EditCyclePage from '@/pages/programme/EditCyclePage';
 import CycleBilanPage from '@/pages/cycle-bilan/CycleBilanPage';
+import BilanPage from '@/pages/seance/BilanPage';
 import SeancePage from '@/pages/seance/SeancePage';
 import ProgresPage from '@/pages/ProgresPage';
 import CataloguePage from '@/pages/CataloguePage';
@@ -30,6 +31,7 @@ export const router = createBrowserRouter(
               element: <TabbedLayout />,
               children: [
                 { path: 'programme', element: <ProgrammePage /> },
+                { path: 'programme/bilan/:date', element: <BilanPage /> },
                 { path: 'cycle-bilan', element: <CycleBilanPage /> },
                 { path: 'progres', element: <ProgresPage /> },
                 { path: 'catalogue', element: <CataloguePage /> },

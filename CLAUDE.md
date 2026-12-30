@@ -48,9 +48,9 @@ reste consultable par `git show b44fcd1:CLAUDE.md`.
 ## Commandes
 | Commande | Effet | Durée mesurée (2026-11-14) |
 |---|---|---|
-| `npx vitest run --reporter=dot` | tous les tests unitaires et d'intégration (735) | ≈ 20 s (2026-12-28) |
+| `npx vitest run --reporter=dot` | tous les tests unitaires et d'intégration (697) | ≈ 16 s (2026-12-30) |
 | `npm run build` | vérification des types (`tsc -b`) puis bundle | ≈ 4 s |
-| `npx playwright test` | parcours de bout en bout (29), 4 en parallèle, 3D coupée | ≈ 1 min (2026-12-06) |
+| `npx playwright test` | parcours de bout en bout (32), 4 en parallèle, 3D coupée (`--workers=8` : 40 s) | ≈ 1 min (2026-12-30) |
 | `npm run dev` | serveur de développement (port 5173, chemin `/coach-os/`) | |
 | `npm run check:rls` | vérifie de l'extérieur la sécurité de la base en ligne | |
 
