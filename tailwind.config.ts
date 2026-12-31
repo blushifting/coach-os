@@ -5,6 +5,8 @@ const config: Config = {
   darkMode: 'class',
   theme: {
     extend: {
+      // Écran peu haut : l'accueil resserre ses marges pour tenir sans défiler.
+      screens: { court: { raw: '(max-height: 720px)' } },
       fontFamily: {
         sans: [
           'Inter',

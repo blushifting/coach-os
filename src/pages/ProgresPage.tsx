@@ -15,27 +15,30 @@ import { dateKey } from '@/lib/dashboard';
 import { useCoachOsStore } from '@/store';
 import { useToday } from '@/store/selectors';
 import { ForceView, type ForceRange } from './progres/ForceView';
+import { StatsView } from './progres/StatsView';
 import { VolumeView } from './progres/VolumeView';
 
-type Tab = 'volume' | 'force';
+type Tab = 'volume' | 'force' | 'stats';
 
 const TABS: ReadonlyArray<{ readonly id: Tab; readonly label: string }> = [
   { id: 'volume', label: 'Volume' },
   { id: 'force', label: 'Force' },
+  { id: 'stats', label: 'Statistiques' },
 ];
 
 /**
  * Onglet d'arrivée réglable par `?tab=` ; `?exercice=` désigne en plus la
- * courbe de Force à montrer (tuile « Meilleur progrès » de l'accueil).
+ * courbe de Force à montrer (ligne « meilleur progrès » de l'accueil).
  */
 function parseTab(raw: string | null): Tab | null {
   return TABS.find((t) => t.id === raw)?.id ?? null;
 }
 
 /**
- * Onglet Progrès, deux vues :
+ * Onglet Progrès, trois vues :
  * - Volume : silhouette et barres par muscle, sur 7 jours ou 4 semaines ;
- * - Force : la courbe du Plafond, exercice par exercice.
+ * - Force : la courbe du Plafond, exercice par exercice ;
+ * - Statistiques : totaux et moyennes de tout l'entraînement.
  */
 export default function ProgresPage() {
   const userState = useCoachOsStore((s) => s.userState);
@@ -78,10 +81,10 @@ export default function ProgresPage() {
   if (userState === null) {
     return <Navigate to="/welcome" replace />;
   }
-  if (data === null || force === null) return null;
+  if (data === null || force === null || catalog === null) return null;
 
   return (
-    <section className="flex flex-col gap-4 pb-4" data-testid="progres-page">
+    <section className="flex flex-1 flex-col gap-4" data-testid="progres-page">
       <nav
         className="flex gap-1 rounded-xl bg-anthracite-900 p-1"
         role="tablist"
@@ -114,6 +117,7 @@ export default function ProgresPage() {
         // la même classe d'animation et le navigateur ne la rejoue pas.
         key={tab}
         className={cn(
+          'flex flex-1 flex-col',
           tabDirection === 'right'
             ? 'motion-safe:animate-subtab-in-right'
             : 'motion-safe:animate-subtab-in-left',
@@ -133,6 +137,14 @@ export default function ProgresPage() {
             range={forceRange}
             onRangeChange={setForceRange}
             focusExerciseId={search.get('exercice')}
+          />
+        )}
+        {tab === 'stats' && (
+          <StatsView
+            feedbacks={data.feedbacks}
+            snapshots={history.e1rmSnapshots}
+            catalog={catalog}
+            today={today}
           />
         )}
       </div>

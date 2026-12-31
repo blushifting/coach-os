@@ -240,7 +240,7 @@ export function SessionGuide({
           >
             {exercise.suggestion
               ? 'Tu peux en choisir une autre.'
-              : "D'après ta charge, tes reps et ta réserve."}{' '}
+              : "D'après ta charge, tes reps et celles que tu aurais encore pu faire."}{' '}
             Remplis bien ces cases à chaque série avec ta vraie performance. Kotsh apprend et
             s'adapte.
           </GuideBubble>

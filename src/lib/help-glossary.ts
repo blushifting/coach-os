@@ -1,5 +1,6 @@
 export type HelpTopic =
   | 'plafond'
+  | 'forceGlobale'
   | 'reserve'
   | 'poly'
   | 'iso'
@@ -25,11 +26,19 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
       "Pour les tractions et les dips, il compte aussi ton poids. " +
       "Il se met à jour après chaque séance.",
   },
-  reserve: {
-    title: 'Réserve',
+  forceGlobale: {
+    title: 'Force globale',
     body:
-      "Les « reps encore possibles » : combien tu aurais pu en faire de plus avant l'échec. " +
-      "2 en réserve : tu aurais pu en faire 2 de plus. " +
+      "De combien tes Plafonds ont monté sur la période, tous exercices réunis. " +
+      "Kotsh classe tes exercices du plus petit progrès au plus grand et prend celui du milieu : " +
+      "un seul exercice qui monte très vite ne change pas le chiffre. " +
+      "Un exercice compte à partir de 4 séances.",
+  },
+  reserve: {
+    title: 'Reps encore possibles',
+    body:
+      "Combien tu aurais pu en faire de plus avant l'échec. " +
+      "2 : tu aurais pu en faire 2 de plus. " +
       "L'échelle : 4+ = facile, 3 = confortable, 2 = dur, 1 = très dur, " +
       "0 = échec, plus aucune rep possible. " +
       "Tu hésites entre 2 et 3 ? Place le rond entre les deux : 2,5. " +
@@ -79,7 +88,7 @@ export const HELP_GLOSSARY: Readonly<Record<HelpTopic, HelpEntry>> = {
     title: 'Échec',
     body:
       "Le point où tu ne peux plus faire une seule rep de plus, même en forçant — la barre ne monte plus. " +
-      "C'est 0 en réserve. " +
+      "Il reste 0 rep possible. " +
       "Tu n'as pas besoin d'aller jusque-là : t'arrêter quand il te reste 1 ou 2 reps suffit.",
   },
 };

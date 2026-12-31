@@ -102,9 +102,9 @@ const FAQ: readonly FaqItem[] = [
   },
   {
     id: 'rpe-min-6',
-    question: "Pourquoi le curseur de Réserve plafonne à « 4+ » ?",
+    question: "Pourquoi le curseur des reps encore possibles s'arrête à « 4+ » ?",
     answer:
-      "Au-delà de 4 reps en réserve, une série est trop facile pour apprendre " +
+      "Au-delà de 4 reps encore possibles, une série est trop facile pour apprendre " +
       "ton Plafond : personne ne sent s'il lui en restait 5 ou 8. " +
       "Si tu es souvent à « 4+ », mets plus lourd.",
   },

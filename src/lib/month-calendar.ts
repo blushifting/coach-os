@@ -1,6 +1,6 @@
 /** Le calendrier de l'accueil : un mois, du 1er au dernier jour. Module pur. */
 
-import { addDaysToKey, daysBetween } from '@/engine/dates';
+import { addDaysToKey, daysBetween, weekdayIndex } from '@/engine/dates';
 
 export interface MonthDay {
   /** `YYYY-MM-DD`. */
@@ -16,9 +16,6 @@ export interface CalendarMonth {
   readonly blanks: number;
   readonly days: readonly MonthDay[];
 }
-
-/** Un lundi, pour situer les jours de la semaine. */
-const MONDAY = '2024-01-01';
 
 /** « 2026-12 » : le mois d'une date `YYYY-MM-DD`. */
 export function monthOf(date: string): string {
@@ -39,7 +36,7 @@ export function buildMonth(
   const first = `${month}-01`;
   const length = daysBetween(first, `${shiftMonth(month, 1)}-01`);
   return {
-    blanks: (((daysBetween(MONDAY, first) % 7) + 7) % 7),
+    blanks: weekdayIndex(first),
     days: Array.from({ length }, (_, i) => {
       const date = addDaysToKey(first, i);
       return {

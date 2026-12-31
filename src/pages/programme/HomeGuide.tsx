@@ -6,7 +6,7 @@ const STOPS: readonly TourStop[] = [
     side: 'below',
     wide: true,
     title: 'Indicateurs de progrès',
-    text: "À gauche, les muscles qui ont eu assez de séries en 7 jours. À droite, l'exercice où tu as le plus progressé. Touche une tuile pour voir le détail.",
+    text: "Les muscles qui ont eu assez de séries en 7 jours, l'exercice où tu as le plus progressé, et tes séances des 4 dernières semaines. Touche une ligne pour voir le détail.",
   },
   {
     target: '[data-testid="month-calendar"] [data-status="done"]',
@@ -16,7 +16,7 @@ const STOPS: readonly TourStop[] = [
   },
 ];
 
-/** Premier retour à l'accueil : à quoi servent les tuiles, puis le calendrier. */
+/** Premier retour à l'accueil : à quoi servent les lignes de progrès, puis le calendrier. */
 export function HomeGuide({ sessionsDone }: { readonly sessionsDone: number }) {
   if (sessionsDone === 0) return null;
   return <GuideTour step="home" beginner={sessionsDone === 1} stops={STOPS} />;

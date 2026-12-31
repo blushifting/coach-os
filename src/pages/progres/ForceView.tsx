@@ -51,7 +51,7 @@ interface ForceViewProps {
   /** Période choisie, commune à toutes les cartes. */
   readonly range: ForceRange;
   readonly onRangeChange: (range: ForceRange) => void;
-  /** Courbe à montrer à l'ouverture (tuile « Meilleur progrès » de l'accueil). */
+  /** Courbe à montrer à l'ouverture (ligne « meilleur progrès » de l'accueil). */
   readonly focusExerciseId?: string | null;
 }
 

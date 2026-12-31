@@ -16,8 +16,8 @@ const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 /**
  * Le mois en cours et les précédents, jusqu'à la première séance. Un jour fait ouvre
- * son bilan. La carte prend le reste de l'écran, au moins la hauteur de six semaines :
- * un mois court a des cases plus hautes, et changer de mois ne déplace rien.
+ * son bilan. La carte prend le reste de l'écran, ni plus ni moins : les cases
+ * s'étirent ou se tassent, et changer de mois ne déplace rien.
  */
 export function MonthCalendar({ doneDates, today }: MonthCalendarProps) {
   const current = monthOf(today);
@@ -28,8 +28,11 @@ export function MonthCalendar({ doneDates, today }: MonthCalendarProps) {
   const [month, setMonth] = useState(current);
   const { blanks, days } = buildMonth(month, doneDates, today);
   return (
-    <Card data-testid="month-calendar" className="flex flex-[2_0_22.25rem] flex-col gap-1">
-      <header className="-mx-2 -mt-2 flex items-center justify-between">
+    <Card
+      data-testid="month-calendar"
+      className="flex flex-[8_0_14rem] flex-col gap-1 court:py-2.5"
+    >
+      <header className="-mx-2 -mt-2 flex court:-my-1 items-center justify-between">
         <MonthButton
           label="Mois précédent"
           disabled={month <= oldest}
@@ -37,7 +40,7 @@ export function MonthCalendar({ doneDates, today }: MonthCalendarProps) {
         >
           <ChevronLeft className="h-5 w-5" />
         </MonthButton>
-        <h2 className="text-base font-semibold text-white" aria-live="polite">
+        <h2 className="text-lg font-semibold text-white" aria-live="polite">
           {formatMonth(month)}
         </h2>
         <MonthButton
@@ -50,12 +53,12 @@ export function MonthCalendar({ doneDates, today }: MonthCalendarProps) {
       </header>
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((d, i) => (
-          <span key={i} aria-hidden="true" className="text-xs text-anthracite-400">
+          <span key={i} aria-hidden="true" className="text-sm leading-tight text-anthracite-400">
             {d}
           </span>
         ))}
       </div>
-      <div className="grid flex-1 auto-rows-fr grid-cols-7 gap-1 text-center">
+      <div className="grid min-h-0 flex-1 grid-cols-7 [grid-auto-rows:minmax(0,1fr)] gap-1 text-center">
         {Array.from({ length: blanks }, (_, i) => (
           <span key={`vide-${i}`} />
         ))}
@@ -93,7 +96,7 @@ function MonthButton({
 
 function Day({ day: { date, dayOfMonth, done, isToday, isFuture } }: { readonly day: MonthDay }) {
   const className = cn(
-    'flex min-h-10 items-center justify-center rounded-lg border text-sm tabular-nums',
+    'flex min-h-0 items-center justify-center rounded-lg border text-base leading-none tabular-nums',
     done
       ? 'border-emerald-500 bg-emerald-700/70 font-semibold text-white transition active:scale-95'
       : cn('border-transparent', isFuture ? 'text-anthracite-500' : 'text-anthracite-300'),

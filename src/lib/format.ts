@@ -13,6 +13,11 @@ export function formatNumber(v: number): string {
   return String(rounded).replace('.', ',').replace('-', '−');
 }
 
+/** Entier avec une espace insécable entre les milliers : « 13 545 ». */
+export function formatCount(v: number): string {
+  return String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+}
+
 /** Écart entre deux valeurs **telles qu'affichées** : « 12,8 → 12,4 » donne « −0,4 ». */
 export function displayedDelta(from: number, to: number): number {
   return (Math.round(to * 10) - Math.round(from * 10)) / 10;

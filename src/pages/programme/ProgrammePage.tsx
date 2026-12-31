@@ -6,24 +6,21 @@ import { displayExerciseName } from '@/lib/catalog-filter';
 import { dateKey } from '@/lib/dashboard';
 import { countLabel } from '@/lib/format';
 import { buildMusclesOf, rollingSets, volumeSummary } from '@/lib/progress';
-import {
-  hasFinishedOnboarding,
-  proposeToday,
-  reviewGoals,
-} from '@/lib/session-proposal';
+import { hasFinishedOnboarding, proposeToday, reviewGoals } from '@/lib/session-proposal';
 import { countDoneSets, countPlannedSets } from '@/lib/session-runner';
+import { countSessions } from '@/lib/statistics';
 import { useCoachOsStore } from '@/store';
 import { useGymBrand, useToday } from '@/store/selectors';
 import { GoalsQuestionCard } from './GoalsQuestionCard';
 import { HomeGuide } from './HomeGuide';
-import { HomeTiles } from './HomeTiles';
+import { HomeProgress } from './HomeProgress';
 import { MonthCalendar } from './MonthCalendar';
 import { SessionButton } from './SessionButton';
 import { SessionSheet, sessionTitle } from './SessionSheet';
 
 /**
- * Accueil : la séance du jour, deux tuiles, le calendrier du mois. Les trois se
- * partagent la hauteur de l'écran, la même pour tous les mois.
+ * Accueil : les progrès, la séance du jour au milieu, le calendrier du mois. Les
+ * trois se partagent la hauteur de l'écran, la même pour tous les mois.
  */
 export default function ProgrammePage() {
   const navigate = useNavigate();
@@ -81,7 +78,24 @@ export default function ProgrammePage() {
 
   const first = doneDates.size === 0;
   return (
-    <section className="relative flex flex-1 flex-col gap-3" data-testid="programme-page">
+    <section
+      className="relative flex flex-1 flex-col gap-3 court:gap-2"
+      data-testid="programme-page"
+    >
+      {/* La question prend la place des progrès, dans la même case : rien ne se décale,
+          sauf si son texte est plus haut qu'eux (petit téléphone). */}
+      <div className="grid flex-[1_0_auto] *:[grid-area:1/1]">
+        <HomeProgress
+          volume={volume}
+          progress={progress}
+          sessions={countSessions(doneDates, today)}
+          hidden={goalsReview !== null}
+        />
+        {goalsReview !== null && (
+          <GoalsQuestionCard review={goalsReview} tracked={volume.tracked} today={today} />
+        )}
+      </div>
+
       {openPlan !== null ? (
         <SessionButton
           title="Reprendre la séance"
@@ -106,13 +120,6 @@ export default function ProgrammePage() {
         />
       )}
 
-      {/* La question prend la place des tuiles, par-dessus : rien ne se décale. */}
-      <div className="relative z-[1] flex flex-[1_0_auto] flex-col">
-        <HomeTiles volume={volume} progress={progress} hidden={goalsReview !== null} />
-        {goalsReview !== null && (
-          <GoalsQuestionCard review={goalsReview} tracked={volume.tracked} today={today} />
-        )}
-      </div>
       <MonthCalendar doneDates={doneDates} today={today} />
       <HomeGuide sessionsDone={doneDates.size} />
 

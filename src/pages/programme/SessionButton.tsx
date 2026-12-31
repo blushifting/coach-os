@@ -18,7 +18,7 @@ export function SessionButton({ title, detail, done = false, onClick }: SessionB
       data-testid="btn-session"
       data-done={done}
       className={cn(
-        'flex w-full flex-[1_0_6rem] flex-col items-center justify-center gap-1.5 rounded-2xl border bg-gradient-to-b px-4 py-4 text-center transition active:scale-[0.98]',
+        'flex w-full flex-[1_0_4.75rem] court:flex-[1_0_3.5rem] court:gap-0.5 court:py-2 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-gradient-to-b px-4 py-4 text-center transition active:scale-[0.98]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sang-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-graphite-950',
         done
           ? 'border-emerald-500/50 from-anthracite-700 to-anthracite-800'
@@ -30,7 +30,9 @@ export function SessionButton({ title, detail, done = false, onClick }: SessionB
         {title}
       </span>
       {detail !== undefined && (
-        <span className={cn('text-sm tabular-nums', done ? 'text-anthracite-200' : 'text-white/80')}>
+        <span
+          className={cn('text-base tabular-nums', done ? 'text-anthracite-200' : 'text-white/80')}
+        >
           {detail}
         </span>
       )}

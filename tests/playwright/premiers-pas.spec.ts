@@ -124,7 +124,7 @@ test('première séance, retour à l’accueil, puis Progrès', async ({ page })
   await expect(bubble(page)).toHaveCount(0);
   await page.getByTestId('btn-back-programme').click();
 
-  // L'accueil : les deux tuiles, puis le jour de la séance dans le calendrier.
+  // L'accueil : les lignes de progrès, puis le jour de la séance dans le calendrier.
   await expectBubbleOn(page, 'Indicateurs de progrès', '[data-testid="programme-widgets"]');
   await next(page);
   await expectBubbleOn(page, 'Tes séances', '[data-testid="month-calendar"] [data-status="done"]');

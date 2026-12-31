@@ -11,7 +11,7 @@ import type { Catalog } from '@/engine/catalog';
 import { addDaysToKey } from '@/engine/dates';
 
 /** Séances mesurées à partir desquelles une progression est crédible. */
-const MIN_MEASURES = 4;
+export const MIN_MEASURES = 4;
 /** Hausse minimale, en pourcentage. */
 const MIN_GAIN = 1;
 /** Périodes essayées dans l'ordre ; `null` : depuis le début. */
@@ -25,15 +25,15 @@ export interface BestProgress {
   readonly days: number | null;
 }
 
-type Snapshots = readonly Pick<E1rmSnapshotRow, 'date' | 'exercise_id' | 'e1rm'>[];
+export type Snapshots = readonly Pick<E1rmSnapshotRow, 'date' | 'exercise_id' | 'e1rm'>[];
 
-interface Measure {
+export interface Measure {
   readonly date: string;
   readonly plafond: number;
 }
 
 /** Une mesure par exercice et par jour, la dernière, dans l'ordre des dates. */
-function measuresByExercise(
+export function measuresByExercise(
   snapshots: Snapshots,
   catalog: Catalog,
   today: string,

@@ -1,16 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { doOneSetAndFinish, runOnboardingMinimal, startSession } from './_helpers';
 
-/** L'accueil : le grand bouton, les deux tuiles, le calendrier du mois. */
+/** L'accueil : les progrès, le grand bouton, le calendrier du mois. */
 
 const button = '[data-testid="btn-session"]';
 
-test('accueil neuf : première séance, tuiles à zéro, mois en cours', async ({ page }) => {
+test('accueil neuf : première séance, progrès à zéro, mois en cours', async ({ page }) => {
   await runOnboardingMinimal(page);
   await expect(page.locator(button)).toContainText('Ma première séance');
   await expect(page.locator(button)).toHaveText('Ma première séance');
-  await expect(page.getByTestId('widget-volume')).toContainText('0/ 7');
+  await expect(page.getByTestId('widget-volume')).toContainText('0 / 7');
   await expect(page.getByTestId('widget-progress')).toContainText('dès 4 séances sur un exercice');
+  await expect(page.getByTestId('widget-stats')).toContainText('0séance');
 
   // Du 1er au dernier jour ; ni mois suivant, ni mois d'avant la première séance.
   const now = new Date();
@@ -36,7 +37,9 @@ test('le temps choisi recalcule la séance', async ({ page }) => {
   await expect(page.locator('[data-testid^="exo-card-"]')).toHaveCount(short);
 });
 
-test('séance en cours, puis faite : le bouton la reprend, puis ouvre son bilan', async ({ page }) => {
+test('séance en cours, puis faite : le bouton la reprend, puis ouvre son bilan', async ({
+  page,
+}) => {
   await runOnboardingMinimal(page);
   await startSession(page);
   await page.getByTestId('btn-back-to-programme').click();
@@ -89,11 +92,24 @@ test('muscles toujours sautés : la question sur les objectifs, puis « Oui »',
   const card = page.getByTestId('goals-question');
   await expect(card).toHaveAttribute('data-reason', 'skipped');
   await expect(card).toContainText(/[Tt]oujours/);
-  // Elle prend la place des tuiles, et le calendrier ne bouge pas.
+  // Elle prend la place des progrès, et le calendrier ne bouge pas.
   await expect(page.getByTestId('programme-widgets')).toBeHidden();
   const calendarTop = async () => (await page.getByTestId('month-calendar').boundingBox())!.y;
   await page.waitForTimeout(500); // la page a fini d'entrer
   const before = await calendarTop();
+  // La question comprise, l'accueil tient dans l'écran, même petit.
+  for (const height of [640, 780]) {
+    await page.setViewportSize({ width: 360, height });
+    await expect
+      .poll(() => page.locator('main').evaluate((m) => m.scrollHeight - m.clientHeight))
+      .toBe(0);
+  }
+  // Petit téléphone : un texte plus long ne recouvre pas le grand bouton.
+  await page.setViewportSize({ width: 320, height: 640 });
+  const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+  const question = await box('goals-question');
+  expect(question.y + question.height).toBeLessThan((await box('btn-session')).y);
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // « Modifier » ouvre les objectifs ; abandonner ramène à la question.
   await page.getByTestId('btn-goals-change').click();
@@ -111,7 +127,7 @@ test('muscles toujours sautés : la question sur les objectifs, puis « Oui »',
   await expect(card).toHaveCount(0);
 });
 
-test('l’accueil remplit l’écran, quel que soit le mois', async ({ page }) => {
+test('l’accueil remplit l’écran, ni plus ni moins, quel que soit le mois', async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 7, 3, 12));
   await runOnboardingMinimal(page);
   await startSession(page);
@@ -119,6 +135,8 @@ test('l’accueil remplit l’écran, quel que soit le mois', async ({ page }) =
   // Février 2027 tient en 4 semaines ; en remontant, on passe par 5, puis 6 en août 2026.
   await page.clock.setFixedTime(new Date(2027, 1, 10, 12));
   for (const size of [
+    { width: 360, height: 640 },
+    { width: 375, height: 667 },
     { width: 360, height: 780 },
     { width: 390, height: 844 },
     { width: 412, height: 915 },
@@ -150,7 +168,9 @@ test('l’accueil remplit l’écran, quel que soit le mois', async ({ page }) =
         await page
           .getByTestId('month-calendar')
           .locator('[data-testid^="day-"]')
-          .evaluateAll((days) => new Set(days.map((d) => Math.round(d.getBoundingClientRect().top))).size),
+          .evaluateAll(
+            (days) => new Set(days.map((d) => Math.round(d.getBoundingClientRect().top))).size,
+          ),
       );
     }
     expect([...weeks].sort()).toEqual([5, 6]);
